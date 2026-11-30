@@ -674,12 +674,13 @@
   // 加载成功就接到 fig.inner 下面、把程序化人物藏起来；加载失败（断网、文件缺失）就继续用原来的人物
   const avatar = { ready: false, w: { idle: 1, walk: 0, sit: 0 } };
   (function loadAvatar() {
-    const AN = window.HBT_AVATAR_ANIM; if (!T.FBXLoader || !AN) return;
+    const AN = window.HBT_AVATAR_ANIM, B64 = window.HBT_AVATAR_FBX; if (!T.FBXLoader || !AN || !B64) return;
     const base = 'models/avatar/', TL = new T.TextureLoader(), tx = u => { const t = TL.load(base + u); t.encoding = T.sRGBEncoding; t.anisotropy = 8; return t; };
     const mgr = new T.LoadingManager(); mgr.onError = () => { }; // FBX 里引用的 tga 贴图不随包发布，这里换成转好的 jpg / png
     const warn = console.warn; console.warn = function (m) { if (!/FBXLoader|TGA/.test(String(m))) warn.apply(console, arguments); };
-    new T.FBXLoader(mgr).load(base + 'avatar.fbx', o => {
-      console.warn = warn; const bones = {};
+    setTimeout(() => { // 模型以 base64 随脚本一起发布（发布平台不托管 .fbx 文件），页面先出画面再解析
+      let o = null; try { const bin = atob(B64), buf = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i); o = new T.FBXLoader(mgr).parse(buf.buffer, base); } catch (err) { o = null; }
+      console.warn = warn; if (!o) return; const bones = {};
       o.traverse(c => {
         if (c.isBone) bones[c.name] = c; if (c.isLight) c.visible = false;
         if (c.isSkinnedMesh) {
@@ -693,7 +694,7 @@
       o.scale.setScalar(0.01); avatar.obj = o; avatar.mixer = new T.AnimationMixer(o); avatar.act = {};
       ['idle', 'walk', 'sit'].forEach(k => { const a = avatar.mixer.clipAction(clip(k)); a.play(); a.setEffectiveWeight(avatar.w[k]); avatar.act[k] = a; });
       fig.inner.children.forEach(c => { c.visible = false; }); fig.inner.add(o); avatar.ready = true;
-    }, undefined, () => { console.warn = warn; });
+    }, 400);
   })();
   function poseAvatar(dt, st, mv) {
     const AN = window.HBT_AVATAR_ANIM, tgt = st === 'sit' ? 'sit' : (st === 'walk' && mv > 0.08 ? 'walk' : 'idle'), k = reduced ? 1 : Math.min(1, dt * 7);
