@@ -1,0 +1,1211 @@
+/* 漫游引擎：场景搭建、角色行走与碰撞、互动、选款与自由摆放。 */
+(function () {
+  'use strict';
+  const $ = id => document.getElementById(id);
+  const fail = msg => { if (msg) $('failText').textContent = msg; $('fail').classList.add('on'); };
+  if (!window.THREE) return fail();
+  const T = THREE, PI = Math.PI, U = HBT_UNITS, CAT = HBT_CATALOG, MAT = HBT_MAT;
+  MAT.init();
+  const canvas = $('view');
+  let renderer;
+  try { renderer = new T.WebGLRenderer({ canvas, antialias: true }); } catch (e) { return fail('这个浏览器没有开启 WebGL，换用 Chrome、Edge 或 Safari 打开。'); }
+  const coarse = window.matchMedia && matchMedia('(pointer: coarse)').matches;
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, coarse ? 1.75 : 2));
+  renderer.outputEncoding = T.sRGBEncoding;
+  renderer.toneMapping = T.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.84;
+  renderer.domElement.style.filter = 'contrast(1.1) saturate(1.0)'; // 画面整体偏灰偏平，出图后再提一点对比和饱和
+  renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFSoftShadowMap;
+  const reduced = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  const lin = c => new T.Color(c).convertSRGBToLinear(); // r128 不会自动把十六进制色转成线性
+  const scene = new T.Scene();
+  scene.background = lin(0xecd8bc);
+  scene.fog = new T.FogExp2(lin(0xe9c8a4), 0.00022);
+  const camera = new T.PerspectiveCamera(62, 1, 0.08, 17500);
+
+  // ---------- 环境光照 ----------
+  (function env() {
+    const s = new T.Scene(), geo = new T.SphereGeometry(50, 32, 16), col = [], p = geo.attributes.position;
+    const top = lin(0xf6e2c8).multiplyScalar(0.4), mid = lin(0xffdcb4).multiplyScalar(0.5), bot = lin(0xc9a888).multiplyScalar(0.36), c = new T.Color();
+    for (let i = 0; i < p.count; i++) { const y = p.getY(i) / 50; if (y > 0) c.copy(mid).lerp(top, Math.min(1, y * 2)); else c.copy(mid).lerp(bot, Math.min(1, -y * 2)); col.push(c.r, c.g, c.b); }
+    geo.setAttribute('color', new T.Float32BufferAttribute(col, 3));
+    s.add(new T.Mesh(geo, new T.MeshBasicMaterial({ vertexColors: true, side: T.BackSide })));
+    const win = new T.Mesh(new T.PlaneGeometry(50, 24), new T.MeshBasicMaterial({ color: 0xffffff })); win.position.set(0, 6, -40); win.scale.set(0.6, 0.6, 1); s.add(win);
+    const pm = new T.PMREMGenerator(renderer); scene.environment = pm.fromScene(s, 0.04).texture; pm.dispose();
+  })();
+  const hemi = new T.HemisphereLight(lin(0xffe8cc), lin(0xb89878), 0.3); scene.add(hemi);
+  // 室内顶光：垂直向下、带柔和阴影，让每件家具都“落地”
+  const topL = new T.DirectionalLight(lin(0xffe9d0), 0.95); topL.castShadow = true; topL.shadow.mapSize.set(coarse ? 1024 : 2048, coarse ? 1024 : 2048); topL.shadow.bias = -0.0006; topL.shadow.normalBias = 0.02; topL.shadow.radius = 3;
+  Object.assign(topL.shadow.camera, { left: -11, right: 11, top: 11, bottom: -11, near: 0.02, far: 3.4 }); topL.shadow.camera.updateProjectionMatrix(); scene.add(topL); scene.add(topL.target);
+  const sun = new T.DirectionalLight(lin(0xffc48a), 1.05); sun.castShadow = true;
+  sun.shadow.mapSize.set(coarse ? 2048 : 4096, coarse ? 2048 : 4096); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.025;
+  Object.assign(sun.shadow.camera, { left: -12, right: 12, top: 12, bottom: -12, near: 1, far: 90 });
+  sun.shadow.camera.updateProjectionMatrix(); scene.add(sun); scene.add(sun.target);
+
+  // ---------- 天空与城市 ----------
+  const worldG = new T.Group(); scene.add(worldG); const CITY = HBT_WORLD.build(T, lin); const bgSky = lin(0xecd8bc), bgStudio = lin(0xd8d0c4); let tableG = null;
+  // 黄昏天空：按仰角渐变，带太阳和光晕；远处是低于视线的城市
+  const skyU = { sunDir: { value: new T.Vector3(0.3, 0.42, 0.85).normalize() }, uDay: { value: 1 }, uFogC: { value: scene.fog.color } }; let dayV = 1; const sunWarm = new T.Color(0xffb06a).convertSRGBToLinear(), sunNoon = new T.Color(0xfff2de).convertSRGBToLinear(), hemiDay = new T.Color(0xffe8cc).convertSRGBToLinear(), hemiNight = new T.Color(0x8ea0c8).convertSRGBToLinear(), fogNight = new T.Color(0x0b0f1a).convertSRGBToLinear(), fogDusk = new T.Color(0xe9c8a4).convertSRGBToLinear(), fogNoon = new T.Color(0xcfdbe6).convertSRGBToLinear();
+  (function world() {
+    const sky = new T.Mesh(new T.SphereGeometry(16500, 48, 24), new T.ShaderMaterial({
+      uniforms: skyU, side: T.BackSide, depthWrite: false, fog: false,
+      vertexShader: 'varying vec3 vDir; void main(){ vDir = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: `uniform vec3 sunDir; uniform vec3 uFogC; uniform float uDay; varying vec3 vDir;
+        void main(){ vec3 d = normalize(vDir); float h = d.y;
+          float nn = smoothstep(0.3, 0.85, uDay); vec3 zen = vec3(0.16, 0.30, 0.56), mid = vec3(0.50, 0.62, 0.80), hor = mix(vec3(1.0, 0.70, 0.42), vec3(0.80, 0.88, 0.97), nn), low = mix(vec3(0.80, 0.60, 0.46), vec3(0.72, 0.78, 0.84), nn);
+          vec3 col = mix(hor, mid, smoothstep(0.0, 0.22, h)); col = mix(col, zen, smoothstep(0.18, 0.85, h)); col = mix(col, low, smoothstep(0.0, -0.2, h));
+          float sd = max(dot(d, normalize(sunDir)), 0.0);
+          float up = smoothstep(0.03, 0.22, uDay); col *= 0.62 + 0.3 * nn; col += (mix(vec3(1.0, 0.60, 0.28), vec3(1.0, 0.92, 0.8), nn) * pow(sd, 8.0) * 0.28 + vec3(1.0, 0.82, 0.55) * pow(sd, 90.0) * 0.6 + vec3(1.0, 0.95, 0.85) * smoothstep(0.9993, 0.9997, sd) * 12.0) * up; col = mix(vec3(0.012, 0.018, 0.045) + col * 0.07, col, up);
+          col = mix(col, uFogC, smoothstep(0.05, -0.012, h)); // 地平线以下融进雾色，地面远端才不会露出一条边
+          gl_FragColor = vec4(col, 1.0);
+          #include <tonemapping_fragment>
+          #include <encodings_fragment>
+        }` }));
+    worldG.add(sky);
+    worldG.add(CITY.group);
+  })();
+
+  // ---------- 材质 ----------
+  const std = o => { ['color', 'emissive'].forEach(k => { if (typeof o[k] === 'number') o[k] = lin(o[k]); }); return new T.MeshStandardMaterial(o); };
+  const tileT = MAT.tile(); tileT.repeat.set(1, 1); const deckT = MAT.deck(); deckT.repeat.set(1, 1);
+  // 窗帘面料：布帘是带粗节的亚麻，纱帘是细密的竖向纱线
+  const linenT = (() => { const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d'); let a = 7; const r = () => { a = (a * 16807) % 2147483647; return a / 2147483647; };
+    g.fillStyle = '#e9dfcd'; g.fillRect(0, 0, 256, 256);
+    for (let y = 0; y < 256; y += 2) { const v = r(); g.fillStyle = v > 0.5 ? 'rgba(255,250,240,' + (0.1 + r() * 0.25) + ')' : 'rgba(120,104,84,' + (0.06 + r() * 0.16) + ')'; g.fillRect(0, y, 256, 1); }
+    for (let x = 0; x < 256; x += 2) { const v = r(); g.fillStyle = v > 0.5 ? 'rgba(255,250,240,' + (0.08 + r() * 0.2) + ')' : 'rgba(120,104,84,' + (0.05 + r() * 0.14) + ')'; g.fillRect(x, 0, 1, 256); }
+    for (let i = 0; i < 160; i++) { g.fillStyle = 'rgba(140,122,98,' + (0.18 + r() * 0.2) + ')'; g.fillRect(r() * 256, r() * 256, 8 + r() * 30, 1.5); }
+    const t = new T.CanvasTexture(c); t.wrapS = t.wrapT = T.RepeatWrapping; t.repeat.set(5, 26); t.encoding = T.sRGBEncoding; t.anisotropy = 8; return t; })();
+  const sheerT = (() => { const c = document.createElement('canvas'); c.width = 256; c.height = 64; const g = c.getContext('2d'); let a = 23; const r = () => { a = (a * 16807) % 2147483647; return a / 2147483647; };
+    for (let x = 0; x < 256; x++) { const v = Math.round(150 + r() * 105); g.fillStyle = 'rgb(' + v + ',' + v + ',' + v + ')'; g.fillRect(x, 0, 1, 64); } for (let y = 0; y < 64; y += 3) { g.fillStyle = 'rgba(255,255,255,' + (0.05 + r() * 0.12) + ')'; g.fillRect(0, y, 256, 1); }
+    const t = new T.CanvasTexture(c); t.wrapS = t.wrapT = T.RepeatWrapping; t.repeat.set(5, 40); t.anisotropy = 8; return t; })();
+  // ---------- 按 18 户型实景照片做的地面：客餐厅是直纹洞石大砖，卧室和过道是灰橡木人字拼，卫生间是浅色哑光大砖 ----------
+  const flTex = (size, draw) => { const c = document.createElement('canvas'); c.width = c.height = size; let a = 7; const r = () => { a = (a * 16807) % 2147483647; return a / 2147483647; }; draw(c.getContext('2d'), size, r); const t = new T.CanvasTexture(c); t.wrapS = t.wrapT = T.RepeatWrapping; t.encoding = T.sRGBEncoding; t.anisotropy = 8; return t; };
+  const travT = flTex(1024, (g, s, r) => { // 1.2 m 见方：两排 1200 × 600 的砖，错缝
+    g.fillStyle = '#cdcac3'; g.fillRect(0, 0, s, s);
+    for (let i = 0; i < 520; i++) { const y = r() * s, w = 80 + r() * 520, x = r() * s, hgt = 0.6 + r() * 2.2; g.fillStyle = r() > 0.5 ? 'rgba(234,232,226,' + (0.1 + r() * 0.28) + ')' : 'rgba(150,146,138,' + (0.08 + r() * 0.2) + ')'; for (const dx of [-s, 0, s]) g.fillRect(x + dx, y, w, hgt); }
+    for (let i = 0; i < 26; i++) { const y = r() * s, hgt = 6 + r() * 26; g.fillStyle = r() > 0.5 ? 'rgba(240,235,226,0.10)' : 'rgba(150,140,124,0.07)'; g.fillRect(0, y, s, hgt); }
+    g.fillStyle = 'rgba(120,112,98,0.5)'; g.fillRect(0, 0, s, 1.5); g.fillRect(0, s / 2, s, 1.5); g.fillRect(0, 0, 1.5, s / 2); g.fillRect(s / 2, s / 2, 1.5, s / 2);
+  });
+  const woodT = flTex(1024, (g, s, r) => { // 1.2 m 见方：150 × 600 的木板 90° 人字拼，四方连续
+    const a = s / 8, b = s / 2; g.fillStyle = '#a99d8c'; g.fillRect(0, 0, s, s);
+    const plank = (x, y, w, h) => { const t = 0.95 + r() * 0.1, c = [184, 173, 158].map(v => Math.min(255, Math.round(v * t))); g.fillStyle = 'rgb(' + c + ')'; g.fillRect(x, y, w, h); const along = w > h; for (let i = 0; i < 46; i++) { g.fillStyle = r() > 0.5 ? 'rgba(255,248,235,' + (0.05 + r() * 0.12) + ')' : 'rgba(90,76,60,' + (0.05 + r() * 0.13) + ')'; if (along) g.fillRect(x + r() * w * 0.5, y + r() * h, w * (0.3 + r() * 0.5), 1); else g.fillRect(x + r() * w, y + r() * h * 0.5, 1, h * (0.3 + r() * 0.5)); } g.strokeStyle = 'rgba(70,58,46,0.42)'; g.lineWidth = 1.4; g.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1); };
+    for (let k = -10; k < 18; k++) for (let mx = -1; mx <= 1; mx++) for (let my = -1; my <= 1; my++) { const ox = k * a + mx * 2 * b, oy = k * a + my * 2 * b; if (ox < s && ox + b > 0 && oy < s && oy + a > 0) plank(ox, oy, b, a); const vx = ox + b, vy = oy + a - b; if (vx < s && vx + a > 0 && vy < s && vy + b > 0) plank(vx, vy, a, b); }
+  });
+  const bathT = flTex(512, (g, s, r) => { g.fillStyle = '#dedad2'; g.fillRect(0, 0, s, s); for (let i = 0; i < 900; i++) { g.fillStyle = r() > 0.5 ? 'rgba(255,255,255,0.05)' : 'rgba(150,145,135,0.05)'; const q = 6 + r() * 30; g.fillRect(r() * s, r() * s, q, q * (0.3 + r())); } g.fillStyle = 'rgba(150,144,134,0.75)'; [0, s / 2].forEach(v => { g.fillRect(0, v, s, 1.5); g.fillRect(v, 0, 1.5, s); }); });
+  const btileT = flTex(512, (g, s, r) => { // 浴室墙砖：实景是 1.2 × 0.6 的浅灰米大板横铺，贴图一张对应一块砖
+    g.fillStyle = '#efede9'; g.fillRect(0, 0, s, s); for (let i = 0; i < 160; i++) { const x = r() * s, y = r() * s, q = 40 + r() * 90, gr = g.createRadialGradient(x, y, 0, x, y, q); gr.addColorStop(0, r() > 0.5 ? 'rgba(255,255,255,0.10)' : 'rgba(170,168,162,0.07)'); gr.addColorStop(1, 'rgba(200,200,200,0)'); g.fillStyle = gr; g.fillRect(x - q, y - q, q * 2, q * 2); }
+    g.fillStyle = 'rgba(150,147,140,0.65)'; g.fillRect(0, 0, s, 2.5); g.fillRect(0, 0, 1.3, s); });
+  const oakGT = flTex(512, (g, s, r) => { g.fillStyle = '#988c7f'; g.fillRect(0, 0, s, s); for (let i = 0; i < 900; i++) { const x = r() * s, w = 0.6 + r() * 1.8, y = r() * s, h = 60 + r() * 380; g.fillStyle = r() > 0.5 ? 'rgba(196,186,173,' + (0.08 + r() * 0.22) + ')' : 'rgba(66,58,50,' + (0.07 + r() * 0.18) + ')'; for (const dy of [-s, 0, s]) g.fillRect(x, y + dy, w, h); } });
+  const oakG = new T.MeshStandardMaterial({ map: oakGT, roughness: 0.62 }); // 灰橡木：实景里的房门、门套、浴室柜、衣柜框都是这个木色
+  const WM = {
+    wall: std({ color: 0xf4f1ec, roughness: 0.93, bumpMap: MAT.noise(), bumpScale: 0.0005 }), cab: std({ color: 0xb7b8b9, roughness: 0.14, envMapIntensity: 1.25 }), cabw: std({ color: 0xb7b8b9, roughness: 0.14, envMapIntensity: 1.25 }),
+    stone: std({ color: 0xf5f4f0, roughness: 0.2 }), skirt: std({ color: 0xbcb7ae, roughness: 0.28 }), mat: std({ color: 0x8c8274, roughness: 0.95 }), plate: std({ color: 0x7d6349, roughness: 0.34, metalness: 0.85 }), plateD: std({ color: 0x5a4733, roughness: 0.3, metalness: 0.85 }), frost: new T.MeshStandardMaterial({ color: 0xf2f6f6, transparent: true, opacity: 0.62, roughness: 0.55, depthWrite: false }), bathf: std({ map: bathT, roughness: 0.6 }), btile: std({ map: btileT, color: 0xe9ecee, roughness: 0.34, envMapIntensity: 0.9 }), wood: std({ map: woodT, roughness: 0.55 }), appl: std({ color: 0x2a2725, roughness: 0.35, metalness: 0.4 }), ceil: std({ color: 0xf7f2ea, roughness: 0.95, emissive: 0xf3e6d2, emissiveIntensity: 0.16 }),
+    frame: std({ color: 0xf2efe9, roughness: 0.45, metalness: 0.08 }), railM: std({ color: 0xc9ccce, roughness: 0.3, metalness: 0.9 }), door: oakG, doorE: oakG,
+    tile: std({ map: travT, color: 0xe8ddcd, roughness: 0.12, envMapIntensity: 1.25 }), // 实景和效果图的地面是暖米色抛光砖，不是发白的
+    deck: std({ map: deckT, roughness: 0.85 }),
+    glass: std({ color: 0xd5e6ee, transparent: true, opacity: 0.13, roughness: 0.05, depthWrite: false, envMapIntensity: 1.6 }),
+    handle: std({ color: 0xb9a47f, roughness: 0.3, metalness: 1 }),
+    base: std({ color: 0xf8f4ec, roughness: 0.45 }), slab: std({ color: 0xe9e0d2, roughness: 0.9 }),
+    drape: std({ color: 0xe6d9c4, roughness: 1, side: T.DoubleSide, map: linenT, bumpMap: linenT, bumpScale: 0.004 }),
+    sheer: std({ color: 0xfdfaf3, roughness: 1, transparent: true, opacity: 0.78, alphaMap: sheerT, side: T.DoubleSide, depthWrite: false }),
+    steel: std({ color: 0xc8c8c6, roughness: 0.3, metalness: 1 }), steelD: std({ color: 0x8e8e8c, roughness: 0.4, metalness: 1 }),
+    ring: new T.MeshBasicMaterial({ color: 0x8a8580 }), ghost: new T.MeshBasicMaterial({ colorWrite: false, depthWrite: false })
+  };
+  const mkTex = (size, draw) => { const c = document.createElement('canvas'); c.width = c.height = size; draw(c.getContext('2d'), size); const t = new T.CanvasTexture(c); t.encoding = T.sRGBEncoding; return t; };
+  // 家具和人物脚下的柔和接触阴影
+  const blobT = mkTex(128, g => { g.shadowColor = 'rgba(38,26,16,0.95)'; g.shadowBlur = 22; g.shadowOffsetX = 300; g.fillStyle = '#000'; g.fillRect(-270, 30, 68, 68); });
+  const blobM = new T.MeshBasicMaterial({ map: blobT, transparent: true, opacity: 0.34, depthWrite: false });
+  const blobG = new T.PlaneGeometry(1, 1); blobG.rotateX(-PI / 2); blobG.userData.shared = true;
+  const aoM = new T.MeshBasicMaterial({ map: blobT, transparent: true, opacity: 0.3, depthWrite: false });
+  const blob = (w, d, x, z) => { const m = new T.Mesh(blobG, blobM); m.scale.set(w, 1, d); m.position.set(x, 0.017, z); m.renderOrder = 1; m.raycast = () => { }; return m; };
+  const gridT = mkTex(64, (g, n) => { g.strokeStyle = 'rgba(70,52,34,0.55)'; g.lineWidth = 2; g.strokeRect(0, 0, n, n); }); gridT.wrapS = gridT.wrapT = T.RepeatWrapping;
+  WM.grid = new T.MeshBasicMaterial({ map: gridT, transparent: true, opacity: 0.55, depthWrite: false });
+
+  // ---------- 状态 ----------
+  const unitG = new T.Group(); scene.add(unitG);
+  let unit = null, ceilG = null, labelG = null, colliders = [], circles = [], occluders = [], items = [], fixtures = [], sliders = [];
+  let view = 'first', livePitch = 0.68, liveDist = 12, camYaw = 0, camPitch = 0.2, camDist = 2.5, camD = 2.5, topH = 17, savedYaw = 0, buildPitch = 0.98;
+  let tall = [], path = null, pending = null, dragIt = null; const focus = [0, 0], camF = [0, 0]; let ceilMeshes = [], ceilDeco = null, gridG = null, noAO = [], autoDoors = [], shafts = [];
+  const orbit = () => view === 'live' || view === 'build';
+  // 厨房电器的正面：嵌入式烤箱+微波炉、冰箱、洗衣机，不再是一块看不懂的黑板
+  const AM = { steel: std({ color: 0xc8cbd0, roughness: 0.32, metalness: 0.85 }), glass: std({ color: 0x0f1114, roughness: 0.06, metalness: 0.55 }), white: std({ color: 0xf1f1ee, roughness: 0.35 }), dark: std({ color: 0x1b1c1f, roughness: 0.5 }), disp: std({ color: 0x05080a, emissive: 0x9fe8ff, emissiveIntensity: 1.1, roughness: 0.4 }) };
+  function appliance(s, y0, h, front, body, kind) {
+    const g = new T.Group(), dir = { n: [0, -1], s: [0, 1], w: [-1, 0], e: [1, 0] }[front], dx = s[2] - s[0], dz = s[3] - s[1], w = dir[0] ? dz : dx, dep = dir[0] ? dx : dz;
+    g.position.set((s[0] + s[2]) / 2 + dir[0] * dep / 2, y0, (s[1] + s[3]) / 2 + dir[1] * dep / 2); g.rotation.y = Math.atan2(dir[0], dir[1]);
+    const P = (bw, bh, bd, mat, x, y, z) => { const b = mesh(new T.BoxGeometry(bw, bh, bd), mat, x, y, z || bd / 2, false); b.raycast = () => { }; g.add(b); return b; };
+    const bar = (len, x, y, vertical) => { const b = mesh(new T.CylinderGeometry(0.009, 0.009, len, 12), AM.steel, x, y, 0.038, false); if (!vertical) b.rotation.z = PI / 2; b.raycast = () => { }; g.add(b); [-1, 1].forEach(k => P(0.012, 0.012, 0.036, AM.steel, vertical ? x : x + k * (len / 2 - 0.03), vertical ? y + k * (len / 2 - 0.03) : y, 0.018)); };
+    if (kind === 'oven') { // 灶台下面的嵌入式烤箱
+      body.material = AM.glass; [0.006, h - 0.006].forEach(y => P(w, 0.012, 0.006, AM.steel, 0, y)); [-1, 1].forEach(k => P(0.012, h, 0.006, AM.steel, k * (w / 2 - 0.006), h / 2));
+      P(w - 0.03, 0.085, 0.006, AM.steel, 0, h - 0.06); P(0.1, 0.03, 0.008, AM.disp, 0, h - 0.06); [-0.2, 0.2].forEach(x => { const k = mesh(new T.CylinderGeometry(0.016, 0.016, 0.02, 20), AM.dark, x, h - 0.06, 0.014, false); k.rotation.x = PI / 2; k.raycast = () => { }; g.add(k); });
+      bar(w - 0.14, 0, h - 0.15); P(w - 0.18, h - 0.34, 0.003, AM.dark, 0, (h - 0.2) / 2 + 0.02);
+    } else if (kind === 'fridgeInt') { // 内嵌冰箱：门板和橱柜同色，只露出门缝和拉手
+      body.material = WM.cab; P(w, 0.005, 0.003, AM.dark, 0, h * 0.34); P(w, 0.005, 0.003, AM.dark, 0, h * 0.87); [-1, 1].forEach(k => P(0.004, h, 0.003, AM.dark, k * (w / 2 - 0.002), h / 2));
+      bar(0.5, w / 2 - 0.07, h * 0.6, true); bar(0.3, w / 2 - 0.07, h * 0.2, true);
+    } else if (dep < 0.06) { // 高柜里叠放的烤箱和微波炉
+      body.material = AM.glass; const split = h * 0.58;
+      [0.006, split, h - 0.006].forEach(y => P(w, 0.012, 0.006, AM.steel, 0, y)); [-1, 1].forEach(k => P(0.012, h, 0.006, AM.steel, k * (w / 2 - 0.006), h / 2));
+      P(w - 0.03, 0.07, 0.006, AM.steel, 0, split - 0.05); P(0.1, 0.03, 0.008, AM.disp, 0, split - 0.05); [-0.2, 0.2].forEach(x => { const k = mesh(new T.CylinderGeometry(0.016, 0.016, 0.02, 20), AM.dark, x, split - 0.05, 0.014, false); k.rotation.x = PI / 2; k.raycast = () => { }; g.add(k); });
+      bar(w - 0.16, 0, split - 0.13); P(w - 0.2, split - 0.3, 0.003, AM.dark, 0, (split - 0.17) / 2 + 0.02);
+      P(0.11, h - split - 0.05, 0.006, AM.dark, w / 2 - 0.075, (h + split) / 2); P(0.075, 0.026, 0.008, AM.disp, w / 2 - 0.075, h - 0.07); for (let i = 0; i < 6; i++) P(0.026, 0.016, 0.008, AM.steel, w / 2 - 0.093 + (i % 2) * 0.036, h - 0.13 - Math.floor(i / 2) * 0.034);
+      bar(h - split - 0.1, w / 2 - 0.155, (h + split) / 2, true);
+    } else if (h < 1.1) { // 洗衣机
+      body.material = AM.white; P(w - 0.02, 0.09, 0.004, AM.steel, 0, h - 0.07); P(0.11, 0.035, 0.006, AM.disp, w / 2 - 0.12, h - 0.07);
+      const k = mesh(new T.CylinderGeometry(0.03, 0.03, 0.02, 24), AM.steel, -w / 2 + 0.26, h - 0.07, 0.012, false); k.rotation.x = PI / 2; k.raycast = () => { }; g.add(k); P(0.14, 0.05, 0.003, AM.white, -w / 2 + 0.1, h - 0.07, 0.004);
+      const ring = mesh(new T.TorusGeometry(0.2, 0.024, 12, 40), AM.steel, 0, h * 0.44, 0.012, false), door = mesh(new T.CircleGeometry(0.185, 40), AM.glass, 0, h * 0.44, 0.012, false); [ring, door].forEach(o => { o.raycast = () => { }; g.add(o); });
+    } else { // 冰箱：不锈钢门，下面是冷冻抽屉
+      body.material = AM.steel; P(w, 0.006, 0.004, AM.dark, 0, h * 0.36); P(0.006, h * 0.64 - 0.01, 0.004, AM.dark, 0, h * 0.68);
+      bar(h * 0.36, -0.035, h * 0.66, true); bar(h * 0.36, 0.035, h * 0.66, true); bar(w - 0.2, 0, h * 0.31); P(0.07, 0.035, 0.005, AM.disp, -w / 4, h * 0.8);
+    }
+    return g;
+  }
+  // 橱柜正面：门缝、拉手、踢脚
+  const CD = { seam: std({ color: 0x6f6456, roughness: 0.6 }), kick: std({ color: 0x2c2926, roughness: 0.6 }) };
+  // 吊柜下面：白色防溅墙板，加一条柜底灯带把墙板从上往下打亮（实景厨房就是这样）
+  const splashT = flTex(64, (g, s) => { const gr = g.createLinearGradient(0, 0, 0, s); gr.addColorStop(0, '#ffffff'); gr.addColorStop(0.35, '#9a9a9a'); gr.addColorStop(1, '#3a3a3a'); g.fillStyle = gr; g.fillRect(0, 0, s, s); });
+  const splashM = new T.MeshStandardMaterial({ color: 0xf3f2ef, roughness: 0.22, emissive: 0xfff0d8, emissiveMap: splashT, emissiveIntensity: 0.6 }), ledM = new T.MeshBasicMaterial({ color: 0xfff3dd });
+  function splash(s, y0, face) {
+    const g = new T.Group(), dir = { n: [0, -1], s: [0, 1], w: [-1, 0], e: [1, 0] }[face], dx = s[2] - s[0], dz = s[3] - s[1], w = dir[0] ? dz : dx, dep = dir[0] ? dx : dz, bot = 0.92;
+    g.position.set((s[0] + s[2]) / 2 + dir[0] * dep / 2, 0, (s[1] + s[3]) / 2 + dir[1] * dep / 2); g.rotation.y = Math.atan2(dir[0], dir[1]);
+    const p = new T.Mesh(new T.PlaneGeometry(w, y0 - bot), splashM); p.position.set(0, (y0 + bot) / 2, -dep + 0.004); p.raycast = () => { }; g.add(p);
+    const led = mesh(new T.BoxGeometry(w - 0.04, 0.008, 0.02), ledM, 0, y0 - 0.004, -dep + 0.06, false); led.raycast = () => { }; g.add(led);
+    return g;
+  }
+  function cabinetDeco(s, y0, h, face) {
+    const g = new T.Group(), dir = { n: [0, -1], s: [0, 1], w: [-1, 0], e: [1, 0] }[face], dx = s[2] - s[0], dz = s[3] - s[1], w = dir[0] ? dz : dx, dep = dir[0] ? dx : dz;
+    g.position.set((s[0] + s[2]) / 2 + dir[0] * dep / 2, y0, (s[1] + s[3]) / 2 + dir[1] * dep / 2); g.rotation.y = Math.atan2(dir[0], dir[1]);
+    const P = (bw, bh, bd, mat, x, y) => { const b = mesh(new T.BoxGeometry(bw, bh, bd), mat, x, y, bd / 2, false); b.raycast = () => { }; g.add(b); };
+    const n = Math.max(1, Math.round(w / 0.5)), cw = w / n, base = y0 < 0.1 && h < 1.2, tall = h > 1.8, k0 = base ? 0.1 : 0;
+    for (let i = 1; i < n; i++) P(0.004, h - k0, 0.002, CD.seam, -w / 2 + cw * i, k0 + (h - k0) / 2);
+    if (base) P(w, 0.1, 0.003, CD.kick, 0, 0.05); if (tall) P(w, 0.004, 0.002, CD.seam, 0, 1.42);
+    if (base) P(w, 0.014, 0.002, CD.kick, 0, h - 0.012); else if (!tall) { const led = mesh(new T.BoxGeometry(w - 0.06, 0.006, 0.03), BM.glow, 0, -0.004, -0.08, false); led.raycast = () => { }; g.add(led); }
+    return g;
+  }
+  // 卫生间洁具：马桶、洗手台（柜体、台盆、龙头、镜子）、浴缸（带淋浴）。占位的方块只留碰撞，不再显示
+  const mirT = flTex(256, (g, s) => { // 镜面：冷一点的浅灰渐变加一道斜向高光，免得镜子看着像一块米色板
+    const gr = g.createLinearGradient(0, 0, 0, s); gr.addColorStop(0, '#f3f7f9'); gr.addColorStop(0.55, '#dde5e8'); gr.addColorStop(1, '#c9d2d6'); g.fillStyle = gr; g.fillRect(0, 0, s, s);
+    const hl = g.createLinearGradient(0, s, s, 0); hl.addColorStop(0.3, 'rgba(255,255,255,0)'); hl.addColorStop(0.46, 'rgba(255,255,255,0.5)'); hl.addColorStop(0.54, 'rgba(255,255,255,0.12)'); hl.addColorStop(0.62, 'rgba(255,255,255,0.38)'); hl.addColorStop(0.72, 'rgba(255,255,255,0)'); g.fillStyle = hl; g.fillRect(0, 0, s, s); });
+  // 五金和镜子用半金属：全金属会把米色环境整个映上去，五金发棕、镜子发黄，实景是亮银色
+  const BM = { cer: std({ color: 0xf8f8f5, roughness: 0.1, envMapIntensity: 1.2 }), seat: std({ color: 0xf4f4f1, roughness: 0.28 }), chrome: std({ color: 0xeef1f3, roughness: 0.2, metalness: 0.55, envMapIntensity: 1.6 }), mirror: new T.MeshStandardMaterial({ map: mirT, color: 0xe6eef2, roughness: 0.06, metalness: 0.3, envMapIntensity: 1.2, emissive: 0xdfeaf0, emissiveMap: mirT, emissiveIntensity: 0.42 }), glow: new T.MeshBasicMaterial({ color: 0xffe6bf }), towel: std({ color: 0xf3efe8, roughness: 0.95 }), amber: std({ color: 0x6b4a2a, roughness: 0.18, transparent: true, opacity: 0.85 }), bronze: std({ color: 0x9a7b55, roughness: 0.35, metalness: 0.9 }), black: std({ color: 0x1b1b1c, roughness: 0.4 }) };
+  function bathFixture(kind, s, front) {
+    const g = new T.Group(), dir = { n: [0, -1], s: [0, 1], w: [-1, 0], e: [1, 0] }[front], dx = s[2] - s[0], dz = s[3] - s[1], w = dir[0] ? dz : dx, dep = dir[0] ? dx : dz, zb = -dep / 2;
+    g.position.set((s[0] + s[2]) / 2, 0, (s[1] + s[3]) / 2); g.rotation.y = Math.atan2(dir[0], dir[1]);
+    const put = (geo, mat, x, y, z, cast) => { const m = mesh(geo, mat, x || 0, y || 0, z || 0, cast !== false); m.raycast = () => { }; g.add(m); return m; };
+    const bx = (bw, bh, bd, mat, x, y, z) => put(new T.BoxGeometry(bw, bh, bd), mat, x, y, z);
+    const cy = (r0, r1, hh, mat, x, y, z, seg) => put(new T.CylinderGeometry(r0, r1, hh, seg || 24), mat, x, y, z);
+    const sdf = (prims, mat, cell) => { const d = HBT_SDF.mesh(prims, { cell: cell || 0.012 }), geo = new T.BufferGeometry(); geo.setAttribute('position', new T.BufferAttribute(d.pos, 3)); geo.setIndex(new T.BufferAttribute(d.idx, 1)); geo.computeVertexNormals(); return put(geo, mat); };
+    const pipe = (pts, r, mat) => put(new T.TubeGeometry(new T.CatmullRomCurve3(pts.map(p => new T.Vector3(p[0], p[1], p[2]))), 20, r, 10), mat);
+    if (kind === 'toilet') { // 连体坐便器：陶瓷座体、盖板、水箱、顶按冲水键
+      sdf([['e', 0, 0.17, zb + 0.4, 0.16, 0.2, 0.235, 0.05], ['e', 0, 0.3, zb + 0.415, 0.182, 0.105, 0.255, 0.05], ['b', 0, 0.2, zb + 0.15, 0.165, 0.2, 0.13, 0.04, 0.05]], BM.cer);
+      sdf([['p', 0, 0.39, zb + 0.415, 0.188, 0.007, 0.258, 0.18, 0.006, 0]], BM.seat, 0.008); sdf([['p', 0, 0.409, zb + 0.415, 0.184, 0.011, 0.252, 0.176, 0.01, 0]], BM.seat, 0.008);
+      sdf([['b', 0, 0.6, zb + 0.095, 0.188, 0.2, 0.085, 0.035, 0]], BM.cer); sdf([['p', 0, 0.812, zb + 0.095, 0.193, 0.011, 0.09, 0.035, 0.01, 0]], BM.cer, 0.008);
+      cy(0.03, 0.03, 0.008, BM.chrome, 0, 0.827, zb + 0.095); bx(0.002, 0.009, 0.05, BM.black, 0, 0.827, zb + 0.095); [-0.08, 0.08].forEach(x => cy(0.012, 0.012, 0.014, BM.chrome, x, 0.402, zb + 0.185));
+    } else if (kind === 'toiletWH') { // 壁挂马桶：水箱藏在背后的矮墙里，墙上只有冲水面板
+      sdf([['e', 0, 0.3, zb + 0.3, 0.165, 0.125, 0.265, 0.05], ['e', 0, 0.225, zb + 0.24, 0.14, 0.1, 0.2, 0.05], ['b', 0, 0.28, zb + 0.06, 0.15, 0.125, 0.06, 0.04, 0.04]], BM.cer);
+      sdf([['p', 0, 0.412, zb + 0.29, 0.172, 0.007, 0.262, 0.165, 0.006, 0]], BM.seat, 0.008); sdf([['p', 0, 0.431, zb + 0.29, 0.168, 0.011, 0.256, 0.16, 0.01, 0]], BM.seat, 0.008);
+      [-0.08, 0.08].forEach(x => cy(0.012, 0.012, 0.014, BM.chrome, x, 0.424, zb + 0.06)); bx(0.25, 0.165, 0.012, BM.seat, 0, 0.98, zb + 0.006); [-0.06, 0.06].forEach((x, i) => { const b = cy(i ? 0.03 : 0.042, i ? 0.03 : 0.042, 0.006, BM.chrome, x - (i ? 0 : 0.01), 0.98, zb + 0.014, 28); b.rotation.x = PI / 2; });
+      if ((s[4] || {}).roll !== 0) { // 马桶旁的喷枪：墙上一个挂座，手持喷头，软管绕下来接角阀
+        const sx = -(w / 2 + 0.02); cy(0.022, 0.022, 0.012, BM.chrome, sx, 0.66, zb + 0.007, 20).rotation.x = PI / 2; cy(0.011, 0.014, 0.12, BM.chrome, sx, 0.635, zb + 0.036, 12).rotation.x = 0.22; cy(0.021, 0.015, 0.032, BM.chrome, sx, 0.705, zb + 0.054, 16).rotation.x = 0.22;
+        cy(0.016, 0.016, 0.03, BM.chrome, sx, 0.3, zb + 0.015, 16).rotation.x = PI / 2;
+        put(new T.TubeGeometry(new T.CatmullRomCurve3([[sx, 0.575, zb + 0.023], [sx + 0.01, 0.47, zb + 0.05], [sx + 0.03, 0.36, zb + 0.07], [sx + 0.02, 0.28, zb + 0.06], [sx, 0.3, zb + 0.03]].map(q => new T.Vector3(q[0], q[1], q[2]))), 24, 0.006, 6), BM.chrome);
+      }
+      if ((s[4] || {}).roll !== 0) { // 墙上的卷纸架，另一侧地上一只马桶刷筒；两边贴着别的洁具时在 data 里写 roll: 0 关掉
+        bx(0.26, 0.012, 0.11, BM.chrome, w / 2 + 0.22, 0.72, zb + 0.055).castShadow = false; cy(0.055, 0.055, 0.11, BM.towel, w / 2 + 0.22, 0.655, zb + 0.07, 20).rotation.z = PI / 2;
+        cy(0.045, 0.04, 0.3, BM.chrome, -(w / 2 + 0.14), 0.15, zb + 0.1, 20); cy(0.008, 0.008, 0.16, BM.chrome, -(w / 2 + 0.14), 0.38, zb + 0.1, 8);
+      }
+    } else if (kind === 'shower') { // 淋浴间：玻璃隔断带一扇门，里面是浅槽地面、线形地漏、恒温龙头和顶喷
+      const D = 0.78, H2 = 2.05, dx0 = 0.2, dw = 0.62;
+      const gl = bx(w, H2, 0.01, WM.glass, 0, H2 / 2, 0); gl.castShadow = false; gl.userData.glass = true;
+      bx(w, 0.03, 0.03, BM.chrome, 0, H2 + 0.005, 0); bx(w, 0.018, 0.026, BM.chrome, 0, 0.009, 0); [dx0 - dw / 2, dx0 + dw / 2].forEach(x => bx(0.008, H2, 0.014, BM.chrome, x, H2 / 2, 0));
+      [-1, 1].forEach(k => { cy(0.011, 0.011, 0.42, BM.chrome, dx0 + dw / 2 - 0.07, 1.05, k * 0.035, 14); [0.87, 1.23].forEach(y => { const st = cy(0.006, 0.006, 0.07, BM.chrome, dx0 + dw / 2 - 0.07, y, 0, 8); st.rotation.x = PI / 2; }); });
+      bx(w - 0.02, 0.008, D, std({ color: 0xcdc4b6, roughness: 0.55 }), 0, 0.004, D / 2 + 0.01); bx(0.7, 0.006, 0.07, BM.chrome, 0, 0.009, D - 0.08);
+      const xw = -w / 2 + 0.035, zs = 0.4; const mix = cy(0.021, 0.021, 0.28, BM.chrome, xw + 0.02, 1.1, zs); mix.rotation.x = PI / 2; [-0.16, 0.16].forEach(k => { const hd = cy(0.025, 0.025, 0.04, BM.chrome, xw + 0.02, 1.1, zs + k); hd.rotation.x = PI / 2; });
+      cy(0.011, 0.011, 1.0, BM.chrome, xw + 0.02, 1.6, zs); pipe([[xw + 0.02, 2.09, zs], [xw + 0.08, 2.13, zs], [xw + 0.3, 2.13, zs], [xw + 0.34, 2.1, zs]], 0.011, BM.chrome); cy(0.125, 0.125, 0.012, BM.chrome, xw + 0.34, 2.09, zs, 40);
+      const hs = cy(0.022, 0.03, 0.1, BM.chrome, xw + 0.06, 1.48, zs + 0.09); hs.rotation.z = -0.6; bx(0.03, 0.05, 0.03, BM.chrome, xw + 0.025, 1.45, zs + 0.09);
+      bx(0.3, 0.012, 0.1, BM.chrome, xw + 0.06, 1.0, D - 0.12).castShadow = false; cy(0.03, 0.03, 0.13, BM.amber, xw + 0.06, 1.07, D - 0.16); cy(0.03, 0.03, 0.11, std({ color: 0xf1ece2, roughness: 0.3 }), xw + 0.06, 1.06, D - 0.08);
+      sdf([['p', dx0, 0.009, -0.34, 0.3, 0.009, 0.2, 0.05, 0.008, 0]], std({ color: 0xb7ab9b, roughness: 0.96 }), 0.012); // 淋浴间门口的地垫
+    } else if (kind === 'vanity') { // 悬挂浴室柜 + 厚白台面 + 台下盆 + 台面龙头 + 背光镜（按实景：木纹抽屉上面一整块白色厚台面，盆嵌在台面里）
+      const n = w >= 1.5 ? 2 : 1, cols = Math.max(2, Math.round(w / 0.56)), cw = w / cols, top = 0.9, W = w + 0.04, zF = dep / 2 + 0.02, hw = Math.min(0.24, w / 2 - 0.14), z0 = zb + 0.15, z1 = dep / 2 - 0.05, zm = (z0 + z1) / 2, xs = [];
+      for (let i = 0; i < n; i++) xs.push(n === 1 ? 0 : (i ? 1 : -1) * w / 4);
+      bx(w, 0.4, dep - 0.02, oakG, 0, 0.56, -0.01); bx(w - 0.06, 0.006, dep - 0.1, BM.glow, 0, 0.356, 0).castShadow = false;
+      for (let i = 0; i < cols; i++) for (let j = 0; j < 2; j++) { const x = -w / 2 + cw * (i + 0.5), y = 0.462 + j * 0.196; bx(cw - 0.006, 0.19, 0.018, oakG, x, y, dep / 2 - 0.009); }
+      bx(W, 0.14, z0 - zb, BM.cer, 0, 0.83, (zb + z0) / 2); bx(W, 0.14, zF - z1, BM.cer, 0, 0.83, (z1 + zF) / 2);
+      let xl = -W / 2; xs.forEach(x => { bx(x - hw - xl, 0.14, z1 - z0, BM.cer, (xl + x - hw) / 2, 0.83, zm); xl = x + hw; }); bx(W / 2 - xl, 0.14, z1 - z0, BM.cer, (xl + W / 2) / 2, 0.83, zm);
+      xs.forEach(x => {
+        const zf = zb + 0.085; bx(hw * 2 + 0.01, 0.02, z1 - z0 + 0.01, BM.cer, x, 0.79, zm); cy(0.02, 0.02, 0.004, BM.chrome, x, 0.802, zm - 0.03);
+        cy(0.022, 0.025, 0.03, BM.chrome, x, top + 0.015, zf); cy(0.014, 0.015, 0.15, BM.chrome, x, top + 0.09, zf); pipe([[x, top + 0.16, zf], [x, top + 0.182, zf + 0.05], [x, top + 0.168, zf + 0.11], [x, top + 0.138, zf + 0.132]], 0.0095, BM.chrome);
+        const lv = cy(0.005, 0.005, 0.06, BM.chrome, x + 0.028, top + 0.178, zf, 10); lv.rotation.z = PI / 2 - 0.35; cy(0.016, 0.016, 0.012, BM.chrome, x, top + 0.172, zf);
+      });
+      const mw = Math.min(w - 0.12, n * 0.82), mx = 0; bx(mw + 0.05, 0.85, 0.006, BM.glow, mx, 1.55, zb + 0.012).castShadow = false; bx(mw, 0.8, 0.014, BM.mirror, mx, 1.55, zb + 0.022);
+      const ax = n === 1 ? w / 2 - 0.1 : 0; cy(0.027, 0.03, 0.12, BM.amber, ax, top + 0.06, zb + 0.09); cy(0.007, 0.007, 0.045, BM.black, ax, top + 0.142, zb + 0.09, 10); bx(0.008, 0.008, 0.04, BM.black, ax, top + 0.165, zb + 0.108);
+      if (n === 2 || w >= 1.0) { const tx = n === 1 ? -(w / 2 - 0.16) : 0; [0, 1, 2].forEach(k => sdf([['b', tx, top + 0.022 + k * 0.04, 0.05, 0.115 - k * 0.004, 0.018, 0.08, 0.016, 0]], BM.towel, 0.01)); }
+    } else if (kind === 'tub') { // 嵌入式浴缸：圆角缸体，墙上是龙头、升降杆和顶喷，外侧一片固定玻璃
+      const rr = (ww, dd, r) => { const sh = new T.Shape(), x = -ww / 2, y = -dd / 2; sh.moveTo(x + r, y); sh.lineTo(x + ww - r, y); sh.absarc(x + ww - r, y + r, r, -PI / 2, 0, false); sh.lineTo(x + ww, y + dd - r); sh.absarc(x + ww - r, y + dd - r, r, 0, PI / 2, false); sh.lineTo(x + r, y + dd); sh.absarc(x + r, y + dd - r, r, PI / 2, PI, false); sh.lineTo(x, y + r); sh.absarc(x + r, y + r, r, PI, 1.5 * PI, false); return sh; };
+      const H = 0.56, outer = rr(w, dep, 0.06), inner = rr(w - 0.12, dep - 0.12, 0.09); outer.holes.push(inner);
+      const shell = put(new T.ExtrudeGeometry(outer, { depth: H - 0.012, bevelEnabled: true, bevelThickness: 0.012, bevelSize: 0.012, bevelSegments: 3, curveSegments: 16 }), BM.cer); shell.rotation.x = -PI / 2;
+      const floor = put(new T.ShapeGeometry(rr(w - 0.1, dep - 0.1, 0.09), 16), BM.cer, 0, 0.12, 0); floor.rotation.x = -PI / 2;
+      const xe = -w / 2 + 0.3; cy(0.02, 0.02, 0.004, BM.chrome, xe, 0.123, 0); const ov = cy(0.025, 0.025, 0.006, BM.chrome, -w / 2 + 0.064, 0.4, 0); ov.rotation.z = PI / 2;
+      const mix = cy(0.021, 0.021, 0.2, BM.chrome, xe, 0.78, zb + 0.045); mix.rotation.z = PI / 2; [-0.115, 0.115].forEach(k => { const hd = cy(0.024, 0.024, 0.03, BM.chrome, xe + k, 0.78, zb + 0.045); hd.rotation.z = PI / 2; const l = cy(0.006, 0.006, 0.06, BM.chrome, xe + k, 0.81, zb + 0.05, 10); });
+      pipe([[xe, 0.77, zb + 0.05], [xe, 0.76, zb + 0.13], [xe, 0.72, zb + 0.16]], 0.013, BM.chrome);
+      cy(0.011, 0.011, 1.3, BM.chrome, xe, 1.45, zb + 0.045); pipe([[xe, 2.09, zb + 0.045], [xe, 2.13, zb + 0.1], [xe, 2.13, zb + 0.3], [xe, 2.1, zb + 0.33]], 0.011, BM.chrome); cy(0.115, 0.115, 0.012, BM.chrome, xe, 2.09, zb + 0.33, 40);
+      cy(0.022, 0.03, 0.09, BM.chrome, xe + 0.07, 1.33, zb + 0.07).rotation.x = 0.5; bx(0.03, 0.05, 0.03, BM.chrome, xe + 0.035, 1.3, zb + 0.045);
+      const gl = bx(0.85, 1.45, 0.01, WM.glass, -w / 2 + 0.425, H + 0.725, dep / 2 - 0.04); gl.castShadow = false; gl.userData.glass = true; bx(0.85, 0.02, 0.022, BM.chrome, -w / 2 + 0.425, H + 0.01, dep / 2 - 0.04); bx(0.02, 1.45, 0.022, BM.chrome, -w / 2 + 0.012, H + 0.725, dep / 2 - 0.04);
+      [0, 1].forEach(k => sdf([['b', w / 2 - 0.22, H + 0.022 + k * 0.04, 0, 0.1, 0.018, 0.14, 0.016, 0]], BM.towel, 0.01));
+    }
+    return g;
+  }
+  const vBox = new T.Vector3(); let frameN = 0, firstFrame = false; const LIB = false; if ($('btnHelp')) $('btnHelp').addEventListener('click', () => $('hint').classList.toggle('gone')); // 只按方案卖：家具库入口关掉
+  const player = { x: 0, z: 0, yaw: 0, state: 'walk', seatY: 0, phase: 0, moving: 0, on: null };
+  let selected = null, near = null, placing = null, panelMode = null;
+  const keys = {}; const joy = { x: 0, y: 0 };
+  const LS = 'hbt-walk-v15-';
+  const store = { get(k) { try { return JSON.parse(localStorage.getItem(LS + k)); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(LS + k, JSON.stringify(v)); } catch (e) { } }, del(k) { try { localStorage.removeItem(LS + k); } catch (e) { } } };
+
+  // ---------- 小工具 ----------
+  function mesh(geo, mat, x, y, z, cast) { const m = new T.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = cast !== false; m.receiveShadow = true; return m; }
+  function boxAt(x0, z0, x1, z1, y0, h, mat, cast) { return mesh(new T.BoxGeometry(x1 - x0, h, z1 - z0), mat, (x0 + x1) / 2, y0 + h / 2, (z0 + z1) / 2, cast); }
+  function flat(x0, z0, x1, z1, y, mat, tile) {
+    const g = new T.PlaneGeometry(x1 - x0, z1 - z0); g.rotateX(-PI / 2); g.translate((x0 + x1) / 2, y, (z0 + z1) / 2);
+    const p = g.attributes.position, uv = g.attributes.uv; for (let i = 0; i < p.count; i++) uv.setXY(i, p.getX(i) / tile, p.getZ(i) / tile);
+    const m = new T.Mesh(g, mat); m.receiveShadow = true; m.userData.floor = true; return m;
+  }
+  const wdesc = (x0, z0, x1, z1) => { const w = x1 - x0, d = z1 - z0; return { cx: (x0 + x1) / 2, cz: (z0 + z1) / 2, along: Math.max(w, d) / Math.max(0.01, Math.min(w, d)) > 3 ? (w > d ? 'x' : 'z') : 'b' }; };
+  const reg = (m, y0, h, desc, o) => { tall.push(Object.assign({ m, y0, h, desc, py: m.position.y, cutH: 0.28, t: 0, done: 0 }, o || {})); return m; };
+  // 模拟人生式的“墙体剖切”：挡在镜头和人物之间的墙自动降成矮墙
+  function updateCut(dt, snap) {
+    const on = orbit(), f = on ? focus : camF, cdx = -Math.sin(camYaw), cdz = -Math.cos(camYaw), all = on && (view === 'build' ? buildPitch : livePitch) > 1.3;
+    for (let i = 0; i < tall.length; i++) {
+      const e = tall[i], d = e.desc; let tg = 0;
+      if (on) { const v = d.along === 'x' ? (d.cz - f[1]) * cdz : d.along === 'z' ? (d.cx - f[0]) * cdx : (d.cx - f[0]) * cdx + (d.cz - f[1]) * cdz, face = d.along === 'x' ? Math.abs(cdz) : d.along === 'z' ? Math.abs(cdx) : 1; tg = all || !(v < -0.3 && face > 0.42) ? 1 : 0; }
+      if (e.t === tg && e.done) continue;
+      e.t = snap ? tg : e.t + (tg - e.t) * Math.min(1, dt * 9); if (Math.abs(e.t - tg) < 0.004) e.t = tg; e.done = e.t === tg ? 1 : 0;
+      if (e.hide || e.y0 >= e.cutH) { e.m.visible = e.t < 0.5; continue; }
+      const nh = e.h + (e.cutH - e.y0 - e.h) * e.t; e.m.scale.y = nh / e.h; if (!e.base) e.m.position.y = e.y0 + nh / 2;
+    }
+    for (let i = 0; i < items.length; i++) { const it = items[i]; if (it.cat.wall) it.g.visible = !(on && (all || Math.sin(it.g.rotation.y) * cdx + Math.cos(it.g.rotation.y) * cdz < 0.42 || ((it.g.position.x - f[0]) * cdx + (it.g.position.z - f[1]) * cdz) > -0.1)); }
+  }
+  function setCeil() { const real = !orbit(); worldG.visible = real; shafts.forEach(m => { m.visible = real; }); scene.background = real ? bgSky : bgStudio; if (tableG) tableG.visible = !real; ceilMeshes.forEach(m => { m.material = real ? WM.ceil : WM.ghost; }); if (ceilDeco) ceilDeco.visible = real; if (gridG) gridG.visible = view === 'build'; if (labelG) labelG.visible = view === 'build'; }
+  function label(text) {
+    const c = document.createElement('canvas'); c.width = 256; c.height = 96; const g = c.getContext('2d');
+    g.font = '500 44px "Noto Serif SC","Songti SC",serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillStyle = 'rgba(28,23,19,.78)'; const w = g.measureText(text).width + 44; g.beginPath(); g.rect(128 - w / 2, 14, w, 68); g.fill(); g.fillStyle = '#f4ede2'; g.fillText(text, 128, 50);
+    const s = new T.Sprite(new T.SpriteMaterial({ map: (t => { t.encoding = T.sRGBEncoding; return t; })(new T.CanvasTexture(c)), depthTest: false, fog: false })); s.scale.set(1.5, 0.56, 1); s.renderOrder = 10; return s;
+  }
+  function disposeTree(o) { o.traverse(m => { if (m.geometry && !(m.geometry.userData && m.geometry.userData.shared)) m.geometry.dispose(); }); }
+
+  // ---------- 搭建户型 ----------
+  function buildUnit(key, fresh) {
+    if (placing) endPlace(false);
+    while (unitG.children.length) { const c = unitG.children[0]; unitG.remove(c); disposeTree(c); }
+    unit = U[key]; tall = []; path = null; pending = null; dragIt = null; focus[0] = (unit.focus || unit.center)[0]; focus[1] = (unit.focus || unit.center)[1]; topH = Math.min(44, unit.span * 1.3 * Math.max(1, 0.95 / (window.innerWidth / Math.max(1, window.innerHeight)))); liveDist = (unit.camDist || 12) * Math.max(1, 1.25 / (window.innerWidth / Math.max(1, window.innerHeight))); // 竖屏手机视野窄，俯瞰要拉远才能看全整套房
+    ceilMeshes = []; noAO = []; shafts = []; hideMenu(); colliders = []; circles = []; occluders = []; items = []; fixtures = []; sliders = []; selected = null; near = null;
+    const H = unit.ceil;
+    gridG = new T.Group(); unitG.add(gridG);
+    tableG = new T.Group(); unitG.add(tableG);
+    { const tp = new T.Mesh(new T.CircleGeometry(60, 48), new T.MeshBasicMaterial({ color: bgStudio, fog: false })); tp.rotation.x = -PI / 2; tp.position.set(unit.center[0], -0.52, unit.center[1]); tp.raycast = () => { }; tableG.add(tp);
+      const sh = blob(unit.span * 1.25, unit.span * 1.5, unit.center[0], unit.center[1]); sh.position.y = -0.51; sh.material = aoM; tableG.add(sh); }
+    unit.floors.forEach(f => {
+      unitG.add(flat(f[0], f[1], f[2], f[3], f[4] === 'deck' ? -0.02 : f[4] === 'bathf' || f[4] === 'wood' ? 0.003 : 0, WM[f[4]], f[4] === 'deck' ? 0.6 : 1.2));
+      unitG.add(boxAt(f[0], f[1], f[2], f[3], -0.5, 0.47, WM.slab, false));
+      if (f[4] === 'tile') gridG.add(flat(f[0], f[1], f[2], f[3], 0.005, WM.grid, 0.5));
+    });
+    ceilG = new T.Group(); unitG.add(ceilG); ceilDeco = new T.Group(); unitG.add(ceilDeco);
+    unit.ceils.forEach(c => { const m = boxAt(c[0], c[1], c[2], c[3], H, 0.2, WM.ceil); ceilG.add(m); ceilMeshes.push(m); noAO.push(m); occluders.push(m); });
+    // 吊顶：四周跌级 + 灯槽 + 筒灯 + 空调出风口
+    unit.ceils.forEach(c => { const w = c[2] - c[0], d = c[3] - c[1]; if (Math.min(w, d) < 2.4) return; const bw = 0.34, th = 0.07, y = H - th, glow = new T.MeshBasicMaterial({ color: 0xffe6bf });
+      [[c[0], c[1], c[2], c[1] + bw], [c[0], c[3] - bw, c[2], c[3]], [c[0], c[1] + bw, c[0] + bw, c[3] - bw], [c[2] - bw, c[1] + bw, c[2], c[3] - bw]].forEach(r => ceilDeco.add(boxAt(r[0], r[1], r[2], r[3], y, th, WM.ceil, false)));
+      [[c[0] + bw, c[1] + bw, c[2] - bw, c[1] + bw + 0.02], [c[0] + bw, c[3] - bw - 0.02, c[2] - bw, c[3] - bw], [c[0] + bw, c[1] + bw, c[0] + bw + 0.02, c[3] - bw], [c[2] - bw - 0.02, c[1] + bw, c[2] - bw, c[3] - bw]].forEach(r => ceilDeco.add(boxAt(r[0], r[1], r[2], r[3], H - 0.03, 0.012, glow, false)));
+      const nx = Math.max(1, Math.round((w - 2 * bw - 0.6) / 1.5)), nz = Math.max(1, Math.round((d - 2 * bw - 0.6) / 1.5));
+      for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) { const x = c[0] + bw + 0.5 + (w - 2 * bw - 1.0) * (nx === 1 ? 0.5 : i / (nx - 1)), z = c[1] + bw + 0.5 + (d - 2 * bw - 1.0) * (nz === 1 ? 0.5 : j / (nz - 1)); ceilDeco.add(mesh(new T.CylinderGeometry(0.038, 0.038, 0.006, 20), glow, x, H - 0.003, z, false)); const ring = mesh(new T.TorusGeometry(0.046, 0.007, 8, 24), WM.ceil, x, H - 0.002, z, false); ring.rotation.x = PI / 2; ceilDeco.add(ring); }
+      const gx = (c[0] + c[2]) / 2, grille = new T.MeshStandardMaterial({ color: 0x2a2826, roughness: 0.6 }); ceilDeco.add(boxAt(gx - 0.55, c[1] + 0.1, gx + 0.55, c[1] + 0.25, y - 0.004, 0.004, grille, false)); for (let k = 0; k < 6; k++) ceilDeco.add(boxAt(gx - 0.55, c[1] + 0.106 + k * 0.024, gx + 0.55, c[1] + 0.114 + k * 0.024, y - 0.009, 0.005, WM.ceil, false));
+    });
+    // 室内门：在墙上开洞，门扇走近自动打开
+    let solids = unit.solids.slice(); autoDoors = [];
+    const bathZ = (unit.zones || []).filter(z => /卫/.test(z[0]));
+    const bathTile = (m, s, y0, h) => { // 卫生间里朝内的墙面贴一层大板砖；挂在墙体下面，俯瞰时跟着墙一起降下去
+      const cx = (s[0] + s[2]) / 2, cz = (s[1] + s[3]) / 2;
+      bathZ.forEach(z => [['z', s[1], -1], ['z', s[3], 1], ['x', s[0], -1], ['x', s[2], 1]].forEach(f => {
+        const ax = f[0] === 'z', a0 = Math.max(ax ? s[0] : s[1], ax ? z[1] : z[2]), a1 = Math.min(ax ? s[2] : s[3], ax ? z[3] : z[4]); if (a1 - a0 < 0.08) return;
+        const pc = f[1] + f[2] * 0.1, lo = ax ? z[2] : z[1], hi = ax ? z[4] : z[3]; if (pc < lo - 0.05 || pc > hi + 0.05) return;
+        const g = new T.PlaneGeometry(a1 - a0, h), uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, (a0 + uv.getX(i) * (a1 - a0)) / 1.2, (y0 + uv.getY(i) * h) / 0.6);
+        const p = new T.Mesh(g, WM.btile); if (ax) { p.position.set((a0 + a1) / 2 - cx, 0, f[1] + f[2] * 0.003 - cz); p.rotation.y = f[2] > 0 ? 0 : PI; } else { p.position.set(f[1] + f[2] * 0.003 - cx, 0, (a0 + a1) / 2 - cz); p.rotation.y = f[2] > 0 ? PI / 2 : -PI / 2; }
+        p.receiveShadow = true; p.raycast = () => { }; m.add(p);
+      }));
+    };
+    const lineSteps = (a, b, h, skip) => { const len = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.ceil(len / 0.09); for (let i = 0; i <= n; i++) { const t = i / n; if (skip && t > skip[0] && t < skip[1]) continue; const x = a[0] + (b[0] - a[0]) * t, z = a[1] + (b[1] - a[1]) * t; solids.push([x - 0.05, z - 0.05, x + 0.05, z + 0.05, { h, mat: 'wall', fx: 'hide' }]); } };
+    (unit.slants || []).forEach(s => lineSteps(s.a, s.b, 2.4, s.door));
+    (unit.arcs || []).forEach(a => { const rm = a.r - (a.t || 0.12) / 2, n = Math.ceil((a.a1 - a.a0) * rm / 0.09); for (let i = 0; i <= n; i++) { const th = a.a0 + (a.a1 - a.a0) * i / n, x = a.cx + rm * Math.cos(th), z = a.cz + rm * Math.sin(th); solids.push([x - 0.06, z - 0.06, x + 0.06, z + 0.06, { h: 2.4, mat: 'wall', fx: 'hide' }]); } }); // 栏杆不需要碰撞体：地面范围本身就把人挡在阳台里
+    (unit.doors || []).forEach(d => {
+      if (d[4]) return; const ns = d[3] === 's' || d[3] === 'n', sg = (d[3] === 's' || d[3] === 'e') ? 1 : -1, px = d[0] - (ns ? 0 : sg * 0.06), pz = d[1] - (ns ? sg * 0.06 : 0), a0 = (ns ? d[0] : d[1]) - d[2] / 2, a1 = a0 + d[2];
+      const i = solids.findIndex(w => !(w[4] && (w[4].mat || w[4].y0 || w[4].h)) && px > w[0] && px < w[2] && pz > w[1] && pz < w[3] && (ns ? w[0] <= a0 + 0.01 && w[2] >= a1 - 0.01 : w[1] <= a0 + 0.01 && w[3] >= a1 - 0.01)); if (i < 0) return;
+      const w = solids[i], parts = ns ? [[w[0], w[1], a0, w[3]], [a1, w[1], w[2], w[3]], [a0, w[1], a1, w[3], { y0: 2.1 }]] : [[w[0], w[1], w[2], a0], [w[0], a1, w[2], w[3]], [w[0], a0, w[2], a1, { y0: 2.1 }]];
+      solids.splice(i, 1, ...parts.filter(p => p[2] - p[0] > 0.02 && p[3] - p[1] > 0.02)); d.cut = { mid: ns ? (w[1] + w[3]) / 2 : (w[0] + w[2]) / 2, a0, w: w.slice(0, 4) };
+    });
+    solids.forEach(s => {
+      const o = s[4] || {}, y0 = o.y0 || 0, h = o.h || (H - y0), m = boxAt(s[0], s[1], s[2], s[3], y0, h, WM[o.mat || 'wall']);
+      const ds = o.g ? { cx: o.g[0], cz: o.g[1], along: 'b' } : wdesc(s[0], s[1], s[2], s[3]); unitG.add(m); if (!s[4] && s[2] - s[0] > 0.05 && s[3] - s[1] > 0.05) { const wx = (s[0] + s[2]) / 2, wz = (s[1] + s[3]) / 2, inWood = unit.floors.some(f => f[4] === 'wood' && wx > f[0] - 0.3 && wx < f[2] + 0.3 && wz > f[1] - 0.3 && wz < f[3] + 0.3), sk = boxAt(s[0] - 0.011, s[1] - 0.011, s[2] + 0.011, s[3] + 0.011, 0, 0.09, inWood ? oakG : WM.skirt); sk.castShadow = false; sk.raycast = () => { }; unitG.add(sk); } if (o.mat === 'appl' && o.front) unitG.add(appliance(s, y0, h, o.front, m, o.kind)); if (o.df) unitG.add(cabinetDeco(s, y0, h, o.df)); if (o.mat === 'cab' && y0 >= 1.3 && o.df) { const sp = splash(s, y0, o.df); unitG.add(sp); noAO.push(sp.children[1]); } if (o.fx) { m.visible = false; if (o.fx !== 'hide') unitG.add(bathFixture(o.fx, s, o.front)); }
+      if (!o.nc && (!o.mat || h > 1.5)) { m.castShadow = false; const gh = boxAt(s[0], s[1], s[2], s[3], y0, h, WM.ghost); gh.receiveShadow = false; gh.raycast = () => { }; unitG.add(gh); noAO.push(gh); }
+      if (!o.mat) {
+        reg(m, y0, h, ds); if (bathZ.length) bathTile(m, s, y0, h);
+        if (!y0 && h > 2) {
+          unitG.add(boxAt(s[0] - 0.012, s[1] - 0.012, s[2] + 0.012, s[3] + 0.012, 0, 0.09, WM.base, false));
+          const e = 0.3, mx = (s[0] + s[2]) / 2, mz = (s[1] + s[3]) / 2, x0 = s[0] - (onFloor(s[0] - e, mz) ? e : 0), x1 = s[2] + (onFloor(s[2] + e, mz) ? e : 0), z0 = s[1] - (onFloor(mx, s[1] - e) ? e : 0), z1 = s[3] + (onFloor(mx, s[3] + e) ? e : 0);
+          const ao = blob(x1 - x0, z1 - z0, (x0 + x1) / 2, (z0 + z1) / 2); ao.material = aoM; ao.position.y = 0.007; ao.userData.glass = true; unitG.add(ao);
+        }
+      }
+      else if (y0 >= 1 || h > 1.5) reg(m, y0, h, ds, { cutH: 0.9 });
+      if (!o.nc && y0 < 1) colliders.push({ x: (s[0] + s[2]) / 2, z: (s[1] + s[3]) / 2, w: s[2] - s[0], d: s[3] - s[1], rot: 0 });
+      if (h > 1.8 && !o.nc) occluders.push(m);
+    });
+    (unit.arcs || []).forEach(a => { const t = a.t || 0.12, ring = (ro, ri, h) => { const sh = new T.Shape(); sh.absarc(0, 0, ro, a.a0, a.a1, false); sh.absarc(0, 0, ri, a.a1, a.a0, true); const g = new T.ExtrudeGeometry(sh, { depth: h, bevelEnabled: false, curveSegments: 32 }); g.rotateX(PI / 2); g.translate(a.cx, h / 2, a.cz); return g; }; // 几何体上下居中，和其它墙体一样由 reg 按中心点升降
+      const am = (a.a0 + a.a1) / 2, ds = { cx: a.cx + a.r * 0.7 * Math.cos(am), cz: a.cz + a.r * 0.7 * Math.sin(am), along: 'b' }, m = mesh(ring(a.r, a.r - t, H), WM.wall, 0, H / 2, 0, true); unitG.add(reg(m, 0, H, ds)); occluders.push(m);
+      const sk = mesh(ring(a.r + 0.012, a.r - 0.002, 0.09), oakG, 0, 0.045, 0, false); sk.raycast = () => { }; unitG.add(sk); });
+    unit.cyls.forEach(c => { const m = mesh(new T.CylinderGeometry(c[2], c[2], H, 32), WM.wall, c[0], H / 2, c[1]); unitG.add(reg(m, 0, H, { cx: (c[3] || c)[0], cz: (c[3] || c)[1], along: 'b' })); circles.push({ x: c[0], z: c[1], r: c[2] }); occluders.push(m); });
+    unit.glass.forEach(g => addGlass(g[0], g[1], g[2], g[3], g[4] || {}, H));
+    (unit.polys || []).forEach(p => { // 不规则的地面（斜墙里的三角地、折线形阳台）和它上面的天花
+      const fg = new T.ShapeGeometry(new T.Shape(p.pts.map(q => new T.Vector2(q[0], -q[1])))); fg.rotateX(-PI / 2); const ps = fg.attributes.position, uv = fg.attributes.uv; for (let i = 0; i < ps.count; i++) uv.setXY(i, ps.getX(i) / 1.2, ps.getZ(i) / 1.2);
+      const fm = new T.Mesh(fg, WM[p.mat]); fm.position.y = p.mat === 'deck' ? -0.02 : 0.003; fm.receiveShadow = true; fm.userData.floor = true; unitG.add(fm);
+      const cg = new T.ShapeGeometry(new T.Shape(p.pts.map(q => new T.Vector2(q[0], q[1])))); cg.rotateX(PI / 2); const cm = new T.Mesh(cg, WM.ceil); cm.position.y = H; ceilG.add(cm); ceilMeshes.push(cm); noAO.push(cm); });
+    const lineGroup = (a, b) => { const g = new T.Group(), dx = b[0] - a[0], dz = b[1] - a[1]; g.position.set(a[0], 0, a[1]); g.rotation.y = -Math.atan2(dz, dx); g.userData.len = Math.hypot(dx, dz); unitG.add(g); return g; };
+    (unit.slants || []).forEach(s => { // 斜向的落地玻璃墙：固定玻璃 + 一扇平开门（按实景，门开着）
+      const g = lineGroup(s.a, s.b), len = g.userData.len, B = (w, h, d, x, y, mat) => { const m = mesh(new T.BoxGeometry(w, h, d), mat, x, y, 0, false); g.add(m); return m; };
+      (s.door ? [[0, s.door[0] * len], [s.door[1] * len, len]] : [[0, len]]).forEach(q => { const w = q[1] - q[0]; if (w < 0.08) return; const pane = B(w, 2.28, 0.03, q[0] + w / 2, 1.26, WM.glass); pane.userData.glass = true; pane.renderOrder = 2; noAO.push(pane); B(w, 0.12, 0.15, q[0] + w / 2, 0.06, WM.frame); const n = Math.max(1, Math.round(w / 1.5)); for (let i = 0; i <= n; i++) B(0.06, 2.4, 0.09, q[0] + w * i / n, 1.2, WM.frame); });
+      B(len, H - 2.4, 0.14, len / 2, 2.4 + (H - 2.4) / 2, WM.wall); B(len, 0.06, 0.1, len / 2, 2.37, WM.frame);
+      if (s.door) { const d0 = s.door[0] * len, d1 = s.door[1] * len, dw = d1 - d0, lf = new T.Group(); lf.position.set(d0, 0, 0); lf.rotation.y = -1.35; const fr = (w, h, x, y) => lf.add(mesh(new T.BoxGeometry(w, h, 0.05), WM.frame, x, y, 0, false)); fr(dw, 0.07, dw / 2, 2.3); fr(dw, 0.07, dw / 2, 0.035); fr(0.07, 2.33, 0.035, 1.17); fr(0.07, 2.33, dw - 0.035, 1.17); const gl = mesh(new T.BoxGeometry(dw - 0.14, 2.2, 0.02), WM.glass, dw / 2, 1.17, 0, false); gl.renderOrder = 2; noAO.push(gl); lf.add(gl); g.add(lf); } });
+    (unit.rails || []).forEach(r => { const g = lineGroup(r[0], r[1]), len = g.userData.len, pane = mesh(new T.BoxGeometry(len, 1.1, 0.02), WM.glass, len / 2, 0.55, 0, false); pane.renderOrder = 2; noAO.push(pane); g.add(pane); g.add(mesh(new T.BoxGeometry(len, 0.035, 0.06), WM.railM, len / 2, 1.115, 0, false)); });
+    sliders = []; if (unit.slider) addSlider(unit.slider, H); (unit.sliders || []).forEach(sl => addSlider(sl, H));
+    if (unit.balcony) {
+      const b = unit.balcony, mk = (h, y, mat, open, side) => { const m = new T.Mesh(new T.CylinderGeometry(1, 1, h, 48, 1, !!open, -PI / 2, PI), mat); m.scale.set(b.rx, 1, b.rz); m.position.set(b.cx, y, b.z); m.receiveShadow = true; if (side) m.material = Object.assign(mat.clone(), { side: T.DoubleSide }); return m; };
+      { const dk = mk(0.1, -0.07, WM.deck); dk.userData.floor = true; unitG.add(dk); } const bc = mk(0.2, H + 0.1, WM.ceil); ceilG.add(bc); ceilMeshes.push(bc); noAO.push(bc); unitG.add(mk(1.1, 0.55, WM.glass, true, true)); unitG.add(mk(0.035, 1.115, WM.railM, true, true));
+    }
+    { // 开关和插座面板：实景每扇门旁、床头和主墙上都是古铜色金属面板
+      const plate = (x, y, z, face, n) => { const g = new T.Group(), k = n || 1; for (let i = 0; i < k; i++) { const ox = (i - (k - 1) / 2) * 0.093, a = mesh(new T.BoxGeometry(0.086, 0.086, 0.008), WM.plate, ox, 0, 0.004, false), b = mesh(new T.BoxGeometry(0.032, 0.046, 0.004), WM.plateD, ox, 0, 0.0085, false); a.raycast = b.raycast = () => { }; g.add(a); g.add(b); }
+        g.position.set(x, y, z); g.rotation.y = face === 's' ? 0 : face === 'n' ? PI : face === 'e' ? PI / 2 : -PI / 2; unitG.add(reg(g, y - 0.05, 0.1, { cx: x, cz: z, along: face === 's' || face === 'n' ? 'x' : 'z' }, { hide: true })); };
+      (unit.doors || []).forEach(d => { const c = d.cut; if (!c || !c.w) return; const ns = d[3] === 's' || d[3] === 'n', w = c.w, a0 = c.a0, a1 = a0 + d[2], lo = ns ? w[0] : w[1], hi = ns ? w[2] : w[3], t = hi - a1 >= 0.3 ? a1 + 0.17 : a0 - lo >= 0.3 ? a0 - 0.17 : null; if (t == null) return;
+        if (ns) { plate(t, 1.2, w[1] - 0.001, 'n'); plate(t, 1.2, w[3] + 0.001, 's'); } else { plate(w[0] - 0.001, 1.2, t, 'w'); plate(w[2] + 0.001, 1.2, t, 'e'); } });
+      (unit.plates || []).forEach(p => plate(p[0], p[3] || 0.3, p[1], p[2], p[4]));
+    }
+    (unit.doors || []).forEach(d => {
+      const ns = d[3] === 's' || d[3] === 'n', sg = (d[3] === 's' || d[3] === 'e') ? 1 : -1, g = new T.Group();
+      if (d.cut) {
+        const pv = new T.Group(), base = ns ? 0 : -PI / 2; pv.position.set(ns ? d.cut.a0 : d.cut.mid, 0, ns ? d.cut.mid : d.cut.a0); pv.rotation.y = base;
+        pv.add(mesh(new T.BoxGeometry(d[2] - 0.02, 2.08, 0.045), WM.door, d[2] / 2, 1.04, 0)); [-1, 1].forEach(k => pv.add(mesh(new T.BoxGeometry(0.025, 0.14, 0.03), WM.handle, d[2] - 0.09, 1.02, k * 0.04, false)));
+        unitG.add(reg(pv, 0, 2.08, { cx: d[0], cz: d[1], along: ns ? 'x' : 'z' }, { base: true })); autoDoors.push({ pv, base, ang: (ns ? -sg : sg) * PI * 0.47, x: d[0], z: d[1], t: 0 }); return;
+      }
+      g.add(mesh(new T.BoxGeometry(d[2], 2.08, 0.04), d[4] ? WM.doorE : WM.door, 0, 1.04, 0, false));
+      [-1, 1].forEach(k => { const rose = mesh(new T.CylinderGeometry(0.026, 0.026, 0.012, 24), WM.handle, d[2] / 2 - 0.08, 1.02, k * 0.026, false); rose.rotation.x = PI / 2; g.add(rose); g.add(mesh(new T.BoxGeometry(0.018, 0.018, 0.05), WM.handle, d[2] / 2 - 0.08, 1.02, k * 0.05, false)); g.add(mesh(new T.BoxGeometry(0.12, 0.016, 0.016), WM.handle, d[2] / 2 - 0.13, 1.02, k * 0.068, false)); });
+      g.add(mesh(new T.BoxGeometry(d[2] + 0.12, 2.14, 0.02), WM.frame, 0, 1.07, -0.012, false));
+      g.position.set(d[0] + (ns ? 0 : sg * 0.02), 0, d[1] + (ns ? sg * 0.02 : 0)); g.rotation.y = d[3] === 's' ? 0 : d[3] === 'n' ? PI : d[3] === 'e' ? PI / 2 : -PI / 2; unitG.add(reg(g, 0, 2.14, { cx: d[0], cz: d[1], along: ns ? 'x' : 'z' }, { base: true }));
+    });
+    (unit.leaves || []).forEach(l => { const m = mesh(new T.BoxGeometry(l[2], 2.08, 0.04), WM.door, l[0], 1.04, l[1]); m.rotation.y = l[3]; unitG.add(reg(m, 0, 2.08, { cx: l[0], cz: l[1], along: 'b' })); });
+    unit.lights.forEach(l => {
+      const p = new T.PointLight(0xffdcae, 0.3, 9, 2); p.position.set(l[0], H - 0.3, l[1]); unitG.add(p);
+    });
+    { // 天花：方形嵌入筒灯；厨房上方的吊顶包梁，侧面带空调出风口（按实景）
+      const bulks = unit.bulk || [], trim = new T.MeshBasicMaterial({ color: 0xdcd8d0 }), glow = new T.MeshBasicMaterial({ color: 0xfff6e4 }), under = (x, z) => bulks.some(b => x > b[0] && x < b[2] && z > b[1] && z < b[3]) ? H - 0.3 : H;
+      (unit.lights || []).concat(unit.spots || []).forEach(l => { const y = under(l[0], l[1]) - 0.004, big = bathZ.some(z => l[0] > z[1] && l[0] < z[3] && l[1] > z[2] && l[1] < z[4]), a = big ? 0.3 : 0.13, b = big ? 0.25 : 0.085; // 卫生间实景是方形面板灯，其余是小筒灯
+        ceilDeco.add(mesh(new T.BoxGeometry(a, 0.006, a), trim, l[0], y, l[1], false)); ceilDeco.add(mesh(new T.BoxGeometry(b, 0.008, b), glow, l[0], y - 0.002, l[1], false)); });
+      const gc = document.createElement('canvas'); gc.width = 256; gc.height = 64; const g2 = gc.getContext('2d'); g2.fillStyle = '#e9e6e0'; g2.fillRect(0, 0, 256, 64); g2.fillStyle = '#3a3835'; g2.fillRect(4, 6, 248, 52); g2.fillStyle = '#d8d5cf'; for (let i = 0; i < 9; i++) g2.fillRect(4, 9 + i * 5.6, 248, 2.6); for (let i = 1; i < 6; i++) g2.fillRect(4 + i * 41.3 - 1, 6, 2.5, 52);
+      const gt = new T.CanvasTexture(gc); gt.encoding = T.sRGBEncoding; const gm = new T.MeshBasicMaterial({ map: gt });
+      bulks.forEach(b => { const m = boxAt(b[0], b[1], b[2], b[3], H - 0.3, 0.3, WM.ceil); m.castShadow = false; ceilG.add(m); noAO.push(m);
+        const grille = (x, z, ry, len) => [-0.26, 0.26].forEach(k => { const gw = Math.min(1.0, len * 0.36), p = new T.Mesh(new T.PlaneGeometry(gw, 0.16), gm); p.position.set(x + (ry ? 0 : k * len), H - 0.15, z + (ry ? k * len : 0)); p.rotation.y = ry; ceilG.add(p); });
+        if (/s/.test(b[4])) grille((b[0] + b[2]) / 2, b[3] + 0.004, 0, b[2] - b[0]); if (/w/.test(b[4])) grille(b[0] - 0.004, (b[1] + b[3]) / 2, -PI / 2, b[3] - b[1]); if (/e/.test(b[4])) grille(b[2] + 0.004, (b[1] + b[3]) / 2, PI / 2, b[3] - b[1]); });
+    }
+    addKitchen(unit.kitchen); (unit.wardrobes || []).forEach(addWardrobe);
+    labelG = new T.Group(); unitG.add(labelG);
+    unit.rooms.forEach(r => { const s = label(HBT_T(r[0])); s.position.set(r[1], 1.7, r[2]); labelG.add(s); });
+    const d = sunDirFor(dayV);
+    sun.target.position.set(unit.center[0], 0, unit.center[1]); sun.position.copy(sun.target.position).addScaledVector(d, 40);
+    skyU.sunDir.value.copy(d); CITY.face(unit.cityRot); CITY.group.position.y = unit.cityY || 0; // 楼层不同，窗外地面的高度也不同
+    addReflector(); addShafts(d, H); setDaylight(dayV); // 这三句之前被上面那句注释吞掉了：地面倒影、窗边光束、换户型后重设日光都没生效
+    topL.target.position.set(unit.center[0], 0, unit.center[1]); topL.position.set(unit.center[0] + 0.02, H - 0.12, unit.center[1] + 0.02);
+    // 家具
+    const saved = fresh ? null : store.get(key);
+    (saved && saved.length ? saved : defaults(unit, 0)).forEach(def => addItem(def));
+    const sp = orbit() ? unit.spawn : unit.entry || unit.spawn; player.x = sp[0]; player.z = sp[1]; player.yaw = sp[2]; player.state = 'walk'; player.on = null; camYaw = orbit() ? unit.camYaw : sp[2]; camPitch = view === 'first' ? 0.04 : 0.2; camF[0] = player.x; camF[1] = player.z;
+    setCeil(); updateCut(0, true);
+    document.querySelectorAll('#unitTabs button').forEach(b => b.setAttribute('aria-pressed', b.dataset.unit === key));
+    syncScheme(); if (panelMode) openPanel(panelMode === 'item' ? 'picks' : panelMode);
+    try { history.replaceState(null, '', key === 'u23' ? '#unit-23' : '#unit-18'); } catch (e) { location.hash = key === 'u23' ? 'unit-23' : 'unit-18'; }
+  }
+  function addGlass(x0, z0, x1, z1, o, H) {
+    const alongX = (x1 - x0) > (z1 - z0), len = alongX ? x1 - x0 : z1 - z0, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, hh = o.rail ? 1.1 : 2.4;
+    const ds = wdesc(x0, z0, x1, z1); ds.along = alongX ? 'x' : 'z';
+    const pane = boxAt(x0, z0, x1, z1, 0, hh, WM.glass, false); pane.userData.glass = true; pane.renderOrder = 2; noAO.push(pane); unitG.add(o.rail ? pane : reg(pane, 0, hh, ds));
+    const bar = (w, h, d, x, y, z) => { const b = mesh(new T.BoxGeometry(alongX ? w : d, h, alongX ? d : w), o.rail ? WM.railM : WM.frame, x, y, z, !o.rail); unitG.add(o.rail ? b : reg(b, y - h / 2, h, ds)); };
+    if (o.rail) bar(len, 0.035, 0.06, cx, 1.115, cz);
+    else {
+      bar(len, 0.12, 0.15, cx, 0.06, cz); // 窗下的白色矮台（实景窗框落在一道白色窗台上）
+      const head = boxAt(alongX ? x0 : cx - 0.07, alongX ? cz - 0.07 : z0, alongX ? x1 : cx + 0.07, alongX ? cz + 0.07 : z1, 2.4, H - 2.4, WM.wall); unitG.add(reg(head, 2.4, H - 2.4, ds));
+      bar(len, 0.06, 0.1, cx, 0.03, cz); bar(len, 0.06, 0.1, cx, 2.37, cz);
+      const n = o.n || Math.max(1, Math.round(len / 1.15));
+      for (let i = 0; i <= n; i++) { const t = -len / 2 + len * i / n; bar(0.06, 2.4, 0.1, alongX ? cx + t : cx, 1.2, alongX ? cz : cz + t); }
+      occluders.push(pane);
+      if (len >= 1.6 && !o.nc) { // 两侧的纱帘
+        const inw = o.in || (alongX ? Math.sign(unit.center[1] - cz) : Math.sign(unit.center[0] - cx)) || 1, cw = Math.min(0.8, len * 0.22);
+        { const tr = mesh(new T.BoxGeometry(alongX ? len : 0.16, 0.03, alongX ? 0.16 : len), WM.frame, alongX ? cx : cx + inw * 0.2, H - 0.015, alongX ? cz + inw * 0.2 : cz, false); unitG.add(reg(tr, H - 0.03, 0.03, ds, { hide: true })); }
+        [-1, 1].forEach(sd => {
+          const g = new T.PlaneGeometry(cw, 2.46, 18, 1), p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setZ(i, Math.sin(p.getX(i) * 36) * 0.035); g.computeVertexNormals();
+          const c = new T.Mesh(g, WM.sheer), t = sd * (len / 2 - cw / 2 - 0.08); c.position.set(alongX ? cx + t : cx + inw * 0.15, 1.25, alongX ? cz + inw * 0.15 : cz + t); if (!alongX) c.rotation.y = PI / 2; c.receiveShadow = true; c.userData.glass = true; noAO.push(c);
+          unitG.add(reg(c, 0, 2.46, ds, { hide: true }));
+          // 纱帘外侧再挂一幅收拢的布帘，深褶
+          const dg = new T.PlaneGeometry(0.42, H - 0.1, 28, 1), dp = dg.attributes.position; for (let i = 0; i < dp.count; i++) dp.setZ(i, Math.sin(dp.getX(i) * 62) * 0.03 + Math.sin(dp.getX(i) * 23) * 0.012); dg.computeVertexNormals();
+          const dr = new T.Mesh(dg, WM.drape), td = sd * (len / 2 - 0.2); dr.position.set(alongX ? cx + td : cx + inw * 0.24, (H - 0.1) / 2, alongX ? cz + inw * 0.24 : cz + td); if (!alongX) dr.rotation.y = PI / 2; dr.castShadow = true; dr.receiveShadow = true; unitG.add(reg(dr, 0, H - 0.1, ds, { hide: true }));
+        });
+      }
+    }
+    colliders.push({ x: cx, z: cz, w: Math.max(x1 - x0, 0.1), d: Math.max(z1 - z0, 0.1), rot: 0 });
+  }
+  function addSlider(s, H) { // 推拉门：走近自动滑开。s.x 有值时门面沿 z 方向，否则沿 x 方向
+    const ax = s.x != null, a0 = ax ? s.z0 : s.x0, a1 = ax ? s.z1 : s.x1, w = a1 - a0, mid = (a0 + a1) / 2, fx = ax ? s.x : s.z;
+    const pane = mesh(new T.BoxGeometry(w, 2.4, 0.05), WM.glass, ax ? fx : mid, 1.2, ax ? mid : fx, false); pane.userData.glass = true; pane.renderOrder = 2; if (ax) pane.rotation.y = PI / 2;
+    [[-w / 2, 0], [w / 2, 0]].forEach(p => pane.add(mesh(new T.BoxGeometry(0.06, 2.4, 0.07), WM.frame, p[0], 0, 0, false)));
+    pane.add(mesh(new T.BoxGeometry(w, 0.06, 0.07), WM.frame, 0, 1.17, 0, false)); pane.add(mesh(new T.BoxGeometry(w, 0.06, 0.07), WM.frame, 0, -1.17, 0, false));
+    pane.add(mesh(new T.BoxGeometry(0.03, 0.3, 0.1), WM.handle, w / 2 - 0.1, -0.15, 0, false));
+    const ds = { cx: ax ? fx : mid, cz: ax ? mid : fx, along: ax ? 'z' : 'x' }; unitG.add(reg(pane, 0, 2.4, ds));
+    unitG.add(reg(ax ? boxAt(fx - 0.07, a0, fx + 0.07, a1, 2.4, H - 2.4, WM.wall) : boxAt(a0, fx - 0.07, a1, fx + 0.07, 2.4, H - 2.4, WM.wall), 2.4, H - 2.4, ds)); occluders.push(pane);
+    sliders.push({ pane, ax, fx, p0: mid, p1: mid - w + 0.08, t: 0, cx: ds.cx, cz: ds.cz });
+  }
+  // 地砖倒影：把场景镜像渲染一遍，按视角强弱叠在地砖上（手机上不开）
+  let refl = null;
+  function addReflector() {
+    refl = null; if (coarse || !T.Reflector) return;
+    try {
+      const pos = [], idx = []; unit.floors.forEach(f => { if (f[4] !== 'tile') return; const b = pos.length / 3; pos.push(f[0], -f[3], 0, f[2], -f[3], 0, f[2], -f[1], 0, f[0], -f[1], 0); idx.push(b, b + 1, b + 2, b, b + 2, b + 3); });
+      const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
+      refl = new T.Reflector(g, { textureWidth: 1024, textureHeight: 1024, clipBias: 0.002, shader: {
+        uniforms: { color: { value: null }, tDiffuse: { value: null }, textureMatrix: { value: null } },
+        vertexShader: 'uniform mat4 textureMatrix; varying vec4 vUv; varying vec3 vW; void main(){ vUv = textureMatrix * vec4(position, 1.0); vW = (modelMatrix * vec4(position, 1.0)).xyz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+        fragmentShader: `uniform sampler2D tDiffuse; varying vec4 vUv; varying vec3 vW;
+          void main(){ vec2 uv = vUv.xy / vUv.w; float dist = length(cameraPosition - vW), k = 0.0016 + 0.0009 * min(dist, 8.0);
+            vec3 c = texture2D(tDiffuse, uv).rgb * 0.36 + (texture2D(tDiffuse, uv + vec2(k, 0.0)).rgb + texture2D(tDiffuse, uv - vec2(k, 0.0)).rgb + texture2D(tDiffuse, uv + vec2(0.0, k)).rgb + texture2D(tDiffuse, uv - vec2(0.0, k)).rgb) * 0.16;
+            vec3 V = normalize(cameraPosition - vW); float f = pow(1.0 - clamp(V.y, 0.0, 1.0), 2.2);
+            gl_FragColor = vec4(c, mix(0.07, 0.6, f));
+            #include <encodings_fragment>
+          }` } });
+      refl.material.transparent = true; refl.material.depthWrite = false; refl.rotation.x = -PI / 2; refl.position.y = 0.003; refl.renderOrder = 0; refl.raycast = () => { }; refl.userData.glass = true;
+      unitG.add(refl); noAO.push(refl);
+    } catch (e) { refl = null; }
+  }
+  // 窗口射进来的光束：从每扇迎光的落地窗沿阳光方向拉一个淡淡的光柱
+  function addShafts(d, H) {
+    const hx = -d.x, hz = -d.z, hl = Math.hypot(hx, hz) || 1, reach = 2.4 * hl / Math.max(d.y, 0.2);
+    const mat = new T.MeshBasicMaterial({ color: 0xffd9a0, transparent: true, opacity: 0.012, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide, vertexColors: true, fog: false });
+    unit.glass.forEach(g => {
+      if (g[4] && g[4].rail) return; const ax = (g[2] - g[0]) > (g[3] - g[1]), len = ax ? g[2] - g[0] : g[3] - g[1]; if (len < 1.2) return;
+      const inw = (g[4] && g[4].in) || (ax ? Math.sign(unit.center[1] - (g[1] + g[3]) / 2) : Math.sign(unit.center[0] - (g[0] + g[2]) / 2)) || 1, facing = ax ? hz / hl * inw : hx / hl * inw; if (facing < 0.3) return;
+      const cx = (g[0] + g[2]) / 2, cz = (g[1] + g[3]) / 2, n = Math.max(1, Math.round(len / 1.15)), ox = hx / hl * reach, oz = hz / hl * reach;
+      for (let i = 0; i < n; i++) {
+        const t0 = -len / 2 + len * i / n + 0.09, t1 = -len / 2 + len * (i + 1) / n - 0.09, p = t => ax ? [cx + t, cz] : [cx, cz + t], a = p(t0), b = p(t1);
+        const v = [a[0], 2.34, a[1], b[0], 2.34, b[1], b[0], 0.06, b[1], a[0], 0.06, a[1], a[0] + ox, 0.02, a[1] + oz, b[0] + ox, 0.02, b[1] + oz];
+        const geo = new T.BufferGeometry(); geo.setAttribute('position', new T.Float32BufferAttribute(v, 3)); geo.setAttribute('color', new T.Float32BufferAttribute([1, 1, 1, 1, 1, 1, .5, .5, .5, .5, .5, .5, 0, 0, 0, 0, 0, 0], 3));
+        geo.setIndex([0, 1, 5, 0, 5, 4, 0, 4, 3, 1, 2, 5, 3, 2, 5, 3, 5, 4]);
+        const m = new T.Mesh(geo, mat); m.raycast = () => { }; m.userData.glass = true; m.renderOrder = 3; unitG.add(m); noAO.push(m); shafts.push(m);
+      }
+    });
+  }
+  // 开放式衣柜：柜体、挂杆、衣服、叠放的织物、鞋和收纳盒
+  function addWardrobe(w) {
+    const face = w[4], ew = face === 'e' || face === 'w', W = ew ? w[3] - w[1] : w[2] - w[0], D = ew ? w[2] - w[0] : w[3] - w[1], Hh = 2.4, g = new T.Group(), M = MAT.M, add = MAT.add, box = MAT.box, rbox = MAT.rbox, cyl = MAT.cyl;
+    g.position.set((w[0] + w[2]) / 2, 0, (w[1] + w[3]) / 2); g.rotation.y = face === 's' ? 0 : face === 'n' ? PI : face === 'e' ? PI / 2 : -PI / 2;
+    const wood = oakG, inner = M.plain(0xe6dac6, 0.7), chrome = M.metal(0xcfc8bc, 0.25), z0 = -D / 2; let sd = 77 + Math.round(w[0] * 31 + w[1] * 17); const r = () => { sd = (sd * 16807) % 2147483647; return sd / 2147483647; };
+    add(g, box(W, Hh, 0.02), inner, 0, 0, z0 + 0.01); add(g, box(W, 0.04, D), wood, 0, Hh - 0.04, 0); add(g, box(W, 0.08, D), wood, 0, 0, 0);
+    { const sg = new T.MeshStandardMaterial({ color: 0x23252b, transparent: true, opacity: 0.7, roughness: 0.08, metalness: 0.3, depthWrite: false }), fr = M.plain(0x1c1b1a, 0.4), n = Math.max(2, Math.round(W / 0.55)), pw = W / n, pane = new T.Mesh(new T.BoxGeometry(W - 0.02, Hh - 0.14, 0.008), sg); pane.position.set(0, 0.08 + (Hh - 0.14) / 2, D / 2 - 0.012); pane.renderOrder = 3; pane.raycast = () => { }; g.add(pane); for (let i = 0; i <= n; i++) add(g, box(0.012, Hh - 0.12, 0.016), fr, Math.max(-W / 2 + 0.006, Math.min(W / 2 - 0.006, -W / 2 + i * pw)), 0.08, D / 2 - 0.012); }
+    const nb = Math.max(1, Math.round(W / 0.95)), bw = W / nb, cloth = [0xf1ebe0, 0xcdbfa9, 0x8a7a66, 0x2f3542, 0x3c3a38, 0xb98a5e, 0x93a08a, 0xd9b4a8, 0xffffff, 0x6e3a1a, 0x5d6b7a];
+    for (let i = 0; i <= nb; i++) add(g, box(0.025, Hh - 0.12, D), wood, -W / 2 + bw * i + (i === 0 ? 0.0125 : i === nb ? -0.0125 : 0), 0.08, 0);
+    for (let b = 0; b < nb; b++) {
+      const cx = -W / 2 + bw * (b + 0.5), iw = bw - 0.05, long = r() > 0.55;
+      add(g, box(iw, 0.022, D - 0.04), wood, cx, 1.98, 0); add(g, box(iw, 0.012, 0.02), M.glow(0xffe2b0), cx, 1.965, D / 2 - 0.06).castShadow = false;
+      const rod = add(g, cyl(0.011, 0.011, iw, 10), chrome, cx - iw / 2, 1.86, 0.02, 0, 0, -PI / 2);
+      const n = Math.floor(iw / 0.075); for (let k = 0; k < n; k++) {
+        const x = cx - iw / 2 + 0.05 + k * (iw - 0.1) / Math.max(1, n - 1), len = long ? 0.95 + r() * 0.35 : 0.55 + r() * 0.2, c = cloth[Math.floor(r() * cloth.length)], wd = 0.36 + r() * 0.1;
+        add(g, box(0.006, 0.05, 0.3), chrome, x, 1.81, 0.02); add(g, rbox(0.045 + r() * 0.02, len, wd, 0.02, 0.012), M.fabric(c), x, 1.8 - len, 0.02, 0, (r() - 0.5) * 0.12);
+      }
+      [0, 1].forEach(q => { const bx = cx - iw / 4 + q * iw / 2; add(g, rbox(iw / 2 - 0.08, 0.2 + r() * 0.12, D * 0.6, 0.02, 0.01), M.plain([0xd9cdb8, 0xb9a384, 0xf1ebe0][Math.floor(r() * 3)], 0.8), bx, 2.0, -0.02); });
+      if (!long) {
+        add(g, box(iw, 0.022, D - 0.04), wood, cx, 0.62, 0); add(g, box(iw, 0.022, D - 0.04), wood, cx, 0.34, 0);
+        [0.642, 0.362].forEach(y => { for (let k = 0; k < 2; k++) { const st = 2 + Math.floor(r() * 3); for (let j = 0; j < st; j++) add(g, rbox(0.3, 0.042, 0.26, 0.03, 0.012), M.fabric(cloth[Math.floor(r() * cloth.length)]), cx - iw / 4 + k * iw / 2, y + j * 0.043, 0.02); } });
+      }
+      const ns = Math.floor(iw / 0.24); for (let k = 0; k < ns; k++) { const x = cx - iw / 2 + 0.14 + k * 0.24, c = [0x2a2420, 0xf1ebe0, 0x8a5a3a, 0xb9a384][Math.floor(r() * 4)]; [-0.05, 0.05].forEach(o => add(g, rbox(0.085, 0.07, 0.25, 0.035, 0.02), M.leather(c), x + o, 0.08, D / 2 - 0.19)); }
+    }
+    g.traverse(o => { if (o.isMesh && o.castShadow !== false) { o.castShadow = true; o.receiveShadow = true; } });
+    unitG.add(g); colliders.push({ x: g.position.x, z: g.position.z, w: w[2] - w[0], d: w[3] - w[1], rot: 0 });
+  }
+  // 台面上的日常小物：水壶、咖啡机、调料罐、砧板、果盘、小盆栽、洗手液
+  const KP = { steel: std({ color: 0xd9dcde, roughness: 0.22, metalness: 1 }), dark: std({ color: 0x24211f, roughness: 0.4 }), wood: std({ color: 0xb58a58, roughness: 0.6 }), cer: std({ color: 0xf2efe9, roughness: 0.3 }), glass: std({ color: 0xe9efe9, roughness: 0.08, transparent: true, opacity: 0.45 }), green: std({ color: 0x5f7d4a, roughness: 0.8 }), lemon: std({ color: 0xe6c64a, roughness: 0.6 }), orange: std({ color: 0xd9822f, roughness: 0.6 }), apple: std({ color: 0x8fae4c, roughness: 0.5 }), amber: std({ color: 0x6b4a2a, roughness: 0.2 }), terra: std({ color: 0xcdb49a, roughness: 0.8 }) };
+  function kitchenProp(kind, x, z, ry) {
+    const g = new T.Group(), y = 0.921; g.position.set(x, y, z); g.rotation.y = ry || 0;
+    const P = (geo, mat, px, py, pz) => { const m = mesh(geo, mat, px || 0, py || 0, pz || 0, true); m.raycast = () => { }; g.add(m); return m; }, C = (r0, r1, h, mat, px, py, pz) => P(new T.CylinderGeometry(r0, r1, h, 24), mat, px, py + h / 2, pz), S = (r, mat, px, py, pz) => P(new T.SphereGeometry(r, 16, 12), mat, px, py, pz);
+    if (kind === 'kettle') { C(0.06, 0.078, 0.16, KP.steel, 0, 0, 0); C(0.05, 0.06, 0.012, KP.dark, 0, 0.16, 0); S(0.012, KP.dark, 0, 0.184, 0); const sp = P(new T.CylinderGeometry(0.012, 0.02, 0.09, 12), KP.steel, 0.085, 0.115, 0); sp.rotation.z = -0.9; const hd = P(new T.TorusGeometry(0.055, 0.009, 8, 20, PI), KP.dark, -0.07, 0.1, 0); hd.rotation.z = PI / 2; C(0.085, 0.085, 0.012, KP.dark, 0, -0.001, 0); }
+    else if (kind === 'coffee') { P(new T.BoxGeometry(0.2, 0.3, 0.26), KP.dark, 0, 0.15, 0); P(new T.BoxGeometry(0.2, 0.02, 0.14), KP.steel, 0, 0.012, 0.19); P(new T.BoxGeometry(0.14, 0.06, 0.06), KP.steel, 0, 0.2, 0.15); C(0.028, 0.024, 0.05, KP.cer, 0, 0.022, 0.19); }
+    else if (kind === 'jars') { [[-0.11, 0.07, 0.15], [0, 0.058, 0.12], [0.1, 0.05, 0.095]].forEach((q, i) => { C(q[1] * 0.8, q[1] * 0.8, q[2], i === 1 ? KP.cer : KP.glass, q[0], 0, 0); C(q[1] * 0.84, q[1] * 0.84, 0.018, KP.wood, q[0], q[2], 0); if (i !== 1) C(q[1] * 0.72, q[1] * 0.72, q[2] * 0.6, i ? KP.terra : KP.wood, q[0], 0.004, 0); }); }
+    else if (kind === 'board') { const b = P(new T.BoxGeometry(0.36, 0.02, 0.24), KP.wood, 0, 0.011, 0); b.rotation.y = 0.2; S(0.03, KP.lemon, -0.06, 0.05, 0.02).scale.set(1.2, 1, 1); S(0.03, KP.lemon, 0.02, 0.05, -0.04).scale.set(1.2, 1, 1); const kn = P(new T.BoxGeometry(0.18, 0.004, 0.022), KP.steel, 0.07, 0.024, 0.06); kn.rotation.y = -0.5; }
+    else if (kind === 'bowl') { const bw = P(new T.LatheGeometry([[0.001, 0], [0.07, 0.004], [0.13, 0.04], [0.15, 0.085], [0.142, 0.085], [0.12, 0.045], [0.06, 0.016], [0.001, 0.014]].map(q => new T.Vector2(q[0], q[1])), 32), KP.cer, 0, 0, 0); bw.material = KP.cer; [[0, 0.07, 0, KP.orange], [0.07, 0.075, 0.02, KP.apple], [-0.06, 0.075, 0.04, KP.orange], [0.01, 0.08, -0.07, KP.lemon], [-0.03, 0.115, -0.01, KP.apple]].forEach(q => S(0.04, q[3], q[0], q[1], q[2])); }
+    else if (kind === 'plant') { C(0.055, 0.045, 0.09, KP.terra, 0, 0, 0); C(0.05, 0.05, 0.008, KP.dark, 0, 0.084, 0); for (let i = 0; i < 22; i++) { const a = i * 2.39996, rr = 0.012 + (i % 5) * 0.011, hh = 0.11 + (i % 7) * 0.018, st = P(new T.CylinderGeometry(0.0022, 0.0028, hh - 0.08, 5), KP.green, Math.cos(a) * rr * 0.7, 0.085 + (hh - 0.08) / 2, Math.sin(a) * rr * 0.7), lf = S(0.03, KP.green, Math.cos(a) * (rr + 0.022), hh + 0.004, Math.sin(a) * (rr + 0.022)); st.castShadow = false; lf.scale.set(1, 0.16, 0.6); lf.rotation.set(0, -a, 0.35 + (i % 3) * 0.2); } }
+    else if (kind === 'soap') { C(0.026, 0.028, 0.12, KP.amber, 0, 0, 0); C(0.008, 0.008, 0.04, KP.dark, 0, 0.12, 0); P(new T.BoxGeometry(0.04, 0.008, 0.012), KP.dark, 0.015, 0.165, 0); P(new T.BoxGeometry(0.1, 0.012, 0.07), KP.cer, 0.09, 0.007, 0); P(new T.BoxGeometry(0.08, 0.02, 0.05), KP.green, 0.09, 0.022, 0); }
+    return g;
+  }
+  function addKitchen(k) {
+    if (!k) return; (k.props || []).forEach(p => unitG.add(kitchenProp(p[2], p[0], p[1], p[3]))); const y = 0.921, a = (x0, z0, x1, z1, yy, h, m) => unitG.add(boxAt(x0, z0, x1, z1, yy, h, m, false));
+    a(k.hob[0] - 0.28, k.hob[1] - 0.23, k.hob[0] + 0.28, k.hob[1] + 0.23, y, 0.008, WM.appl);
+    [[-0.13, -0.1], [0.13, -0.1], [-0.13, 0.1], [0.13, 0.1]].forEach(p => { const r = new T.Mesh(new T.RingGeometry(0.05, 0.062, 24), WM.ring); r.rotation.x = -PI / 2; r.position.set(k.hob[0] + p[0], y + 0.0095, k.hob[1] + p[1]); unitG.add(r); });
+    const sz = k.sinkAlong === 'z', sw = sz ? 0.2 : 0.27, sdp = sz ? 0.27 : 0.2, td = k.tapDir || [0, k.tap], tx0 = k.sink[0] + td[0] * 0.25, tz0 = k.sink[1] + td[1] * 0.25;
+    a(k.sink[0] - sw, k.sink[1] - sdp, k.sink[0] + sw, k.sink[1] + sdp, y, 0.006, WM.steel); a(k.sink[0] - sw + 0.035, k.sink[1] - sdp + 0.035, k.sink[0] + sw - 0.035, k.sink[1] + sdp - 0.035, y + 0.002, 0.006, WM.steelD); unitG.add(mesh(new T.CylinderGeometry(0.022, 0.022, 0.004, 20), WM.steel, k.sink[0], y + 0.009, k.sink[1], false));
+    unitG.add(mesh(new T.CylinderGeometry(0.022, 0.025, 0.03, 20), WM.steel, tx0, y + 0.015, tz0, false)); unitG.add(mesh(new T.TubeGeometry(new T.CatmullRomCurve3([[0, 0], [0, 0.26], [0.05, 0.345], [0.13, 0.35], [0.18, 0.3], [0.185, 0.24]].map(p => new T.Vector3(tx0 - td[0] * p[0], y + p[1], tz0 - td[1] * p[0]))), 24, 0.012, 10), WM.steel, 0, 0, 0, false));
+    { const lv = mesh(new T.CylinderGeometry(0.006, 0.006, 0.08, 10), WM.steel, tx0 + Math.abs(td[1]) * 0.045, y + 0.06, tz0 + Math.abs(td[0]) * 0.045, false); if (td[1]) lv.rotation.z = PI / 2 - 0.5; else lv.rotation.x = PI / 2 - 0.5; unitG.add(lv); }
+    if (k.hood) { a(k.hood[0] - 0.3, k.hood[1] - 0.2, k.hood[0] + 0.3, k.hood[1] + 0.16, 1.44, 0.06, WM.steel); a(k.hood[0] - 0.26, k.hood[1] - 0.14, k.hood[0] + 0.26, k.hood[1] + 0.12, 1.436, 0.004, WM.steelD); }
+  }
+  function defaults(u, scheme) {
+    const out = [];
+    Object.keys(u.slots).forEach(k => { const s = u.slots[k], t = s.options[Math.min(scheme, s.options.length - 1)]; out.push({ type: t, x: s.pos[0], z: s.pos[1], rot: s.pos[2], slot: k }); });
+    u.extras.forEach(e => out.push(e.on ? { type: e.type, x: e.x, z: e.z, rot: e.rot, on: 1 } : { type: e.type, x: e.x, z: e.z, rot: e.rot }));
+    return out;
+  }
+
+  // ---------- 家具条目 ----------
+  function addItem(def) {
+    const c = CAT[def.type]; if (!c) return null;
+    const g = c.build(); g.position.set(def.x, 0, def.z); g.rotation.y = def.rot || 0; unitG.add(g);
+    const it = { def, cat: c, g, parts: g.userData.parts || { seats: [], doors: [], lights: [] }, open: false, lit: false, tvOn: false, t: 0 };
+    if (def.on && it.parts.screen) { it.tvOn = true; it.parts.screen.mesh.material = it.parts.screen.on; }
+    lampSet(it, dayV < 0.4); // 天色暗时台灯、落地灯自动点亮
+    if (!c.flat && !c.wall) (c.col || [[0, 0, c.w, c.d]]).forEach(r => g.add(blob(r[2] + 0.2, r[3] + 0.2, r[0], r[1])));
+    g.traverse(o => { o.userData.item = it; }); items.push(it); return it;
+  }
+  function removeItem(it) { if (player.on === it) standUp(); unitG.remove(it.g); disposeTree(it.g); items.splice(items.indexOf(it), 1); if (selected === it) selected = null; if (near === it) near = null; }
+  function save() { store.set(unit.key, items.filter(i => i !== (placing && placing.isNew ? placing.it : null)).map(i => i.def)); }
+  function l2w(it, lx, lz) { const c = Math.cos(it.g.rotation.y), s = Math.sin(it.g.rotation.y); return [it.g.position.x + lx * c + lz * s, it.g.position.z - lx * s + lz * c]; }
+  function itemCols(it) {
+    if (it.cat.flat || it.cat.wall || (placing && placing.it === it) || (dragIt && dragIt.it === it && dragIt.live)) return [];
+    return (it.cat.col || [[0, 0, it.cat.w, it.cat.d]]).map(c => { const p = l2w(it, c[0], c[1]); return { x: p[0], z: p[1], w: c[2], d: c[3], rot: it.g.rotation.y }; });
+  }
+  function distToItem(it, px, pz) {
+    const dx = px - it.g.position.x, dz = pz - it.g.position.z, c = Math.cos(it.g.rotation.y), s = Math.sin(it.g.rotation.y), lx = dx * c - dz * s, lz = dx * s + dz * c;
+    const ex = Math.max(Math.abs(lx) - it.cat.w / 2, 0), ez = Math.max(Math.abs(lz) - it.cat.d / 2, 0); return Math.hypot(ex, ez);
+  }
+  function actionsOf(it) {
+    const a = [], p = it.parts;
+    if (p.lie) a.push({ k: 'lie', label: '躺下' });
+    if (p.seats && p.seats.length) a.push({ k: 'sit', label: '坐下' });
+    if (p.screen) a.push({ k: 'tv', label: it.tvOn ? '关闭电视' : '打开电视' });
+    if (p.doors && p.doors.length) a.push({ k: 'door', label: it.open ? '关上柜门' : '打开柜门' });
+    if (p.lights && p.lights.length) a.push({ k: 'light', label: it.lit ? '关灯' : '开灯' });
+    return a;
+  }
+  function doAction(it, k) {
+    const p = it.parts;
+    if (k === 'tv') { it.tvOn = !it.tvOn; p.screen.mesh.material = it.tvOn ? p.screen.on : p.screen.off; }
+    else if (k === 'door') it.open = !it.open;
+    else if (k === 'light') { it.lit = !it.lit; p.lights.forEach(l => { l.light.intensity = it.lit ? l.power : 0; l.glow.emissiveIntensity = it.lit ? 1.6 : 0.15; }); }
+    else if (k === 'sit') {
+      let best = null, bd = 1e9; p.seats.forEach(s => { const w = l2w(it, s.x, s.z), d = Math.hypot(w[0] - player.x, w[1] - player.z); if (d < bd) { bd = d; best = { s, w }; } });
+      const go = () => { if (!it.g.parent) return; player.state = 'sit'; player.on = it; player.x = best.w[0]; player.z = best.w[1]; player.yaw = it.g.rotation.y + best.s.face; player.seatY = best.s.y; if (view === 'first') camYaw = player.yaw; };
+      if (player.state !== 'walk') standUp(); if (Math.hypot(best.w[0] - player.x, best.w[1] - player.z) > 1.1) walkTo(best.w[0], best.w[1], go); else go();
+    } else if (k === 'lie') {
+      const w = l2w(it, p.lie.x, p.lie.z), go = () => { if (!it.g.parent) return; player.state = 'lie'; player.on = it; player.x = w[0]; player.z = w[1]; player.yaw = it.g.rotation.y; player.seatY = p.lie.y; };
+      if (player.state !== 'walk') standUp(); if (distToItem(it, player.x, player.z) > 0.9) walkTo(it.g.position.x, it.g.position.z, go); else go();
+    }
+    if (selected === it && panelMode === 'item') showItem(it);
+  }
+  function standUp() {
+    if (player.state === 'walk') return;
+    const it = player.on, f = player.state === 'lie' ? it.g.rotation.y : player.yaw;
+    if (player.state === 'lie' && it) { const w = l2w(it, 0, it.cat.d / 2 + 0.35); player.x = w[0]; player.z = w[1]; }
+    else { player.x += Math.sin(f) * 0.55; player.z += Math.cos(f) * 0.55; }
+    player.state = 'walk'; player.on = null;
+  }
+
+  // ---------- 角色 ----------
+  const fig = (function () { // 人物：用软体网格把躯干、头、四肢做成连贯的曲面，不再是球和圆柱拼接
+    const root = new T.Group(), inner = new T.Group(); root.add(inner); root.add(blob(0.62, 0.62, 0, 0));
+    const m = (c, r) => std({ color: c, roughness: r || 0.8 });
+    // 衣服、皮肤、头发各有一张细纹理：针织的 V 形线圈、斜纹布、皮肤上的细微色差、一根根的发丝
+    const ftex = (size, rep, draw) => { const c = document.createElement('canvas'); c.width = c.height = size; let a = 11; const r = () => { a = (a * 16807) % 2147483647; return a / 2147483647; }; draw(c.getContext('2d'), size, r); const t = new T.CanvasTexture(c); t.wrapS = t.wrapT = T.RepeatWrapping; t.repeat.set(rep, rep); t.encoding = T.sRGBEncoding; t.anisotropy = 4; return t; };
+    const knitT = ftex(128, 14, (g, s) => { g.fillStyle = '#d2cbbd'; g.fillRect(0, 0, s, s); g.lineCap = 'round'; g.lineWidth = 3; for (let y = -8; y < s + 8; y += 8) for (let x = 0; x < s; x += 8) { g.strokeStyle = '#fbf8f1'; g.beginPath(); g.moveTo(x + 0.5, y); g.lineTo(x + 3.5, y + 7); g.stroke(); g.strokeStyle = '#ebe6dc'; g.beginPath(); g.moveTo(x + 7.5, y); g.lineTo(x + 4.5, y + 7); g.stroke(); } });
+    const twillT = ftex(64, 55, (g, s) => { g.fillStyle = '#d9d2c8'; g.fillRect(0, 0, s, s); g.lineWidth = 1.3; for (let i = -s; i < s * 2; i += 4) { g.strokeStyle = 'rgba(255,255,255,0.5)'; g.beginPath(); g.moveTo(i, 0); g.lineTo(i + s, s); g.stroke(); g.strokeStyle = 'rgba(60,50,40,0.35)'; g.beginPath(); g.moveTo(i + 2, 0); g.lineTo(i + 2 + s, s); g.stroke(); } });
+    const skinT = ftex(256, 9, (g, s, r) => { g.fillStyle = '#f4ebe3'; g.fillRect(0, 0, s, s); for (let i = 0; i < 6000; i++) { g.fillStyle = r() > 0.5 ? 'rgba(255,255,255,0.10)' : 'rgba(170,100,80,0.09)'; g.fillRect(r() * s, r() * s, 1.4, 1.4); } for (let i = 0; i < 50; i++) { const x = r() * s, y = r() * s, rad = 10 + r() * 30, gr = g.createRadialGradient(x, y, 0, x, y, rad); gr.addColorStop(0, r() > 0.5 ? 'rgba(255,190,170,0.10)' : 'rgba(255,255,255,0.08)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(x - rad, y - rad, rad * 2, rad * 2); } });
+    const hairT = ftex(128, 22, (g, s, r) => { g.fillStyle = '#b9a28e'; g.fillRect(0, 0, s, s); for (let x = 0; x < s; x++) { g.fillStyle = r() > 0.55 ? 'rgba(255,236,210,' + (0.08 + r() * 0.2) + ')' : 'rgba(25,12,6,' + (0.1 + r() * 0.28) + ')'; g.fillRect(x, 0, 1, s); } });
+    const skin = std({ color: 0xf6dccb, roughness: 0.55, map: skinT, bumpMap: skinT, bumpScale: 0.0007, emissive: 0x5a2414, emissiveIntensity: 0.035 }), top = std({ color: 0xf6efe3, roughness: 0.96, map: knitT, bumpMap: knitT, bumpScale: 0.014 }), pants = std({ color: 0x9c8a78, roughness: 0.9, map: twillT, bumpMap: twillT, bumpScale: 0.003 });
+    const shoe = m(0xcdb59a, 0.35), belt = m(0x4a342a, 0.45), hair = std({ color: 0x4d3323, roughness: 0.4, map: hairT, bumpMap: hairT, bumpScale: 0.003 }), dark = m(0x241a15, 0.35), lip = m(0xc9736f, 0.32), white = m(0xf6f2ec, 0.3), iris = m(0x4a2f1c, 0.25), gold = std({ color: 0xd9b56a, roughness: 0.25, metalness: 1 }), blush = new T.MeshBasicMaterial({ color: 0xe89a8a, transparent: true, opacity: 0.2, depthWrite: false });
+    const figUV = geo => { const g2 = geo.toNonIndexed(), p = g2.attributes.position.array, n = p.length / 9, uv = new Float32Array(n * 6); for (let i = 0; i < n; i++) { const o = i * 9, ax = p[o + 3] - p[o], ay = p[o + 4] - p[o + 1], az = p[o + 5] - p[o + 2], bx = p[o + 6] - p[o], by = p[o + 7] - p[o + 1], bz = p[o + 8] - p[o + 2], nx = Math.abs(ay * bz - az * by), ny = Math.abs(az * bx - ax * bz), nz = Math.abs(ax * by - ay * bx), k = nx >= ny && nx >= nz ? 0 : ny >= nz ? 1 : 2; for (let j = 0; j < 3; j++) { const q = o + j * 3; uv[i * 6 + j * 2] = k === 0 ? p[q + 2] : p[q]; uv[i * 6 + j * 2 + 1] = k === 1 ? p[q + 2] : p[q + 1]; } } g2.setAttribute('uv', new T.BufferAttribute(uv, 2)); g2.computeVertexNormals(); return g2; };
+    const add = (p, geo, mat, x, y, z) => { const o = new T.Mesh(geo, mat); o.position.set(x || 0, y || 0, z || 0); o.castShadow = true; p.add(o); return o; };
+    const sph = (rx, ry, rz) => { const g = new T.SphereGeometry(1, 20, 14); g.scale(rx, ry, rz); return g; };
+    // clipY：把网格在这个高度以下的部分压平，裤脚和鞋底因此是平口而不是圆球
+    const soft = (p, prims, mat, cell, clipY) => { const d = HBT_SDF.mesh(prims, { cell: cell || 0.011 }), g = new T.BufferGeometry(); if (clipY != null) for (let i = 1; i < d.pos.length; i += 3) if (d.pos[i] < clipY) d.pos[i] = clipY; g.setAttribute('position', new T.BufferAttribute(d.pos, 3)); g.setIndex(new T.BufferAttribute(d.idx, 1)); g.computeVertexNormals(); if (!mat.map) return add(p, g, mat); const u = figUV(g); smoothN(g, u); return add(p, u, mat); };
+    // 贴图用的是拆开的三角面，法线会变成一块一块的；这里把连续曲面上算好的平滑法线搬过去
+    function smoothN(src, dst) { const sp = src.attributes.position.array, sn = src.attributes.normal.array, ix = src.index.array, dn = dst.attributes.normal.array; for (let i = 0; i < ix.length; i++) { const a = ix[i] * 3; dn[i * 3] = sn[a]; dn[i * 3 + 1] = sn[a + 1]; dn[i * 3 + 2] = sn[a + 2]; } dst.attributes.normal.needsUpdate = true; return 1; }
+    // 高腰阔腿裤：胯、臀、腰头连成一体，上衣下摆收进腰里，腰上一条细皮带
+    soft(inner, [['e', 0, 0.935, 0, 0.154, 0.115, 0.106, 0.05], ['e', 0, 0.875, -0.03, 0.134, 0.09, 0.09, 0.05], ['b', 0, 0.995, 0, 0.123, 0.068, 0.091, 0.055, 0.04], ['c', -0.084, 0.84, 0, 0.0848, 0.165, 0.0898, 1, 0.05], ['c', 0.084, 0.84, 0, 0.0848, 0.165, 0.0898, 1, 0.05]], pants);
+    const body = new T.Group(); body.position.y = 0.92; inner.add(body);
+    { const bl = add(inner, new T.TorusGeometry(0.1235, 0.0105, 10, 44), belt, 0, 1.058, 0); bl.rotation.x = PI / 2; bl.scale.set(1, 0.745, 1.35); add(inner, new T.BoxGeometry(0.03, 0.024, 0.006), gold, 0, 1.058, 0.104); add(inner, new T.BoxGeometry(0.018, 0.012, 0.007), belt, 0, 1.058, 0.105); }
+    soft(body, [['e', 0, 0.165, 0, 0.117, 0.14, 0.087, 0.06], ['e', 0, 0.215, 0.006, 0.127, 0.06, 0.097, 0.05], ['e', 0, 0.345, 0.002, 0.136, 0.145, 0.097, 0.07], ['e', -0.057, 0.352, 0.064, 0.055, 0.05, 0.045, 0.05], ['e', 0.057, 0.352, 0.064, 0.055, 0.05, 0.045, 0.05],
+      ['e', -0.126, 0.452, -0.004, 0.066, 0.04, 0.055, 0.07], ['e', 0.126, 0.452, -0.004, 0.066, 0.04, 0.055, 0.07], ['e', 0, 0.468, -0.012, 0.112, 0.05, 0.066, 0.06]], top);
+    soft(body, [['e', 0, 0.61, 0, 0.04, 0.1, 0.041, 0.02], ['e', 0, 0.518, 0.008, 0.055, 0.03, 0.044, 0.04]], skin, 0.007);
+    { const col = add(body, new T.TorusGeometry(0.058, 0.0105, 10, 36), top, 0, 0.52, 0.005); col.rotation.x = PI / 2; col.scale.set(1, 0.8, 1); const ch = add(body, new T.TorusGeometry(0.052, 0.0012, 5, 40), gold, 0, 0.53, 0.012); ch.rotation.x = PI / 2 - 0.5; ch.castShadow = false; add(body, sph(0.0045, 0.0045, 0.003), gold, 0, 0.503, 0.057).castShadow = false; }
+    const head = new T.Group(); head.position.y = 0.695; head.scale.setScalar(0.9); body.add(head);
+    soft(head, [['e', 0, 0.022, -0.008, 0.093, 0.116, 0.105, 0.04], ['e', 0, -0.052, 0.02, 0.059, 0.064, 0.069, 0.05], ['e', -0.04, -0.026, 0.05, 0.031, 0.04, 0.033, 0.04], ['e', 0.04, -0.026, 0.05, 0.031, 0.04, 0.033, 0.04], ['e', 0, -0.103, 0.05, 0.026, 0.02, 0.026, 0.03],
+      ['e', 0, -0.008, 0.098, 0.009, 0.026, 0.014, 0.02], ['e', 0, -0.03, 0.105, 0.0125, 0.01, 0.012, 0.012], ['e', 0, 0.036, 0.083, 0.062, 0.012, 0.018, 0.03], ['e', -0.097, -0.004, -0.008, 0.01, 0.026, 0.016, 0.01], ['e', 0.097, -0.004, -0.008, 0.01, 0.026, 0.016, 0.01]], skin, 0.006);
+    const eyes = []; [-1, 1].forEach(s => { const e = new T.Group(); e.position.set(s * 0.034, 0.012, 0.0965); head.add(e); const nc = o => { o.castShadow = false; return o; };
+      nc(add(e, sph(0.0158, 0.0094, 0.0062), white)); nc(add(e, sph(0.0082, 0.0086, 0.004), iris, -s * 0.0006, 0, 0.0044)); nc(add(e, sph(0.0037, 0.0037, 0.003), dark, -s * 0.0006, 0, 0.0068)); nc(add(e, sph(0.0018, 0.0018, 0.0014), white, 0.0028, 0.003, 0.0088));
+      nc(add(e, sph(0.0168, 0.0036, 0.0068), skin, 0, 0.0118, 0.0008)); nc(add(e, sph(0.0166, 0.0012, 0.0062), dark, 0, 0.0088, 0.0026)); nc(add(e, sph(0.004, 0.0012, 0.003), dark, s * 0.0172, 0.0086, 0.0005)).rotation.z = s * 0.5; eyes.push(e);
+      const br = nc(add(head, sph(0.0178, 0.0021, 0.0035), hair, s * 0.036, 0.042, 0.1025)); br.rotation.z = -s * 0.07; br.rotation.y = s * 0.3; });
+    [-1, 1].forEach(s => { add(head, sph(0.0095, 0.0042, 0.0058), lip, s * 0.0072, -0.0585, 0.0975).castShadow = false; }); add(head, sph(0.0155, 0.0058, 0.0068), lip, 0, -0.0668, 0.0958).castShadow = false; add(head, sph(0.017, 0.0011, 0.004), dark, 0, -0.0622, 0.0985).castShadow = false;
+    // 头发：中分、向后梳拢，脑后一个低发髻；耳朵和耳钉露在外面
+    soft(head, [['e', 0, 0.066, -0.034, 0.098, 0.09, 0.108, 0.03], ['e', 0, 0.104, -0.04, 0.078, 0.052, 0.088, 0.04], ['e', -0.05, 0.09, 0.022, 0.046, 0.026, 0.042, 0.03], ['e', 0.05, 0.09, 0.022, 0.046, 0.026, 0.042, 0.03], ['e', -0.084, 0.04, -0.046, 0.026, 0.062, 0.07, 0.03], ['e', 0.084, 0.04, -0.046, 0.026, 0.062, 0.07, 0.03],
+      ['e', 0, -0.012, -0.07, 0.085, 0.085, 0.058, 0.04], ['e', 0, -0.115, -0.07, 0.083, 0.14, 0.044, 0.04], ['e', -0.09, -0.035, -0.036, 0.021, 0.085, 0.048, 0.03], ['e', 0.09, -0.035, -0.036, 0.021, 0.085, 0.048, 0.03]], hair, 0.007);
+    [-1, 1].forEach(s => { const b = add(head, sph(0.024, 0.017, 0.006), blush, s * 0.054, -0.026, 0.0815); b.castShadow = false; b.rotation.y = s * 0.5; add(head, sph(0.005, 0.005, 0.005), gold, s * 0.1, -0.031, -0.006); });
+    const legs = [], arms = [];
+    [-1, 1].forEach(s => {
+      const th = new T.Group(); th.position.set(s * 0.084, 0.9, 0); inner.add(th); soft(th, [['c', 0, -0.21, 0, 0.083, 0.298, 0.088, 0.94, 0.03]], pants);
+      const kn = new T.Group(); kn.position.y = -0.42; th.add(kn); soft(kn, [['c', 0, -0.24, 0, 0.078, 0.323, 0.083, 1.04, 0.02]], pants, 0.011, -0.432);
+      soft(kn, [['e', 0, -0.452, 0.062, 0.039, 0.027, 0.112, 0.02], ['e', 0, -0.448, -0.02, 0.035, 0.032, 0.046, 0.02]], shoe, 0.007, -0.476);
+      legs.push({ th, kn, s });
+      const ar = new T.Group(); ar.position.set(s * 0.176, 1.375, 0); inner.add(ar); soft(ar, [['c', 0, -0.135, 0, 0.041, 0.178, 0.043, 0.86, 0.03]], top, 0.009);
+      const fa = new T.Group(); fa.position.y = -0.27; ar.add(fa); soft(fa, [['c', 0, -0.113, 0, 0.036, 0.15, 0.037, 0.74, 0.03]], top, 0.009);
+      soft(fa, [['e', 0, -0.262, 0, 0.017, 0.03, 0.021, 0.02], ['e', -s * 0.002, -0.312, 0.003, 0.0125, 0.036, 0.027, 0.015], ['e', -s * 0.004, -0.298, 0.028, 0.011, 0.022, 0.012, 0.012]], skin, 0.005);
+      const seg = (p, L, r) => { add(p, new T.CylinderGeometry(r, r * 0.93, L, 8), skin, 0, -L / 2, 0).castShadow = false; add(p, new T.SphereGeometry(r * 0.95, 8, 6), skin, 0, -L, 0).castShadow = false; };
+      [[0.016, 0.034, 0.027], [0.005, 0.037, 0.03], [-0.006, 0.034, 0.027], [-0.017, 0.028, 0.022]].forEach(q => { const g1 = new T.Group(); g1.position.set(-s * 0.002, -0.337, q[0]); g1.rotation.z = -s * 0.16; fa.add(g1); seg(g1, q[1], 0.0057); const g2 = new T.Group(); g2.position.y = -q[1]; g2.rotation.z = -s * 0.32; g1.add(g2); seg(g2, q[2], 0.0053); });
+      { const t1 = new T.Group(); t1.position.set(-s * 0.005, -0.303, 0.034); t1.rotation.x = -0.4; t1.rotation.z = -s * 0.1; fa.add(t1); seg(t1, 0.03, 0.0066); const t2 = new T.Group(); t2.position.y = -0.03; t2.rotation.x = 0.25; t1.add(t2); seg(t2, 0.024, 0.006); }
+      { const cuff = add(fa, new T.TorusGeometry(0.0275, 0.008, 8, 20), top, 0, -0.238, 0); cuff.rotation.x = PI / 2; if (s > 0) { const br = add(fa, new T.TorusGeometry(0.0225, 0.002, 6, 24), gold, 0, -0.262, 0); br.rotation.x = PI / 2 + 0.2; } }
+      ar.rotation.z = s * 0.06; arms.push({ ar, fa, s });
+    });
+    scene.add(root); return { root, inner, legs, arms, head, body, eyes, t: 0, blink: 2.5 };
+  })();
+  function poseFigure(dt) {
+    const st = player.state, L = fig.legs, A = fig.arms; let k = Math.min(1, dt * 12); if (reduced) k = 1;
+    const lerp = (o, p, v) => { o[p] += (v - o[p]) * k; };
+    fig.root.position.set(player.x, 0, player.z); fig.root.rotation.y = player.yaw; fig.t += dt;
+    const idle = st === 'walk' ? 1 - player.moving : 1, t = fig.t, mv = st === 'walk' ? player.moving : 0, live = reduced ? 0 : 1;
+    // 呼吸、眨眼、重心在两脚之间慢慢换、头随意张望
+    fig.body.scale.y = 1 + Math.sin(t * 1.7) * 0.007 * live; fig.body.scale.z = 1 + Math.sin(t * 1.7) * 0.02 * live;
+    fig.blink -= dt; if (fig.blink < 0) fig.blink = 2.2 + Math.random() * 3.5; const bl = fig.blink < 0.12 && live ? 0.12 : 1; fig.eyes.forEach(e => { e.scale.y = bl; });
+    const sway = st === 'walk' ? Math.sin(t * 0.42) * 0.03 * idle * live : 0, tw = Math.sin(player.phase) * 0.09 * mv;
+    lerp(fig.inner.rotation, 'z', sway + Math.sin(player.phase) * 0.022 * mv); lerp(fig.inner.position, 'x', sway * 0.5);
+    lerp(fig.body.rotation, 'z', -sway * 0.7 - Math.sin(player.phase) * 0.03 * mv); lerp(fig.body.rotation, 'y', -tw);
+    fig.head.rotation.y = (Math.sin(t * 0.37) * 0.24 + Math.sin(t * 0.13 + 1) * 0.14) * idle * live + tw * 0.8; fig.head.rotation.x = Math.sin(t * 0.29 + 2) * 0.05 * idle * live; fig.head.rotation.z = sway * 0.4;
+    if (st === 'walk') {
+      const ph = player.phase, sw = Math.sin(ph) * 0.52 * mv;
+      L.forEach(l => { lerp(l.th.rotation, 'x', -l.s * sw + 0.04 * mv); lerp(l.kn.rotation, 'x', (Math.max(0, l.s * Math.cos(ph)) * 0.95 + 0.06) * mv); lerp(l.th.rotation, 'z', -sway); });
+      A.forEach(a => { const ax = a.s * sw * 0.62 + Math.sin(t * 0.8 + a.s) * 0.025 * idle * live; lerp(a.ar.rotation, 'x', ax); lerp(a.fa.rotation, 'x', -0.16 - Math.max(0, -ax) * 0.75 - 0.1 * mv); });
+      lerp(fig.inner.rotation, 'x', 0.035 * mv); lerp(fig.inner.position, 'y', (0.5 - 0.5 * Math.cos(ph * 2)) * 0.022 * mv - 0.006 * mv); lerp(fig.inner.position, 'z', 0);
+    } else if (st === 'sit') {
+      L.forEach(l => { lerp(l.th.rotation, 'x', -PI / 2 + 0.06); lerp(l.kn.rotation, 'x', PI / 2 - 0.1); lerp(l.th.rotation, 'z', 0); }); A.forEach(a => { lerp(a.ar.rotation, 'x', -0.2); lerp(a.fa.rotation, 'x', -1.08); });
+      lerp(fig.inner.rotation, 'x', -0.08); lerp(fig.inner.position, 'y', player.seatY - 0.86); lerp(fig.inner.position, 'z', 0);
+    } else {
+      L.forEach(l => { lerp(l.th.rotation, 'x', 0); lerp(l.kn.rotation, 'x', 0); lerp(l.th.rotation, 'z', 0); }); A.forEach(a => { lerp(a.ar.rotation, 'x', 0); lerp(a.fa.rotation, 'x', -0.1); });
+      lerp(fig.inner.rotation, 'x', -PI / 2); lerp(fig.inner.position, 'y', player.seatY + 0.1); lerp(fig.inner.position, 'z', 0);
+    }
+  }
+
+  // ---------- 碰撞 ----------
+  function pushOut(c, r) {
+    const dx = player.x - c.x, dz = player.z - c.z, co = Math.cos(c.rot), si = Math.sin(c.rot), lx = dx * co - dz * si, lz = dx * si + dz * co;
+    const hx = c.w / 2, hz = c.d / 2, qx = Math.max(-hx, Math.min(hx, lx)), qz = Math.max(-hz, Math.min(hz, lz)); let ex = lx - qx, ez = lz - qz; const d2 = ex * ex + ez * ez;
+    if (d2 >= r * r) return; let px, pz;
+    if (d2 > 1e-8) { const d = Math.sqrt(d2), k = (r - d) / d; px = ex * k; pz = ez * k; }
+    else { const ox = hx - Math.abs(lx), oz = hz - Math.abs(lz); if (ox < oz) { px = (lx < 0 ? -1 : 1) * (ox + r); pz = 0; } else { px = 0; pz = (lz < 0 ? -1 : 1) * (oz + r); } }
+    player.x += px * co + pz * si; player.z += -px * si + pz * co;
+  }
+  function allCols() { let all = colliders.filter(c => !c.off); items.forEach(it => { all = all.concat(itemCols(it)); }); return all; }
+  function blockedAt(x, z, cols, r) {
+    if (!onFloor(x, z)) return true;
+    for (let i = 0; i < cols.length; i++) { const c = cols[i], dx = x - c.x, dz = z - c.z, co = Math.cos(c.rot), si = Math.sin(c.rot); if (Math.abs(dx * co - dz * si) < c.w / 2 + r && Math.abs(dx * si + dz * co) < c.d / 2 + r) return true; }
+    for (let i = 0; i < circles.length; i++) if (Math.hypot(x - circles[i].x, z - circles[i].z) < circles[i].r + r) return true;
+    return false;
+  }
+  // 点地走路：网格洪泛找到离目标最近的可达点，再拉直路径
+  function findPath(gx, gz) {
+    const c = 0.15, R = 0.25; let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9; unit.floors.forEach(f => { x0 = Math.min(x0, f[0]); z0 = Math.min(z0, f[1]); x1 = Math.max(x1, f[2]); z1 = Math.max(z1, f[3]); }); (unit.polys || []).forEach(p => p.pts.forEach(q => { x0 = Math.min(x0, q[0]); z0 = Math.min(z0, q[1]); x1 = Math.max(x1, q[0]); z1 = Math.max(z1, q[1]); })); if (unit.balcony) { x0 = Math.min(x0, unit.balcony.cx - unit.balcony.rx); x1 = Math.max(x1, unit.balcony.cx + unit.balcony.rx); z1 = Math.max(z1, unit.balcony.z + unit.balcony.rz); }
+    const nx = Math.ceil((x1 - x0) / c), nz = Math.ceil((z1 - z0) / c), N = nx * nz, free = new Uint8Array(N), prev = new Int32Array(N).fill(-1), q = new Int32Array(N), cols = allCols();
+    const cx = i => x0 + (i % nx + 0.5) * c, cz = i => z0 + (Math.floor(i / nx) + 0.5) * c;
+    for (let i = 0; i < N; i++) free[i] = blockedAt(cx(i), cz(i), cols, R) ? 0 : 1;
+    const at = (x, z) => { const ix = Math.floor((x - x0) / c), iz = Math.floor((z - z0) / c); return ix < 0 || iz < 0 || ix >= nx || iz >= nz ? -1 : iz * nx + ix; };
+    const si = at(player.x, player.z); if (si < 0) return []; free[si] = 1;
+    let head = 0, tail = 0, best = si, bd = 1e9; q[tail++] = si; prev[si] = si;
+    while (head < tail) {
+      const cur = q[head++], d = Math.hypot(cx(cur) - gx, cz(cur) - gz); if (d < bd) { bd = d; best = cur; }
+      const ix = cur % nx, iz = Math.floor(cur / nx);
+      for (let k = 0; k < 8; k++) {
+        const ax = [1, -1, 0, 0, 1, 1, -1, -1][k], az = [0, 0, 1, -1, 1, -1, 1, -1][k], jx = ix + ax, jz = iz + az; if (jx < 0 || jz < 0 || jx >= nx || jz >= nz) continue;
+        const j = jz * nx + jx; if (!free[j] || prev[j] >= 0) continue; if (k > 3 && (!free[iz * nx + jx] || !free[jz * nx + ix])) continue; prev[j] = cur; q[tail++] = j;
+      }
+    }
+    const pts = []; for (let i = best; i !== si; i = prev[i]) pts.push([cx(i), cz(i)]); pts.reverse();
+    if (bd < c && !blockedAt(gx, gz, cols, R)) pts.push([gx, gz]);
+    const los = (a, b) => { const n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 0.07); for (let i = 1; i < n; i++) { const j = at(a[0] + (b[0] - a[0]) * i / n, a[1] + (b[1] - a[1]) * i / n); if (j < 0 || !free[j]) return false; } return true; };
+    const out = []; let a = [player.x, player.z], k = 0;
+    while (k < pts.length) { let j = pts.length - 1; while (j > k && !los(a, pts[j])) j--; out.push(pts[j]); a = pts[j]; k = j + 1; }
+    return out;
+  }
+  function walkTo(x, z, then) {
+    if (player.state !== 'walk') standUp(); const p = findPath(x, z);
+    if (!p.length) { path = null; pending = null; if (then) then(); return; }
+    path = p; path.t = 0; pending = then || null; marker.position.set(p[p.length - 1][0], 0.02, p[p.length - 1][1]); marker.visible = !then;
+  }
+  function collide() {
+    const r = 0.22; const all = allCols();
+    for (let n = 0; n < 3; n++) {
+      all.forEach(c => pushOut(c, r));
+      circles.forEach(c => { const dx = player.x - c.x, dz = player.z - c.z, d = Math.hypot(dx, dz) || 1e-4; if (d < c.r + r) { player.x = c.x + dx / d * (c.r + r); player.z = c.z + dz / d * (c.r + r); } });
+    }
+  }
+  function inPoly(x, z, pts) { let c = false; for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) { const a = pts[i], b = pts[j]; if ((a[1] > z) !== (b[1] > z) && x < (b[0] - a[0]) * (z - a[1]) / (b[1] - a[1]) + a[0]) c = !c; } return c; }
+  function onFloor(x, z) { return unit.floors.some(f => x >= f[0] && x <= f[2] && z >= f[1] && z <= f[3]) || (unit.polys || []).some(p => inPoly(x, z, p.pts)) || inBalcony(x, z); }
+  function inBalcony(x, z) { const b = unit.balcony; if (!b || z < b.z - 0.05) return false; const u = (x - b.cx) / (b.rx - 0.12), v = (z - b.z) / (b.rz - 0.12); return u * u + v * v <= 1; } // 半圆阳台也算可以走的地面
+
+  // ---------- 相机 ----------
+  const ray = new T.Raycaster(), v1 = new T.Vector3(), v2 = new T.Vector3();
+  function updateCamera(dt) {
+    { const F = window.HBT_DEBUG && window.HBT_DEBUG.free; if (F) { camera.up.set(0, 1, 0); camera.position.set(F[0], F[1], F[2]); camera.lookAt(F[3], F[4], F[5]); fig.root.visible = true; return; } }
+    const headY = player.state === 'walk' ? 1.52 : player.state === 'sit' ? player.seatY + 0.72 : player.seatY + 0.35;
+    const fx = Math.sin(camYaw), fz = Math.cos(camYaw);
+    if (orbit()) {
+      const k = Math.min(1, dt * 5); camF[0] += (player.x - camF[0]) * k; camF[1] += (player.z - camF[1]) * k;
+      const b = view === 'build', f = focus, pt = b ? buildPitch : livePitch, ds = b ? topH : liveDist, bp = Math.cos(pt), bs = Math.sin(pt), ty = b ? 0 : 0.8;
+      camera.up.set(fx, 0.001, fz).normalize(); camera.position.set(f[0] - fx * bp * ds, ty + bs * ds, f[1] - fz * bp * ds); camera.lookAt(f[0], ty, f[1]); fig.root.visible = true; return;
+    }
+    camera.up.set(0, 1, 0);
+    const cp = Math.cos(camPitch), sp = Math.sin(camPitch);
+    if (view === 'first') {
+      camera.position.set(player.x + fx * 0.08, headY + 0.08, player.z + fz * 0.08); camera.lookAt(player.x + fx * cp * 5, headY + 0.08 - sp * 5, player.z + fz * cp * 5); fig.root.visible = false; return;
+    }
+    v1.set(player.x, headY, player.z); v2.set(-fx * cp, sp, -fz * cp).normalize();
+    ray.set(v1, v2); ray.far = camDist; const hit = ray.intersectObjects(occluders, false)[0];
+    let hd = hit ? hit.distance : Infinity;
+    for (let i = 0; i < items.length; i++) { const it = items[i]; if (it === player.on || !it.g.parent) continue; const bk = it.g.position.x.toFixed(2) + ',' + it.g.position.z.toFixed(2) + ',' + it.g.rotation.y.toFixed(2); if (it._bk !== bk) { it._bk = bk; it._bb = (it._bb || new T.Box3()).setFromObject(it.g); it._bb.min.x -= 0.2; it._bb.min.z -= 0.2; it._bb.max.x += 0.2; it._bb.max.z += 0.2; }
+      const bb = it._bb; if (bb.max.y < 0.3 || bb.containsPoint(v1)) continue; const p = ray.ray.intersectBox(bb, vBox); if (p) { const d = p.distanceTo(v1); if (d < camDist && d < hd) hd = d; } }
+    const want = hd < Infinity ? Math.max(0.2, hd - 0.22) : camDist; camD += (want - camD) * Math.min(1, dt * (want < camD ? 30 : 6));
+    camera.position.copy(v1).addScaledVector(v2, camD); if (camera.position.y < 0.2) camera.position.y = 0.2;
+    camera.lookAt(v1.x + fx * 0.3, headY - 0.05, v1.z + fz * 0.3); fig.root.visible = camD > 0.75;
+  }
+  function setView(v) {
+    if (v === view) return; const was = orbit(); view = v; const now = orbit();
+    if (now && !was) camYaw = unit.camYaw; else if (!now && was) { camYaw = player.yaw; camPitch = v === 'first' ? 0.04 : 0.2; }
+    camera.fov = now ? 38 : 62; camera.near = now ? 0.6 : 0.08; camera.far = now ? 260 : 17500; camera.updateProjectionMatrix(); setCeil(); updateCut(0, true); hideMenu(); if (LIB && v === 'build') openDock();
+    document.querySelectorAll('#viewBtns button').forEach(b => b.setAttribute('aria-pressed', b.dataset.view === v));
+  }
+
+  // ---------- 输入 ----------
+  const moveKeys = { KeyW: [0, 1], ArrowUp: [0, 1], KeyS: [0, -1], ArrowDown: [0, -1], KeyA: [-1, 0], ArrowLeft: [-1, 0], KeyD: [1, 0], ArrowRight: [1, 0] };
+  window.addEventListener('keydown', e => {
+    if (e.target && /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
+    if (moveKeys[e.code]) { keys[e.code] = true; e.preventDefault(); return; }
+    if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') keys.run = true;
+    else if (e.code === 'KeyE') { if (!e.repeat) primary(); }
+    else if (e.code === 'KeyV') setView(view === 'live' ? 'build' : view === 'build' ? 'follow' : view === 'follow' ? 'first' : 'live');
+    else if (e.code === 'KeyR' && placing) rotatePlace(e.shiftKey ? -1 : 1);
+    else if (e.code === 'KeyR' && selected && !selected.cat.fixed) { selected.g.rotation.y += (e.shiftKey ? -1 : 1) * PI / 4; selected.def.rot = +selected.g.rotation.y.toFixed(4); save(); }
+    else if (e.code === 'Escape') { if ($('lightbox').classList.contains('on')) $('lightbox').classList.remove('on'); else if ($('menu').classList.contains('on')) hideMenu(); else if (placing) endPlace(false); else if (player.state !== 'walk') standUp(); else closePanel(); }
+    else if (LIB && e.code === 'Delete' && selected && !selected.cat.fixed && !placing) { removeItem(selected); save(); closePanel(); }
+  });
+  window.addEventListener('keyup', e => { if (moveKeys[e.code]) keys[e.code] = false; if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') keys.run = false; });
+  window.addEventListener('blur', () => { Object.keys(keys).forEach(k => keys[k] = false); });
+  let drag = null, pinch = 0; const ptr = { x: 0, y: 0, has: false, touch: false }, pts = new Map();
+  canvas.addEventListener('contextmenu', e => e.preventDefault());
+  canvas.addEventListener('pointerdown', e => {
+    canvas.focus({ preventScroll: true }); hideMenu(); drag = { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, id: e.pointerId, moved: false, pan: e.button === 2 || e.shiftKey };
+    ptr.x = e.clientX; ptr.y = e.clientY; ptr.has = true; ptr.touch = e.pointerType === 'touch';
+    if (e.isPrimary || e.pointerType !== 'touch') pts.clear(); pts.set(e.pointerId, [e.clientX, e.clientY]); if (pts.size > 2) { pts.clear(); pts.set(e.pointerId, [e.clientX, e.clientY]); } if (pts.size === 2) { drag.moved = true; dragIt = null; pinch = 0; }
+    if (orbit() && !placing && !drag.pan && pts.size === 1) { const it = pickItem(); if (it && !it.cat.fixed && (view === 'build' ? !it.cat.flat || it === selected : it === selected)) { const p = floorPoint(); if (p) dragIt = { it, ox: it.g.position.x - p[0], oz: it.g.position.z - p[1], live: false }; } }
+    try { canvas.setPointerCapture(e.pointerId); } catch (x) { } canvas.classList.add('drag');
+  });
+  canvas.addEventListener('pointermove', e => {
+    ptr.x = e.clientX; ptr.y = e.clientY; ptr.has = true; ptr.touch = e.pointerType === 'touch';
+    if (pts.has(e.pointerId)) pts.set(e.pointerId, [e.clientX, e.clientY]);
+    if (pts.size === 2) { // 双指捏合缩放
+      const a = [...pts.values()], d = Math.hypot(a[0][0] - a[1][0], a[0][1] - a[1][1]);
+      if (pinch) { const k = pinch / Math.max(d, 1); if (view === 'build') topH = Math.max(5, Math.min(48, topH * k)); else if (view === 'live') liveDist = Math.max(3.5, Math.min(48, liveDist * k)); else camDist = Math.max(1.2, Math.min(4.6, camDist * k)); }
+      pinch = d; if (drag) drag.moved = true; return;
+    }
+    if (!drag || drag.id !== e.pointerId) return;
+    const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag.x = e.clientX; drag.y = e.clientY;
+    if (Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) > 6) drag.moved = true;
+    if (!drag.moved) return;
+    if (dragIt) { if (!dragIt.live) { dragIt.live = true; if (player.on === dragIt.it) standUp(); selected = dragIt.it; } const p = floorPoint(); if (p) { dragIt.it.g.position.x = p[0] + dragIt.ox; dragIt.it.g.position.z = p[1] + dragIt.oz; } return; }
+    if (view === 'build' && drag.pan) { const k = topH * 0.0017, fx = Math.sin(camYaw), fz = Math.cos(camYaw); focus[0] += (fz * dx + fx * dy) * k; focus[1] += (-fx * dx + fz * dy) * k; return; }
+    camYaw -= dx * 0.005; if (view === 'build') buildPitch = Math.max(0.45, Math.min(1.5, buildPitch + dy * 0.004)); else if (view === 'live') livePitch = Math.max(0.3, Math.min(1.5, livePitch + dy * 0.004)); else camPitch = Math.max(-0.45, Math.min(1.25, camPitch + dy * 0.004));
+  });
+  const endDrag = e => {
+    pts.delete(e.pointerId); pinch = 0;
+    if (!drag || drag.id !== e.pointerId) return; const d = drag; drag = null; canvas.classList.remove('drag');
+    if (dragIt) {
+      const di = dragIt, it = di.it; dragIt = null;
+      if (di.live) { if (onFloor(it.g.position.x, it.g.position.z)) { it.def.x = +it.g.position.x.toFixed(3); it.def.z = +it.g.position.z.toFixed(3); save(); } else { it.g.position.set(it.def.x, 0, it.def.z); toast('这里在户型外面，放不下'); } collide(); selected = it; return; }
+    }
+    if (!d.moved && e.type === 'pointerup') { ptr.x = e.clientX; ptr.y = e.clientY; ptr.has = true; ptr.touch = e.pointerType === 'touch'; click(); }
+  };
+  canvas.addEventListener('pointerup', endDrag); canvas.addEventListener('pointercancel', endDrag);
+  // 手指滑出画面时可能收不到抬起事件，这里兜底清掉，避免一直被当成双指缩放而转不了镜头
+  ['pointerup', 'pointercancel'].forEach(t => window.addEventListener(t, e => { pts.delete(e.pointerId); if (!pts.size) pinch = 0; }));
+  canvas.addEventListener('lostpointercapture', e => { pts.delete(e.pointerId); pinch = 0; if (drag && drag.id === e.pointerId && !dragIt) { drag = null; canvas.classList.remove('drag'); } });
+  window.addEventListener('blur', () => { pts.clear(); pinch = 0; });
+  canvas.addEventListener('wheel', e => {
+    e.preventDefault(); const s = e.deltaY > 0 ? 1 : -1;
+    if (view === 'build') topH = Math.max(5, Math.min(40, topH + s * 1.4));
+    else if (view === 'live') liveDist = Math.max(3.5, Math.min(48, liveDist + s * 0.9));
+    else if (view === 'first') { if (s > 0) { setView('follow'); camDist = 1.4; } }
+    else { camDist += s * 0.3; if (camDist < 1.0) { camDist = 1.2; setView('first'); } camDist = Math.min(4.6, camDist); }
+  }, { passive: false });
+  (function joystick() {
+    const el = $('joy'), knob = el.firstElementChild; let id = null;
+    const set = e => { const r = el.getBoundingClientRect(), x = (e.clientX - r.left - r.width / 2) / (r.width / 2), y = (e.clientY - r.top - r.height / 2) / (r.height / 2), m = Math.max(1, Math.hypot(x, y)); joy.x = x / m; joy.y = -y / m; knob.style.transform = `translate(${joy.x * 34}px,${-joy.y * 34}px)`; };
+    el.addEventListener('pointerdown', e => { id = e.pointerId; el.setPointerCapture(id); set(e); e.preventDefault(); });
+    el.addEventListener('pointermove', e => { if (e.pointerId === id) set(e); });
+    const up = e => { if (e.pointerId === id) { id = null; joy.x = joy.y = 0; knob.style.transform = ''; } }; el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
+  })();
+  function pickRay() { const r = canvas.getBoundingClientRect(); v1.set((ptr.x - r.left) / r.width * 2 - 1, -((ptr.y - r.top) / r.height) * 2 + 1, 0.5); ray.setFromCamera(v1, camera); ray.far = 200; }
+  function floorPoint() { pickRay(); const o = ray.ray.origin, d = ray.ray.direction; if (d.y > -0.02) return null; const t = -o.y / d.y; if (t > 60) return null; return [o.x + d.x * t, o.z + d.z * t]; }
+  const skipHit = o => o.userData.glass || o.isSprite || !o.visible || o.parent === ceilDeco || (o.parent === ceilG && o.material === WM.ghost) || (o.userData.item && !o.userData.item.g.visible);
+  function click() {
+    if (placing) { const p = floorPoint(); if (p) { placing.it.g.position.x = p[0]; placing.it.g.position.z = p[1]; } if (!ptr.touch) endPlace(true); return; }
+    pickRay(); const hits = ray.intersectObjects(unitG.children, true);
+    for (let i = 0; i < hits.length; i++) {
+      const o = hits[i].object; if (skipHit(o)) continue; if (o.parent === ceilG) break;
+      const it = o.userData.item;
+      if (it && (!it.cat.flat || view === 'build')) { if (panelMode === 'item') closePanel(); showMenu(it); return; }
+      if (it || o.userData.floor) { if (panelMode === 'item') closePanel(); selected = null; walkTo(hits[i].point.x, hits[i].point.z); return; }
+      break;
+    }
+    selected = null; if (panelMode === 'item') closePanel();
+  }
+  function pickItem() {
+    pickRay(); const hits = ray.intersectObjects(unitG.children, true);
+    for (let i = 0; i < hits.length; i++) { const o = hits[i].object; if (skipHit(o)) continue; return o.userData.item || null; }
+    return null;
+  }
+  // 点家具弹出的动作菜单
+  function hideMenu() { const m = $('menu'); if (m) m.classList.remove('on'); }
+  function showMenu(it) {
+    selected = it; const m = $('menu'); m.innerHTML = ''; m.appendChild(el('div', 'mt', it.cat.name));
+    const add = (label, fn, cls) => { const b = el('button', 'mi' + (cls ? ' ' + cls : ''), label); b.addEventListener('click', () => { hideMenu(); fn(); }); m.appendChild(b); };
+    actionsOf(it).forEach((a, i) => add(a.label, () => doAction(it, a.k), i ? '' : 'pri'));
+    if (LIB && !it.cat.fixed && CATS.indexOf(it.cat.cat) >= 0) add('换一款', () => openDock(it.cat.cat));
+    add('详情', () => showItem(it));
+    if (!it.cat.fixed) { add('移动', () => startPlace(it, false)); add('转 90°', () => { it.g.rotation.y += PI / 2; it.def.rot = +it.g.rotation.y.toFixed(4); save(); collide(); showMenu(it); }); if (LIB) add('移除', () => { removeItem(it); save(); syncScheme(); }, 'warn'); }
+    m.classList.add('on'); const r = m.getBoundingClientRect();
+    m.style.left = Math.max(8, Math.min(ptr.x + 14, window.innerWidth - r.width - 8)) + 'px'; m.style.top = Math.max(8, Math.min(ptr.y + 10, window.innerHeight - r.height - 8)) + 'px';
+  }
+
+  // ---------- 互动 ----------
+  function findNear() {
+    let best = null, bd = 0.95;
+    if (player.state === 'walk' && !placing) {
+      items.forEach(it => { if (it.cat.flat) return; let d = distToItem(it, player.x, player.z); if (it.cat.wall) d -= 0.6; if (!actionsOf(it).length) d += 0.35; if (d < bd) { bd = d; best = it; } });
+      fixtures.forEach(f => { const d = Math.hypot(f.x - player.x, f.z - player.z) - f.r + 0.6; if (d < bd) { bd = d; best = f; } });
+    }
+    near = best;
+    const el = $('prompt'); let text = '';
+    if (placing) text = '';
+    else if (player.state !== 'walk') text = '起身';
+    else if (best) { if (best.act) text = best.label(); else { const a = actionsOf(best)[0]; text = (a ? a.label : '查看') + '<small>　' + best.cat.name + '</small>'; } }
+    el.classList.toggle('on', !!text); if (text && $('promptText').dataset.src !== text) { $('promptText').dataset.src = text; $('promptText').innerHTML = text; }
+  }
+  function primary() {
+    if (placing) return; if (player.state !== 'walk') return standUp(); if (!near) return;
+    if (near.act) return near.act(); const a = actionsOf(near)[0]; if (a) doAction(near, a.k); else select(near);
+  }
+  $('prompt').addEventListener('click', primary);
+
+  // ---------- 选中与高亮 ----------
+  const ring = new T.LineLoop(new T.BufferGeometry().setFromPoints([[-.5, -.5], [.5, -.5], [.5, .5], [-.5, .5]].map(p => new T.Vector3(p[0], 0, p[1]))), new T.LineBasicMaterial({ color: 0xd6b98c, depthTest: false, transparent: true })); ring.renderOrder = 9; ring.visible = false; scene.add(ring);
+  const marker = new T.Mesh(new T.RingGeometry(0.12, 0.17, 32), new T.MeshBasicMaterial({ color: 0xffe2ad, transparent: true, opacity: 0.9, depthTest: false })); marker.rotation.x = -PI / 2; marker.renderOrder = 9; marker.visible = false; scene.add(marker);
+  function updateRing() {
+    const it = placing ? placing.it : selected || (near && !near.act ? near : null);
+    if (!it || !it.g.parent || (composer && outline && orbit() && !placing)) { ring.visible = false; return; }
+    ring.visible = true; ring.position.set(it.g.position.x, 0.03, it.g.position.z); ring.rotation.y = it.g.rotation.y; ring.scale.set(it.cat.w + 0.1, 1, it.cat.d + 0.1);
+    ring.material.color.setHex(placing ? (onFloor(it.g.position.x, it.g.position.z) ? 0x9fd6a0 : 0xe59a78) : it === selected ? 0xffe2ad : 0xd6b98c); ring.material.opacity = it === selected || placing ? 1 : 0.6;
+  }
+  function select(it) { selected = it; showItem(it); }
+
+  // ---------- 摆放 ----------
+  function startPlace(it, isNew) {
+    if (placing) endPlace(false); if (player.on === it) standUp();
+    placing = { it, isNew, prev: { x: it.def.x, z: it.def.z, rot: it.def.rot } }; selected = it; $('placeBar').classList.add('on'); closePanel(true);
+    $('placeText').textContent = (ptr.touch ? '点地面定位，再点“放在这里”' : '移动鼠标定位，点击放下 · R 旋转 · Esc 取消') + '　' + it.cat.name;
+    if (view !== 'build') toast('在“装修模式”里可以直接拖动家具');
+  }
+  function rotatePlace(s) { if (placing) placing.it.g.rotation.y += s * PI / 4; }
+  function endPlace(ok) {
+    if (!placing) return; const p = placing, it = p.it;
+    if (ok && !onFloor(it.g.position.x, it.g.position.z)) { toast('这里在户型外面，放不下'); return; }
+    placing = null; $('placeBar').classList.remove('on');
+    if (ok) { it.def.x = +it.g.position.x.toFixed(3); it.def.z = +it.g.position.z.toFixed(3); it.def.rot = +it.g.rotation.y.toFixed(4); save(); select(it); }
+    else if (p.isNew) removeItem(it); else { it.g.position.set(p.prev.x, 0, p.prev.z); it.g.rotation.y = p.prev.rot; }
+    collide();
+  }
+  $('placeBar').addEventListener('click', e => { const a = e.target.dataset && e.target.dataset.act; if (a === 'rotl') rotatePlace(1); else if (a === 'rotr') rotatePlace(-1); else if (a === 'ok') endPlace(true); else if (a === 'cancel') endPlace(false); });
+  let toastT = 0; function toast(t) { const el = $('toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('on'), 2600); }
+
+  // ---------- 面板 ----------
+  const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html !== undefined) e.innerHTML = html; return e; };
+  const refSrc = k => 'ref/' + k + '.jpg';
+  function openPanel(mode) { panelMode = mode; $('panel').classList.add('open'); if (mode === 'picks') showPicks(); else if (mode === 'lib') showLib(); else if (mode === 'list') showList(); }
+  function closePanel(keepSel) { panelMode = null; $('panel').classList.remove('open'); if (!keepSel) selected = null; }
+  $('panelClose').addEventListener('click', () => closePanel());
+  if ($('btnPicks')) $('btnPicks').addEventListener('click', () => panelMode === 'picks' ? closePanel() : openPanel('picks'));
+  if ($('btnLib')) $('btnLib').addEventListener('click', () => dockOn ? closeDock() : openDock());
+  $('btnList').addEventListener('click', () => panelMode === 'list' ? closePanel() : openPanel('list'));
+  function slotItem(k) { return items.find(i => i.def.slot === k); }
+  function swapSlot(k, type) {
+    const s = unit.slots[k], cur = slotItem(k); let def;
+    if (cur) { if (cur.def.type === type) return cur; def = { type, x: cur.def.x, z: cur.def.z, rot: cur.def.rot, slot: k }; removeItem(cur); }
+    else def = { type, x: s.pos[0], z: s.pos[1], rot: s.pos[2], slot: k };
+    const it = addItem(def); save(); syncScheme(); collide(); return it;
+  }
+  function replaceItem(it, type) { const def = { type, x: it.def.x, z: it.def.z, rot: it.def.rot }; if (it.def.slot) def.slot = it.def.slot; removeItem(it); const n = addItem(def); save(); syncScheme(); collide(); return n; }
+  function syncScheme() {
+    const ks = Object.keys(unit.slots), idx = ks.map(k => { const it = slotItem(k); return it ? unit.slots[k].options.indexOf(it.def.type) : -1; });
+    const maxO = Math.max.apply(null, ks.map(k => unit.slots[k].options.length));
+    document.querySelectorAll('#schemeBtns button').forEach(b => { const n = +b.dataset.scheme; b.style.display = n < maxO ? '' : 'none'; b.setAttribute('aria-pressed', ks.every((k, i) => idx[i] === Math.min(n, unit.slots[k].options.length - 1))); });
+  }
+  function showPicks() {
+    $('panelTitle').textContent = unit.label + ' 选款'; const body = $('panelBody'); body.innerHTML = ''; selected = null;
+    body.appendChild(el('p', 'note', unit.note + ' 每个位置点一下就换款，位置和朝向保留。'));
+    Object.keys(unit.slots).forEach(k => {
+      const s = unit.slots[k], box = el('div', 'slot'), cur = slotItem(k); box.appendChild(el('h3', '', s.label + (s.options.length < 2 ? '（目前只有 1 款）' : '')));
+      const row = el('div', 'opts');
+      s.options.forEach((t, i) => {
+        const c = CAT[t], b = el('button', 'card'); b.setAttribute('aria-pressed', !!cur && cur.def.type === t);
+        b.innerHTML = `<img src="${refSrc(c.ref)}" alt="${c.name}效果图" loading="lazy"><span><em>第 ${i + 1} 款</em><br>${c.name}<small>${c.size}</small></span>`;
+        b.addEventListener('click', () => { swapSlot(k, t); showPicks(); }); row.appendChild(b);
+      });
+      box.appendChild(row); body.appendChild(box);
+    });
+    const acts = el('div', 'acts'), r = el('button', 'btn warn', '恢复默认摆位'); r.addEventListener('click', () => { store.del(unit.key); buildUnit(unit.key, true); toast('已恢复方案一的默认摆位'); }); acts.appendChild(r); body.appendChild(acts);
+  }
+  const thumbC = {}, rigs = {};
+  function thumb(k, big) { // big：核对家具用的大图
+    const ck = big ? k + '@big' : k; if (thumbC[ck]) return thumbC[ck];
+    const W = big ? 720 : 240, H = big ? 540 : 180; let rig = rigs[W];
+    if (!rig) {
+      const rt = new T.WebGLRenderTarget(W, H); rt.texture.encoding = T.sRGBEncoding;
+      const sc = new T.Scene(); sc.environment = scene.environment; sc.background = lin(0xe7ddcd);
+      sc.add(new T.HemisphereLight(0xffffff, lin(0xb9a890), 0.6)); const dl = new T.DirectionalLight(0xfff0dc, 1.5); dl.position.set(2, 4, 3); sc.add(dl);
+      const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const g = cv.getContext('2d');
+      rig = rigs[W] = { rt, sc, cam: new T.PerspectiveCamera(32, W / H, 0.05, 50), buf: new Uint8Array(W * H * 4), cv, g, id: g.createImageData(W, H), bx: new T.Box3(), ce: new T.Vector3(), sz: new T.Vector3() };
+    }
+    const r = rig, o = CAT[k].build(); r.sc.add(o); r.bx.setFromObject(o); r.bx.getCenter(r.ce); r.bx.getSize(r.sz); const rad = Math.max(r.sz.x, r.sz.y, r.sz.z) * 0.5 + 0.1;
+    r.cam.position.set(r.ce.x + rad * 1.7, r.ce.y + rad * 1.5 + 0.2, r.ce.z + rad * 2.6); r.cam.lookAt(r.ce);
+    renderer.setRenderTarget(r.rt); renderer.render(r.sc, r.cam); renderer.readRenderTargetPixels(r.rt, 0, 0, W, H, r.buf); renderer.setRenderTarget(null);
+    for (let y = 0; y < H; y++) r.id.data.set(r.buf.subarray((H - 1 - y) * W * 4, (H - y) * W * 4), y * W * 4);
+    r.g.putImageData(r.id, 0, 0); r.sc.remove(o); return (thumbC[ck] = r.cv.toDataURL('image/jpeg', big ? 0.9 : 0.84));
+  }
+  // ---------- 底部家具目录：选中房间里的家具就原位替换，没选中就新增摆放 ----------
+  const CATS = ['沙发', '茶几', '电视柜', '餐桌椅', '书桌椅', '床', '玄关台', '单椅与配件']; let dockCat = '沙发', dockSel = null, dockOn = false;
+  function openDock(cat) { if (cat && CATS.indexOf(cat) >= 0) dockCat = cat; dockOn = true; document.body.classList.add('dock'); $('dock').classList.add('on'); if (panelMode === 'lib') closePanel(true); renderDock(); }
+  function closeDock() { dockOn = false; document.body.classList.remove('dock'); $('dock').classList.remove('on'); }
+  function renderDock() {
+    dockSel = selected; const tgt = selected && !selected.cat.fixed && selected.cat.cat === dockCat && items.indexOf(selected) >= 0 ? selected : null;
+    const cats = $('dockCats'); cats.innerHTML = ''; CATS.forEach(c => { const b = el('button', '', c === '单椅与配件' ? '单椅配件' : c); b.setAttribute('aria-pressed', c === dockCat); b.addEventListener('click', () => { dockCat = c; renderDock(); }); cats.appendChild(b); });
+    $('dockHint').textContent = tgt ? '点一款，原位替换选中的「' + tgt.cat.name + '」' : '点一款，再点地面摆进房间；先点房间里的家具可以原位替换';
+    const row = $('dockRow'); row.innerHTML = '';
+    Object.keys(CAT).filter(k => CAT[k].cat === dockCat && !CAT[k].fixed).forEach(k => {
+      const c = CAT[k], b = el('button', 'card dk'); b.setAttribute('aria-pressed', !!tgt && tgt.def.type === k);
+      b.innerHTML = `<img src="${thumb(k)}" alt="${c.name}"><span>${c.name}<small>${c.code ? '业主供货册' : c.ref ? '效果图款' : '配件'}</small></span>`;
+      b.addEventListener('click', () => { if (tgt && items.indexOf(tgt) >= 0) { if (tgt.def.type !== k) { selected = replaceItem(tgt, k); toast('已换成 ' + c.name); } renderDock(); } else addFromLib(k); });
+      row.appendChild(b);
+    });
+    row.scrollLeft = 0;
+  }
+  $('dockClose').addEventListener('click', closeDock);
+  function showLib() {
+    $('panelTitle').textContent = '家具库'; const body = $('panelBody'); body.innerHTML = ''; selected = null; const th = new Proxy({}, { get: (t, k) => thumb(k) });
+    body.appendChild(el('p', 'note', '点一件家具，再在地面上选位置放下。你选的效果图款和业主供货册里的款都在这里，可以混搭。'));
+    const groups = {}; Object.keys(CAT).forEach(k => { const c = CAT[k]; if (c.fixed) return; (groups[c.cat] = groups[c.cat] || []).push(c); });
+    Object.keys(groups).forEach(gn => {
+      const box = el('div', 'group'); box.appendChild(el('h3', '', gn)); const row = el('div', 'opts');
+      groups[gn].forEach(c => { const b = el('button', 'card'); b.innerHTML = `<img src="${th[c.id]}" alt="${c.name}"><span>${c.code ? '<em>业主供货册</em><br>' : ''}${c.name}<small>${c.size}</small></span>`; b.addEventListener('click', () => addFromLib(c.id)); row.appendChild(b); });
+      box.appendChild(row); body.appendChild(box);
+    });
+  }
+  function addFromLib(type) {
+    const f = [player.x + Math.sin(player.yaw) * 1.4, player.z + Math.cos(player.yaw) * 1.4], it = addItem({ type, x: f[0], z: f[1], rot: player.yaw + PI });
+    startPlace(it, true);
+  }
+  function listRows() { const m = {}; items.forEach(it => { if (it.cat.fixed || (placing && placing.it === it)) return; const k = it.def.type; (m[k] = m[k] || { c: it.cat, n: 0, k: k }).n++; }); return Object.keys(m).map(k => m[k]).sort((a, b) => a.c.cat.localeCompare(b.c.cat, 'zh')); }
+  function listText() { return [HBT_T('哈布图尔塔 ' + unit.label + ' 软装选配清单')].concat(listRows().map(r => [HBT_T(r.c.cat), HBT_T(r.c.name), HBT_T(r.c.size), '× ' + r.n].join(' | '))).join('\n'); }
+  function showList() {
+    $('panelTitle').textContent = unit.label + ' 选配清单'; const body = $('panelBody'); body.innerHTML = ''; selected = null; const rows = listRows();
+    body.appendChild(el('p', 'note', unit.sub + '。下面是现在摆在房间里的全部家具，共 ' + rows.reduce((a, r) => a + r.n, 0) + ' 件（套）。'));
+    const ul = el('div'); ul.style.cssText = 'display:flex;flex-direction:column;gap:8px';
+    rows.forEach(r => { const li = el('div', 'card'); li.style.cssText = 'flex-direction:row;align-items:stretch;gap:0'; let src = ''; try { src = thumb(r.k); } catch (err) { }
+      li.innerHTML = (src ? `<img src="${src}" alt="${r.c.name}" style="width:104px;flex:0 0 104px;aspect-ratio:4/3;object-fit:cover">` : '') + `<div style="flex:1;min-width:0;padding:8px 10px;display:flex;flex-direction:column;justify-content:center;gap:3px"><div style="display:flex;justify-content:space-between;gap:10px"><b style="font-weight:500">${r.c.name}</b><span style="color:var(--accent);white-space:nowrap">× ${r.n}</span></div><small style="color:var(--mute)">${r.c.cat}　${r.c.size}</small></div>`; ul.appendChild(li); });
+    body.appendChild(ul);
+    const acts = el('div', 'acts'), cp = el('button', 'btn solid', '复制清单'), ta = el('textarea'); ta.id = 'listText'; ta.readOnly = true; ta.value = listText(); ta.style.cssText = 'width:100%;min-height:120px;background:rgba(244,237,226,.06);color:var(--paper);border:1px solid var(--line);border-radius:8px;padding:8px;font:12px/1.5 var(--body);display:none';
+    cp.addEventListener('click', () => { const done = () => toast('清单已复制，可以粘贴给客户或供应商'), fb = () => { ta.style.display = 'block'; ta.focus(); ta.select(); toast('没能自动复制，请手动复制下面的文字'); }; try { navigator.clipboard.writeText(ta.value).then(done, fb); } catch (e) { fb(); } });
+    acts.appendChild(cp); body.appendChild(acts); body.appendChild(ta);
+  }
+  function showItem(it) {
+    panelMode = 'item'; $('panel').classList.add('open'); $('panelTitle').textContent = it.cat.cat === '固定' ? '固定件' : it.cat.cat; const body = $('panelBody'); body.innerHTML = '';
+    const d = el('div', 'detail'); d.style.cssText = 'display:flex;flex-direction:column;gap:10px';
+    d.appendChild(el('h3', '', it.cat.name)); d.appendChild(el('div', 'meta', it.cat.size));
+    d.appendChild(el('p', '', it.cat.desc));
+    if (it.cat.ref) { const im = el('img'); im.src = refSrc(it.cat.ref); im.alt = it.cat.name + '所在的效果图'; im.addEventListener('click', () => { $('lightbox').firstElementChild.src = im.src; $('lightbox').classList.add('on'); }); d.appendChild(im); d.appendChild(el('p', 'note', '你选的效果图，点图放大。')); }
+    const a1 = el('div', 'acts');
+    actionsOf(it).forEach(a => { const b = el('button', 'btn solid', a.label); b.addEventListener('click', () => doAction(it, a.k)); a1.appendChild(b); });
+    if (a1.children.length) d.appendChild(a1);
+    const s = it.def.slot && unit.slots[it.def.slot];
+    if (LIB && s && s.options.length > 1) { const a2 = el('div', 'acts'); s.options.forEach((t, i) => { if (t === it.def.type) return; const b = el('button', 'btn', '换成第 ' + (i + 1) + ' 款：' + CAT[t].name); b.addEventListener('click', () => select(swapSlot(it.def.slot, t))); a2.appendChild(b); }); d.appendChild(a2); }
+    if (!it.cat.fixed) {
+      const same = LIB ? Object.keys(CAT).filter(k => CAT[k].cat === it.cat.cat && k !== it.def.type && !(s && s.options.indexOf(k) >= 0)) : [];
+      if (same.length) {
+        const th = new Proxy({}, { get: (t, k) => thumb(k) }), box = el('div', 'group'), row = el('div', 'opts'); box.appendChild(el('h3', '', '换成家具库里的同类'));
+        same.forEach(k => { const c = CAT[k], b = el('button', 'card'); b.innerHTML = `<img src="${th[k]}" alt="${c.name}"><span>${c.name}<small>${c.size}</small></span>`; b.addEventListener('click', () => select(replaceItem(it, k))); row.appendChild(b); });
+        box.appendChild(row); d.appendChild(box);
+      }
+      const a3 = el('div', 'acts'), mv = el('button', 'btn', '移动'), ro = el('button', 'btn', '转 90°'), rm = el('button', 'btn warn', '移除');
+      mv.addEventListener('click', () => startPlace(it, false)); ro.addEventListener('click', () => { it.g.rotation.y += PI / 2; it.def.rot = +it.g.rotation.y.toFixed(4); save(); collide(); });
+      rm.addEventListener('click', () => { removeItem(it); save(); syncScheme(); closePanel(); }); a3.appendChild(mv); a3.appendChild(ro); if (LIB) a3.appendChild(rm); d.appendChild(a3);
+    }
+    body.appendChild(d);
+  }
+  $('lightbox').addEventListener('click', () => $('lightbox').classList.remove('on'));
+  $('unitTabs').addEventListener('click', e => { const k = e.target.dataset && e.target.dataset.unit; if (k && k !== unit.key) buildUnit(k); });
+  $('viewBtns').addEventListener('click', e => { const v = e.target.dataset && e.target.dataset.view; if (v) { if (v === 'follow') camDist = Math.max(camDist, 2.4); setView(v); } });
+  $('schemeBtns').addEventListener('click', e => {
+    const n = e.target.dataset && e.target.dataset.scheme; if (n === undefined) return;
+    Object.keys(unit.slots).forEach(k => { const o = unit.slots[k].options; swapSlot(k, o[Math.min(+n, o.length - 1)]); });
+    if (panelMode === 'picks') showPicks(); else if (panelMode === 'item') closePanel(); else if (panelMode === 'list') showList();
+    const single = Object.keys(unit.slots).filter(k => unit.slots[k].options.length < 2).map(k => unit.slots[k].label);
+    toast('已换成方案' + ['一', '二', '三'][+n] + (single.length && +n ? '；' + single.join('、') + '只有 1 款，保持不变' : ''));
+  });
+  window.addEventListener('hashchange', () => { const k = location.hash === '#unit-23' ? 'u23' : 'u18'; if (unit && k !== unit.key) buildUnit(k); });
+
+  // ---------- 主循环 ----------
+  // ---------- 后期：环境光遮蔽、选中描边、抗锯齿（只在俯瞰视角开启；脚本没加载到就退回普通渲染）----------
+  let composer = null, ssao = null, outline = null, fxaa = null;
+  (function post() {
+    try {
+      if (coarse || !T.EffectComposer || !T.SSAOPass || !T.ShaderPass || !T.CopyShader) return;
+      composer = new T.EffectComposer(renderer);
+      ssao = new T.SSAOPass(scene, camera, 4, 4); ssao.kernelRadius = 0.26; ssao.minDistance = 0.00012; ssao.maxDistance = 0.0016; ssao.beautyRenderTarget.texture.encoding = T.sRGBEncoding;
+      const ro = ssao.renderOverride.bind(ssao); ssao.renderOverride = function (a, b, c, d, e) { const vis = noAO.map(m => m.visible); noAO.forEach(m => { m.visible = false; }); labelG.visible = false; ro(a, b, c, d, e); noAO.forEach((m, i) => { m.visible = vis[i]; }); labelG.visible = view === 'build'; };
+      composer.addPass(ssao);
+      if (T.OutlinePass) { outline = new T.OutlinePass(new T.Vector2(4, 4), scene, camera); outline.edgeStrength = 3.2; outline.edgeGlow = 0.35; outline.edgeThickness = 1.4; outline.pulsePeriod = 0; outline.visibleEdgeColor.set(0xfff2d6); outline.hiddenEdgeColor.set(0x8a7a62); composer.addPass(outline); }
+      if (T.FXAAShader) { fxaa = new T.ShaderPass(T.FXAAShader); composer.addPass(fxaa); }
+    } catch (e) { composer = null; }
+  })();
+  let walkC = null, fxaa2 = null;
+  (function cine() {
+    try {
+      if (coarse || !T.EffectComposer || !T.RenderPass || !T.UnrealBloomPass || !T.ShaderPass) return;
+      const rt = new T.WebGLRenderTarget(4, 4, { minFilter: T.LinearFilter, magFilter: T.LinearFilter, format: T.RGBAFormat }); rt.texture.encoding = T.sRGBEncoding;
+      walkC = new T.EffectComposer(renderer, rt); walkC.addPass(new T.RenderPass(scene, camera));
+      walkC.addPass(new T.UnrealBloomPass(new T.Vector2(4, 4), 0.15, 0.55, 0.98));
+      if (T.FXAAShader) { fxaa2 = new T.ShaderPass(T.FXAAShader); walkC.addPass(fxaa2); }
+    } catch (e) { walkC = null; }
+  })();
+  function render() {
+    if (walkC && !orbit()) { try { walkC.render(); return; } catch (e) { walkC = null; } }
+    if (composer && orbit()) {
+      try { if (outline) { const it = placing ? placing.it : selected; outline.selectedObjects = it && it.g.parent && it.g.visible ? [it.g] : []; outline.enabled = outline.selectedObjects.length > 0; } composer.render(); return; } catch (e) { composer = null; }
+    }
+    renderer.render(scene, camera);
+  }
+  function resize() { const w = canvas.clientWidth, h = canvas.clientHeight; if (canvas.width !== Math.floor(w * renderer.getPixelRatio()) || canvas.height !== Math.floor(h * renderer.getPixelRatio())) { renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); if (composer) { const pr = renderer.getPixelRatio(); composer.setPixelRatio(pr); composer.setSize(w, h); if (fxaa) fxaa.material.uniforms.resolution.value.set(1 / (w * pr), 1 / (h * pr)); } if (walkC) { const pr = renderer.getPixelRatio(); walkC.setPixelRatio(pr); walkC.setSize(w, h); if (fxaa2) fxaa2.material.uniforms.resolution.value.set(1 / (w * pr), 1 / (h * pr)); } } }
+  let last = performance.now();
+  // ---------- 左下角的小户型图：人走到哪、看向哪，哪里就亮 ----------
+  const MINI = { c: $('miniC'), base: document.createElement('canvas'), key: '', n: 0, room: '' };
+  function miniBase() {
+    const u = unit, fl = u.floors, pad = 0.35; let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9;
+    fl.forEach(f => { x0 = Math.min(x0, f[0]); z0 = Math.min(z0, f[1]); x1 = Math.max(x1, f[2]); z1 = Math.max(z1, f[3]); });
+    (u.polys || []).forEach(p => p.pts.forEach(q => { x0 = Math.min(x0, q[0]); x1 = Math.max(x1, q[0]); z0 = Math.min(z0, q[1]); z1 = Math.max(z1, q[1]); }));
+    if (u.balcony) { x0 = Math.min(x0, u.balcony.cx - u.balcony.rx); x1 = Math.max(x1, u.balcony.cx + u.balcony.rx); z1 = Math.max(z1, u.balcony.z + u.balcony.rz); }
+    x0 -= pad; z0 -= pad; x1 += pad; z1 += pad;
+    const dpr = Math.min(2, window.devicePixelRatio || 1), cw = MINI.c.clientWidth || 190, s = cw * dpr / (x1 - x0), W = Math.round(cw * dpr), H = Math.round((z1 - z0) * s);
+    [MINI.c, MINI.base].forEach(c => { c.width = W; c.height = H; }); MINI.c.style.height = (H / dpr) + 'px'; Object.assign(MINI, { x0, z0, s, dpr });
+    const g = MINI.base.getContext('2d'), X = x => (x - x0) * s, Z = z => (z - z0) * s, R = (a, col) => { g.fillStyle = col; g.fillRect(X(a[0]), Z(a[1]), (a[2] - a[0]) * s, (a[3] - a[1]) * s); };
+    g.clearRect(0, 0, W, H);
+    fl.forEach(f => R(f, f[4] === 'deck' ? '#cdbb9d' : f[4] === 'wood' ? '#e2cfb1' : f[4] === 'bathf' ? '#e6e3dc' : '#f4ecdf'));
+    (u.polys || []).forEach(p => { g.fillStyle = p.mat === 'deck' ? '#cdbb9d' : '#e2cfb1'; g.beginPath(); p.pts.forEach((q, i) => i ? g.lineTo(X(q[0]), Z(q[1])) : g.moveTo(X(q[0]), Z(q[1]))); g.closePath(); g.fill(); });
+    if (u.balcony) { g.fillStyle = '#cdbb9d'; g.beginPath(); g.ellipse(X(u.balcony.cx), Z(u.balcony.z), u.balcony.rx * s, u.balcony.rz * s, 0, 0, PI); g.fill(); }
+    items.forEach(it => { if (!it.g.parent || !it.cat.w) return; const rug = /地毯/.test(it.cat.name); g.save(); g.translate(X(it.g.position.x), Z(it.g.position.z)); g.rotate(-it.g.rotation.y); const w = it.cat.w * s, d = it.cat.d * s;
+      g.fillStyle = rug ? 'rgba(190,160,120,.28)' : '#d9c3a0'; g.strokeStyle = 'rgba(90,66,44,.75)'; g.lineWidth = dpr * 0.8; g.beginPath(); if (g.roundRect) g.roundRect(-w / 2, -d / 2, w, d, Math.min(w, d) * 0.18); else g.rect(-w / 2, -d / 2, w, d); g.fill(); if (!rug) g.stroke(); g.restore(); });
+    (u.solids || []).forEach(o => { const p = o[4] || {}; if (p.y0 > 0.5) return; if (p.h && p.h < 2) R(o, p.fx || p.mat === 'appl' ? '#b9ad9c' : '#c9bca6'); });
+    (u.solids || []).forEach(o => { const p = o[4] || {}; if (p.y0 > 0.5 || (p.h && p.h < 2)) return; R(o, '#3a312a'); });
+    (u.arcs || []).forEach(a => { const t = a.t || 0.12; g.strokeStyle = '#3a312a'; g.lineWidth = Math.max(t * s, dpr * 1.2); g.beginPath(); g.arc(X(a.cx), Z(a.cz), (a.r - t / 2) * s, a.a0, a.a1); g.stroke(); });
+    (u.glass || []).forEach(o => { const w = Math.max((o[2] - o[0]) * s, dpr * 1.6), h = Math.max((o[3] - o[1]) * s, dpr * 1.6); g.fillStyle = (o[4] || {}).rail ? '#8d8172' : '#6fb7c4'; g.fillRect(X(o[0]), Z(o[1]), w, h); });
+    (u.slants || []).forEach(sl => { g.strokeStyle = '#6fb7c4'; g.lineWidth = dpr * 1.6; g.beginPath(); g.moveTo(X(sl.a[0]), Z(sl.a[1])); g.lineTo(X(sl.b[0]), Z(sl.b[1])); g.stroke(); }); (u.rails || []).forEach(rl => { g.strokeStyle = '#8d8172'; g.lineWidth = dpr * 1.4; g.beginPath(); g.moveTo(X(rl[0][0]), Z(rl[0][1])); g.lineTo(X(rl[1][0]), Z(rl[1][1])); g.stroke(); });
+    g.font = `500 ${Math.round(9.5 * dpr)}px sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
+    if (!matchMedia('(max-width:720px),(pointer:coarse)').matches) // 手机上的小地图只有一百来像素宽，房间名会挤成一团，只保留下方那行“当前所在房间”
+    (u.rooms || []).forEach(r => { g.lineWidth = dpr * 2.4; g.strokeStyle = 'rgba(244,236,223,.9)'; const nm = HBT_T(r[0]); g.strokeText(nm, X(r[1]), Z(r[2])); g.fillStyle = '#4a3a2c'; g.fillText(nm, X(r[1]), Z(r[2])); });
+  }
+  function miniDraw() {
+    if (!MINI.c || !unit) return; const key = unit.key + '|' + items.length + '|' + (MINI.c.clientWidth | 0) + '|' + HBT_I18N.lang;
+    if (key !== MINI.key || MINI.n++ % 40 === 0) { MINI.key = key; miniBase(); }
+    const g = MINI.c.getContext('2d'), W = MINI.c.width, H = MINI.c.height, s = MINI.s, px = (player.x - MINI.x0) * s, pz = (player.z - MINI.z0) * s, yaw = orbit() ? player.yaw : camYaw, a = Math.atan2(Math.cos(yaw), Math.sin(yaw)), half = 0.6, len = 4.6 * s;
+    g.clearRect(0, 0, W, H); g.globalAlpha = 0.5; g.drawImage(MINI.base, 0, 0); g.globalAlpha = 1;
+    g.save(); g.beginPath(); g.arc(px, pz, 1.25 * s, 0, PI * 2); g.moveTo(px, pz); g.arc(px, pz, len, a - half, a + half); g.closePath(); g.clip();
+    g.drawImage(MINI.base, 0, 0); const gr = g.createRadialGradient(px, pz, 0, px, pz, len); gr.addColorStop(0, 'rgba(255,214,140,.5)'); gr.addColorStop(0.55, 'rgba(255,214,140,.2)'); gr.addColorStop(1, 'rgba(255,214,140,0)'); g.globalCompositeOperation = 'source-atop'; g.fillStyle = gr; g.fillRect(0, 0, W, H); g.restore();
+    g.fillStyle = '#e0892f'; g.strokeStyle = '#fff7ea'; g.lineWidth = MINI.dpr * 1.4; g.beginPath(); g.arc(px, pz, 3.4 * MINI.dpr, 0, PI * 2); g.fill(); g.stroke();
+    g.beginPath(); g.moveTo(px + Math.cos(a) * 8 * MINI.dpr, pz + Math.sin(a) * 8 * MINI.dpr); g.lineTo(px + Math.cos(a + 2.5) * 4.6 * MINI.dpr, pz + Math.sin(a + 2.5) * 4.6 * MINI.dpr); g.lineTo(px + Math.cos(a - 2.5) * 4.6 * MINI.dpr, pz + Math.sin(a - 2.5) * 4.6 * MINI.dpr); g.closePath(); g.fillStyle = '#e0892f'; g.fill();
+    let best = '', bd = 1e9; const zn = (unit.zones || []).find(r => player.x >= r[1] && player.x <= r[3] && player.z >= r[2] && player.z <= r[4]); // 先按房间范围判断，没有划范围的户型再退回“离哪个房间名最近”
+    if (zn) best = zn[0]; else (unit.rooms || []).forEach(r => { const d = Math.hypot(r[1] - player.x, r[2] - player.z); if (d < bd) { bd = d; best = r[0]; } });
+    if (best !== MINI.room) { MINI.room = best; $('miniL').textContent = unit.label + ' · ' + best; }
+  }
+  window.addEventListener('hbt-lang', () => { if (!unit || !labelG) return; const vis = labelG.children.length ? labelG.children[0].visible : true; labelG.children.slice().forEach(c => labelG.remove(c)); unit.rooms.forEach(r => { const s = label(HBT_T(r[0])); s.position.set(r[1], 1.7, r[2]); s.visible = vis; labelG.add(s); }); if (panelMode === 'list') showList(); });
+  { const setMini = on => { $('mini').classList.toggle('off', !on); if ($('btnMap')) $('btnMap').setAttribute('aria-pressed', on ? 'true' : 'false'); try { localStorage.setItem('hbt-mini', on ? '1' : '0'); } catch (err) { } };
+    let on = true; try { on = localStorage.getItem('hbt-mini') !== '0'; } catch (err) { } setMini(on);
+    if ($('btnMap')) $('btnMap').addEventListener('click', () => setMini($('mini').classList.contains('off'))); if ($('miniX')) $('miniX').addEventListener('click', () => setMini(false)); }
+  function frame(now) {
+    const dt = Math.min(0.05, (now - last) / 1000); last = now; resize();
+    let ix = joy.x, iz = joy.y; Object.keys(moveKeys).forEach(k => { if (keys[k]) { ix += moveKeys[k][0]; iz += moveKeys[k][1]; } });
+    const mag = Math.hypot(ix, iz); let mx = 0, mz = 0, sp = 0;
+    if (mag > 0.12) {
+      if (player.state !== 'walk') standUp(); path = null; pending = null;
+      const n = Math.min(1, mag), fx = Math.sin(camYaw), fz = Math.cos(camYaw); mx = (fx * iz - fz * ix) / mag; mz = (fz * iz + fx * ix) / mag; sp = (keys.run ? 3.3 : 1.9) * n;
+    } else if (path) {
+      const w = path[0], dx = w[0] - player.x, dz = w[1] - player.z, d = Math.hypot(dx, dz); path.t += dt;
+      if (d < 0.1 || path.t > 14) { const t = path.t; path.shift(); path.t = 0; if (!path.length || t > 14) { path = null; const f = pending; pending = null; if (f) f(); } }
+      else { mx = dx / d; mz = dz / d; sp = Math.min(2.1, d / dt); }
+    }
+    marker.visible = marker.visible && !!path;
+    if (sp > 0) {
+      player.x += mx * sp * dt; player.z += mz * sp * dt;
+      if (view === 'first' && !path) player.yaw = camYaw; else { let d = Math.atan2(mx, mz) - player.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); player.yaw += d * Math.min(1, dt * 10); }
+      player.phase += dt * sp * 4.4; player.moving += (1 - player.moving) * Math.min(1, dt * 10);
+    } else { player.moving += (0 - player.moving) * Math.min(1, dt * 8); if (view === 'first' && player.state === 'walk') player.yaw = camYaw; }
+    if (player.state === 'walk') collide();
+    if (placing && ptr.has && !ptr.touch && !drag) { const p = floorPoint(); if (p) { placing.it.g.position.x = p[0]; placing.it.g.position.z = p[1]; } }
+    const k = reduced ? 1 : Math.min(1, dt * 6);
+    items.forEach(it => { if (!it.parts.doors || !it.parts.doors.length) return; const tgt = it.open ? 1 : 0; if (Math.abs(it.t - tgt) < 0.001) return; it.t += (tgt - it.t) * k; it.parts.doors.forEach(d => { d.pivot.rotation[d.axis] = d.open * it.t; }); });
+    sliders.forEach(sd => { const tg = Math.hypot(player.x - sd.cx, player.z - sd.cz) < 1.6 ? 1 : 0; if (Math.abs(sd.t - tg) < 0.001) return; sd.t += (tg - sd.t) * k; const p = sd.p0 + (sd.p1 - sd.p0) * sd.t, off = 0.06 * Math.min(1, sd.t * 4); if (sd.ax) { sd.pane.position.z = p; sd.pane.position.x = sd.fx + off; } else { sd.pane.position.x = p; sd.pane.position.z = sd.fx + off; } });
+    autoDoors.forEach(a => { const tg = Math.hypot(player.x - a.x, player.z - a.z) < 1.3 ? 1 : 0; if (a.t !== tg) { a.t += (tg - a.t) * Math.min(1, dt * 7); if (Math.abs(a.t - tg) < 0.01) a.t = tg; a.pv.rotation.y = a.base + a.ang * a.t; } });
+    poseFigure(dt); findNear(); updateRing(); updateCamera(dt); updateCut(dt); if (dockOn && dockSel !== selected) { if (selected && !selected.cat.fixed && CATS.indexOf(selected.cat.cat) >= 0) dockCat = selected.cat.cat; renderDock(); }
+    render(); if (!firstFrame) { firstFrame = true; const L = $('loading'); if (L) { L.classList.add('done'); setTimeout(() => L.remove(), 700); } setTimeout(() => $('hint').classList.add('gone'), 16000); } if ((frameN = (frameN + 1) % 3) === 0) { try { miniDraw(); } catch (err) { } } requestAnimationFrame(frame);
+  }
+
+  buildUnit(location.hash === '#unit-23' ? 'u23' : 'u18');
+  // models/ 里放了 GLB 就替换程序化外形（清单见 models/manifest.json）
+  (function models() {
+    if (!T.GLTFLoader || !window.fetch || location.protocol === 'file:') return;
+    fetch('models/manifest.json').then(r => r.ok ? r.json() : {}).then(man => {
+      const L = new T.GLTFLoader();
+      Object.keys(man || {}).forEach(k => {
+        const c = CAT[k]; if (!c) return;
+        L.load('models/' + man[k], g => {
+          const o = g.scene, bx = new T.Box3().setFromObject(o), sz = bx.getSize(new T.Vector3()), fw = c.col ? c.col[0][2] : c.w, fd = c.col ? c.col[0][3] : c.d;
+          o.scale.multiplyScalar(Math.min(fw / Math.max(sz.x, 0.01), fd / Math.max(sz.z, 0.01))); bx.setFromObject(o); const ce = bx.getCenter(new T.Vector3());
+          o.position.x -= ce.x; o.position.z -= ce.z; o.position.y -= bx.min.y; o.traverse(m => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; } });
+          const w = new T.Group(); w.add(o); c.model = w; delete thumbC[k]; items.filter(i => i.def.type === k).forEach(i => replaceItem(i, k)); if (dockOn) renderDock();
+        }, undefined, () => { });
+      });
+    }).catch(() => { });
+  })();
+  // ---- 自然光线：0 夜晚 → 0.3 黄昏 → 1 正午 ----
+  function sunDirFor(v) { const sx = unit.sun[0], sz = unit.sun[2], hl = Math.hypot(sx, sz) || 1; return new T.Vector3(sx / hl, 0.05 + 0.8 * v, sz / hl).normalize(); }
+  function lampSet(it, on) { const ls = it.parts && it.parts.lights; if (!ls || !ls.length) return; it.lit = on; ls.forEach(l => { l.light.intensity = on ? l.power : 0; l.glow.emissiveIntensity = on ? 1.6 : 0.15; }); }
+  function setDaylight(v) {
+    v = Math.max(0, Math.min(1, v)); const sm = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); }, wasDark = dayV < 0.4, dark = v < 0.4; dayV = v; skyU.uDay.value = v;
+    if (unit) { const d = sunDirFor(v); sun.position.copy(sun.target.position).addScaledVector(d, 40); skyU.sunDir.value.copy(d); }
+    sun.intensity = sm(0.04, 0.2, v) * (0.95 + 0.3 * v); sun.color.copy(sunWarm).lerp(sunNoon, sm(0.22, 0.9, v));
+    hemi.intensity = 0.07 + 0.3 * sm(0, 0.65, v); hemi.color.copy(hemiNight).lerp(hemiDay, sm(0.02, 0.3, v));
+    topL.intensity = 0.12 + 0.78 * sm(0, 0.55, v); renderer.toneMappingExposure = (0.84 + 0.1 * (1 - sm(0, 0.25, v))) * ((unit && unit.expo) || 1); // 23 户型三面落地窗，白天进光多，单独压一点曝光
+    shafts.forEach(m => { m.visible = v > 0.12; }); if (scene.fog) { scene.fog.color.copy(fogNight).lerp(fogDusk, sm(0.02, 0.25, v)).lerp(fogNoon, sm(0.38, 0.9, v)); } CITY.setDay(v);
+    if (unitG) unitG.traverse(o => { if (o.isPointLight && o.distance === 9) o.intensity = dark ? 0.3 + (0.4 - v) * 0.9 : 0.12; });
+    if (dark !== wasDark || v === 0) items.forEach(it => lampSet(it, dark));
+    const r = document.getElementById('dayRange'); if (r && +r.value !== Math.round(v * 100)) r.value = Math.round(v * 100);
+  }
+  (function () { const r = document.getElementById('dayRange'); if (r) r.addEventListener('input', e => setDaylight(+e.target.value / 100)); })();
+  window.HBT_DEBUG = { setDaylight, three: { scene, sun, topL, hemi, renderer, camera, get ssao() { return ssao; }, get composer() { return composer; } }, openDock, closeDock, thumb, showMenu, tall: () => tall,walkTo, findPath, primary, state: () => ({ yaw: +camYaw.toFixed(3), pitch: +livePitch.toFixed(3), dist: +liveDist.toFixed(2), view, n: items.length, path: path && path.length, sel: selected && selected.def.type, near: near && (near.cat ? near.cat.name : 'fixture') }), player, setView, buildUnit, select, items: () => items, cam: (y, p, d) => { camYaw = y; camPitch = p; if (d) camDist = d; }, act: doAction, startPlace, endPlace, openPanel };
+  requestAnimationFrame(frame);
+})();

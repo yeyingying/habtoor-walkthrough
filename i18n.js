@@ -1,0 +1,170 @@
+/* 界面语言：源文字是中文，显示时译成英文（默认）或阿拉伯文。页面上的文字节点和 title / aria-label / alt 都在这里统一翻译。 */
+(function () {
+  'use strict';
+  var D = [
+    // ---- 页面与工具条
+    ['哈布图尔塔软装漫游', 'Furnishing Walkthrough', 'جولة الأثاث'],
+    ['哈布图尔塔软装漫游 · 测试版', 'Al Habtoor Tower · Furnishing Walkthrough', 'برج الحبتور · جولة الأثاث'],
+    ['走进去', 'Walk', 'تجوّل'], ['俯瞰', 'Overview', 'نظرة عامة'], ['摆位', 'Arrange', 'ترتيب'], ['跟随', 'Follow', 'متابعة'],
+    ['光线', 'Light', 'الإضاءة'], ['户型图', 'Plan', 'المخطط'], ['选配清单', 'Package list', 'قائمة الباقة'], ['关闭', 'Close', 'إغلاق'], ['选款', 'Options', 'الخيارات'],
+    ['3D 漫游视图', '3D walkthrough view', 'عرض ثلاثي الأبعاد'], ['户型', 'Unit', 'الوحدة'], ['整套方案', 'Scheme', 'التصميم'], ['视角', 'View', 'طريقة العرض'],
+    ['自然光线：左边夜晚，右边正午', 'Daylight: night on the left, noon on the right', 'ضوء النهار: الليل يسارًا والظهيرة يمينًا'],
+    ['自然光线，从夜晚到正午', 'Daylight, from night to noon', 'ضوء النهار من الليل إلى الظهيرة'], ['关闭面板', 'Close panel', 'إغلاق اللوحة'],
+    ['把家具移到想放的位置', 'Move the piece to where you want it', 'حرّك القطعة إلى المكان المطلوب'],
+    ['向左转 45°', 'Rotate left 45°', 'تدوير لليسار 45°'], ['向右转 45°', 'Rotate right 45°', 'تدوير لليمين 45°'], ['放在这里', 'Place here', 'ضعها هنا'], ['取消', 'Cancel', 'إلغاء'],
+    ['所选家具效果图', 'Rendering of the selected piece', 'صورة القطعة المحددة'], ['家具目录', 'Catalogue', 'الكتالوج'], ['家具分类', 'Categories', 'الفئات'], ['收起', 'Hide', 'إخفاء'],
+    ['3D 视图没有加载出来', 'The 3D view did not load', 'تعذّر تحميل العرض ثلاثي الأبعاد'],
+    ['需要联网加载 three.js，并且浏览器要支持 WebGL。请检查网络后刷新页面。', 'This needs an internet connection and a browser with WebGL. Check your connection and refresh the page.', 'يتطلب اتصالًا بالإنترنت ومتصفحًا يدعم WebGL. تحقق من الاتصال ثم حدّث الصفحة.'],
+    ['这个浏览器没有开启 WebGL，换用 Chrome、Edge 或 Safari 打开。', 'WebGL is not enabled in this browser. Please open the page in Chrome, Edge or Safari.', 'WebGL غير مفعّل في هذا المتصفح. افتح الصفحة في Chrome أو Edge أو Safari.'],
+    // ---- 互动
+    ['躺下', 'Lie down', 'استلقِ'], ['坐下', 'Sit', 'اجلس'], ['起身', 'Stand up', 'انهض'], ['查看', 'View', 'عرض'], ['详情', 'Details', 'التفاصيل'], ['移动', 'Move', 'تحريك'], ['转 90°', 'Rotate 90°', 'تدوير 90°'],
+    ['关闭电视', 'TV off', 'أطفئ التلفاز'], ['打开电视', 'TV on', 'شغّل التلفاز'], ['关上柜门', 'Close doors', 'أغلق الأبواب'], ['打开柜门', 'Open doors', 'افتح الأبواب'], ['关灯', 'Light off', 'أطفئ الضوء'], ['开灯', 'Light on', 'أشعل الضوء'],
+    ['这里在户型外面，放不下', 'That spot is outside the unit', 'هذا المكان خارج الوحدة'],
+    ['点地面定位，再点“放在这里”', 'Tap the floor to position, then tap “Place here”', 'اضغط على الأرض لتحديد الموضع ثم اضغط «ضعها هنا»'],
+    ['移动鼠标定位，点击放下 · R 旋转 · Esc 取消', 'Move the mouse to position, click to place · R rotate · Esc cancel', 'حرّك الفأرة لتحديد الموضع وانقر للوضع · R للتدوير · Esc للإلغاء'],
+    ['在“装修模式”里可以直接拖动家具', 'In Arrange view you can drag furniture directly', 'في وضع الترتيب يمكنك سحب الأثاث مباشرة'],
+    ['恢复默认摆位', 'Reset layout', 'إعادة الترتيب الافتراضي'], ['已恢复方案一的默认摆位', 'Layout reset to Scheme 1', 'تمت إعادة ترتيب التصميم 1'],
+    ['复制清单', 'Copy list', 'نسخ القائمة'], ['清单已复制，可以粘贴给客户或供应商', 'List copied', 'تم نسخ القائمة'], ['没能自动复制，请手动复制下面的文字', 'Could not copy automatically. Please copy the text below.', 'تعذّر النسخ تلقائيًا، انسخ النص أدناه يدويًا.'],
+    ['固定', 'Fixed item', 'عنصر ثابت'], ['固定件', 'Fixed item', 'عنصر ثابت'], ['所在的效果图', 'Rendering', 'التصميم المرئي'], ['你选的效果图，点图放大。', 'Tap the image to enlarge.', 'اضغط على الصورة للتكبير.'],
+    // ---- 分类与房间
+    ['沙发', 'Sofa', 'أريكة'], ['茶几', 'Coffee table', 'طاولة قهوة'], ['电视柜', 'TV cabinet', 'خزانة تلفاز'], ['餐桌椅', 'Dining set', 'طقم طعام'], ['书桌椅', 'Desk & chair', 'مكتب وكرسي'], ['床', 'Bed', 'سرير'], ['玄关台', 'Console', 'كونسول'],
+    ['单椅与配件', 'Accent pieces', 'قطع مكمّلة'], ['单椅配件', 'Accent pieces', 'قطع مكمّلة'], ['床与床头柜', 'Bed & bedside tables', 'سرير وكومودينو'], ['客厅挂画', 'Living room artwork', 'لوحة غرفة المعيشة'],
+    ['厨房', 'Kitchen', 'المطبخ'], ['餐区', 'Dining', 'الطعام'], ['客厅', 'Living', 'المعيشة'], ['主卧', 'Bedroom', 'غرفة النوم'], ['阳台', 'Balcony', 'الشرفة'], ['入户', 'Entry', 'المدخل'], ['书房', 'Study', 'المكتب'], ['玄关', 'Foyer', 'الردهة'],
+    ['主卫', 'Ensuite', 'حمّام رئيسي'], ['客卫', 'Bathroom', 'حمّام'], ['衣帽间', 'Closet', 'غرفة الملابس'], ['走廊', 'Corridor', 'الممر'],
+    ['阳台推拉门', 'Balcony sliding door', 'باب الشرفة المنزلق'],
+    ['一居 · 客餐厅 3.7 × 7.5 m', 'One bedroom · living/dining 3.7 × 7.5 m', 'غرفة نوم واحدة · معيشة وطعام 3.7 × 7.5 م'],
+    ['大户型 · 客餐厅 + 书房 + 主卧', 'Large unit · living/dining + study + bedroom', 'وحدة كبيرة · معيشة وطعام + مكتب + غرفة نوم'],
+    // ---- 家具名称
+    ['胡桃框架休闲椅', 'Walnut-frame lounge chair', 'كرسي استرخاء بهيكل جوز'], ['云景挂画', 'Cloudscape artwork', 'لوحة غيوم'], ['风景挂画', 'Landscape artwork', 'لوحة منظر طبيعي'], ['拼色肌理挂画', 'Colour-block artwork', 'لوحة ألوان متداخلة'],
+    ['米色抽象挂画', 'Beige abstract artwork', 'لوحة تجريدية بيج'], ['肌理挂画', 'Textured artwork', 'لوحة بارزة الملمس'], ['水景油画', 'Waterscape painting', 'لوحة منظر مائي'],
+    ['深灰低台软床 + 竖纹床头柜', 'Dark grey platform bed + fluted bedside tables', 'سرير منخفض رمادي داكن + كومودينو مضلّع'], ['奶白弧形软床 + 圆床头柜', 'Cream curved bed + round bedside tables', 'سرير منحنٍ كريمي + كومودينو دائري'],
+    ['双靠包软床 + 竖纹床头柜', 'Double-cushion bed + fluted bedside tables', 'سرير بوسادتي ظهر + كومودينو مضلّع'], ['方格拉扣软床 + 圆床头柜', 'Grid-tufted bed + round bedside tables', 'سرير بتنجيد مربعات + كومودينو دائري'],
+    ['石纹台面玄关台', 'Marble-top console', 'كونسول بسطح رخامي'], ['胡桃板面玄关台', 'Walnut-top console', 'كونسول بسطح جوز'],
+    ['深色石纹椭圆茶几', 'Dark marble oval coffee table', 'طاولة قهوة بيضاوية من الرخام الداكن'], ['白石纹方块茶几', 'White marble block coffee table', 'طاولة قهوة مكعبة من الرخام الأبيض'],
+    ['大小石几一组', 'Nesting stone coffee tables', 'طاولتا قهوة حجريتان متداخلتان'], ['洞石圆茶几', 'Round travertine coffee table', 'طاولة قهوة دائرية من الترافرتين'], ['蒲苇落地瓶', 'Pampas floor vase', 'مزهرية أرضية بعشب البامباس'],
+    ['马鞍皮书桌 + 椅', 'Saddle-leather desk + chair', 'مكتب من جلد السرج + كرسي'], ['橡木圆角书桌 + 椅', 'Rounded oak desk + chair', 'مكتب بلوط بزوايا دائرية + كرسي'],
+    ['椭圆餐桌 + 4 把棕皮椅', 'Oval dining table + 4 tan leather chairs', 'طاولة طعام بيضاوية + 4 كراسي جلد بني'], ['白石纹椭圆餐桌 + 4 椅', 'White marble oval dining table + 4 chairs', 'طاولة طعام بيضاوية من الرخام الأبيض + 4 كراسي'],
+    ['木面椭圆餐桌 + 4 椅', 'Oval wood dining table + 4 chairs', 'طاولة طعام بيضاوية خشبية + 4 كراسي'], ['洞石长餐桌 + 4 把弧背椅', 'Travertine dining table + 4 curved-back chairs', 'طاولة طعام من الترافرتين + 4 كراسي بظهر منحنٍ'],
+    ['椭圆餐桌 + 4 把布艺椅', 'Oval dining table + 4 upholstered chairs', 'طاولة طعام بيضاوية + 4 كراسي منجّدة'], ['古铜落地灯', 'Bronze floor lamp', 'مصباح أرضي برونزي'], ['橄榄树盆栽', 'Potted olive tree', 'شجرة زيتون في حوض'],
+    ['藤编阳台椅', 'Rattan balcony chair', 'كرسي شرفة من الروطان'], ['藤编阳台扶手椅', 'Rattan balcony armchair', 'كرسي شرفة بذراعين من الروطان'], ['圆形阳台茶几', 'Round balcony table', 'طاولة شرفة دائرية'], ['椭圆木面阳台茶几', 'Oval wood balcony table', 'طاولة شرفة بيضاوية خشبية'],
+    ['洞石展台 + 雕塑', 'Travertine plinth + sculpture', 'قاعدة ترافرتين + منحوتة'], ['灰米地毯 3.6 × 3.0', 'Greige rug 3.6 × 3.0 m', 'سجادة رمادية بيج 3.6 × 3.0 م'], ['米色地毯 3.4 × 2.3', 'Beige rug 3.4 × 2.3 m', 'سجادة بيج 3.4 × 2.3 م'], ['圆形地毯 Ø2.4', 'Round rug Ø2.4 m', 'سجادة دائرية Ø2.4 م'],
+    ['通顶旋转书架', 'Floor-to-ceiling rotating bookshelf', 'رف كتب دوّار من الأرض إلى السقف'], ['弧形圈绒沙发', 'Curved bouclé sofa', 'أريكة بوكليه منحنية'], ['双瓣圆扶手沙发', 'Two-lobe sofa with rounded arms', 'أريكة بفصّين ومساند دائرية'],
+    ['双瓣圈绒沙发', 'Two-lobe bouclé sofa', 'أريكة بوكليه بفصّين'], ['直排三人位沙发', 'Straight three-seat sofa', 'أريكة مستقيمة بثلاثة مقاعد'], ['拉扣模块沙发（带贵妃位）', 'Tufted modular sofa with chaise', 'أريكة معيارية منجّدة مع شيزلونج'],
+    ['壁挂电视', 'Wall-mounted TV', 'تلفاز معلّق'], ['黑色长台电视柜', 'Black bench TV cabinet', 'خزانة تلفاز بقاعدة سوداء'], ['悬浮米色电视柜', 'Floating beige TV cabinet', 'خزانة تلفاز بيج معلّقة'], ['胡桃开放格电视柜', 'Walnut open-shelf TV cabinet', 'خزانة تلفاز من الجوز برفوف مفتوحة'],
+    // ---- 家具说明（按句）
+    ['23 户型电视墙旁的单椅', 'Accent chair beside the TV wall', 'كرسي مميّز بجانب جدار التلفاز'], ['胡桃实木框，锈红色横向绗缝垫', 'Solid walnut frame with a rust channel-quilted cushion', 'هيكل من خشب الجوز مع وسادة مبطّنة بلون صدئي'],
+    ['主卧床头挂画（示意）', 'Bedroom artwork (indicative)', 'لوحة غرفة النوم (للتوضيح)'], ['床头挂画（示意）', 'Bedroom artwork (indicative)', 'لوحة غرفة النوم (للتوضيح)'],
+    ['方案三沙发背景墙挂画（示意）', 'Living room artwork (indicative)', 'لوحة غرفة المعيشة (للتوضيح)'], ['方案二沙发背景墙挂画（示意）', 'Living room artwork (indicative)', 'لوحة غرفة المعيشة (للتوضيح)'],
+    ['沙发背景墙挂画（示意色块，不是原画）', 'Living room artwork (indicative)', 'لوحة غرفة المعيشة (للتوضيح)'], ['玄关肌理画（示意）', 'Foyer artwork (indicative)', 'لوحة الردهة (للتوضيح)'],
+    ['深灰褐低台床，双片靠包床头，竖纹圆柱床头柜', 'Low platform bed in dark taupe, cushioned headboard, fluted round bedside tables', 'سرير منخفض بلون رمادي داكن، لوح رأس بوسائد، كومودينو أسطواني مضلّع'],
+    ['弧形环抱床头，奶白圈绒，圆形三抽床头柜', 'Curved wraparound headboard in cream bouclé, round three-drawer bedside tables', 'لوح رأس منحنٍ من قماش البوكليه الكريمي، كومودينو دائري بثلاثة أدراج'],
+    ['奶白双靠包床头，竖纹圆柱床头柜配金色底座台灯', 'Cream double-cushion headboard, fluted round bedside tables with brass-base lamps', 'لوح رأس كريمي بوسادتين، كومودينو أسطواني مضلّع مع مصباح بقاعدة ذهبية'],
+    ['灰褐方格拉扣床头，圆形三抽床头柜和蘑菇灯', 'Taupe grid-tufted headboard, round three-drawer bedside tables and mushroom lamps', 'لوح رأس رمادي بني بتنجيد مربعات، كومودينو دائري بثلاثة أدراج ومصباح فطر'],
+    ['白金石纹台面，香槟金弧形金属脚', 'White-gold marble top on curved champagne metal legs', 'سطح رخامي أبيض ذهبي على أرجل معدنية منحنية بلون الشمبانيا'],
+    ['胡桃原木边台面，白色雕塑感石脚', 'Live-edge walnut top on sculptural white stone legs', 'سطح من خشب الجوز بحافة طبيعية على أرجل حجرية بيضاء نحتية'],
+    ['深色石纹跑道形台面，古铜椭圆墩脚', 'Dark marble racetrack top on bronze oval pedestals', 'سطح رخامي داكن بيضاوي على قاعدتين برونزيتين'], ['整块白色石纹低几', 'Low monolithic white marble table', 'طاولة منخفضة من الرخام الأبيض بكتلة واحدة'],
+    ['米白石纹矮几，配一只高一截的黑色石纹小几', 'Low ivory marble table paired with a taller black marble side table', 'طاولة منخفضة من الرخام العاجي مع طاولة جانبية أعلى من الرخام الأسود'],
+    ['洞石圆台面，双圆柱木脚', 'Round travertine top on two fluted wood columns', 'سطح دائري من الترافرتين على عمودين خشبيين'], ['落地陶瓶里插一把蒲苇', 'Pampas grass in a ceramic floor vase', 'عشب البامباس في مزهرية أرضية خزفية'],
+    ['马鞍棕皮面，黑色钢架，棕色壳形椅', 'Saddle-leather top on a black steel frame, with a tan shell chair', 'سطح من جلد السرج على هيكل فولاذي أسود مع كرسي بني'],
+    ['圆角实木台面，圆柱脚，米白餐椅式书椅', 'Rounded solid-wood top on a column leg, with an ivory chair', 'سطح خشبي بزوايا دائرية على قاعدة أسطوانية مع كرسي عاجي'],
+    ['椭圆岩板台面，镜面锥形脚，棕色马鞍皮餐椅', 'Oval sintered-stone top on a mirror-polished cone base, tan saddle-leather chairs', 'سطح بيضاوي من الحجر الملبّد على قاعدة مخروطية لامعة، كراسي من جلد السرج البني'],
+    ['白色石纹椭圆台面，香槟色双圆柱脚，胡桃弧背椅', 'White marble oval top on two champagne columns, walnut curved-back chairs', 'سطح بيضاوي من الرخام الأبيض على عمودين بلون الشمبانيا، كراسي جوز بظهر منحنٍ'],
+    ['木色椭圆台面，镜面锥形金属脚，胡桃弧背椅', 'Oval wood-tone top on a mirror-polished cone base, walnut curved-back chairs', 'سطح بيضاوي بلون الخشب على قاعدة مخروطية لامعة، كراسي جوز بظهر منحنٍ'],
+    ['洞石台面，胡桃镂空板脚，胡桃弧背餐椅', 'Travertine top on open walnut panel legs, walnut curved-back chairs', 'سطح من الترافرتين على أرجل لوحية من الجوز، كراسي جوز بظهر منحنٍ'],
+    ['椭圆台面，镜面锥形脚，黑框布艺餐椅', 'Oval top on a mirror-polished cone base, black-frame upholstered chairs', 'سطح بيضاوي على قاعدة مخروطية لامعة، كراسي منجّدة بهيكل أسود'],
+    ['半球灯罩落地灯，可以开关', 'Floor lamp with a dome shade; can be switched on and off', 'مصباح أرضي بغطاء نصف كروي يمكن تشغيله وإطفاؤه'], ['洞石盆橄榄树', 'Olive tree in a travertine planter', 'شجرة زيتون في حوض من الترافرتين'],
+    ['藤编贝壳椅身，深色金属脚，深蓝坐垫', 'Woven rattan shell on dark metal legs, navy seat cushion', 'مقعد من الروطان المنسوج على أرجل معدنية داكنة مع وسادة كحلية'],
+    ['藤编椅身，白色金属框，灰蓝坐垫', 'Woven rattan body on a white metal frame, grey-blue cushion', 'مقعد من الروطان على هيكل معدني أبيض مع وسادة رمادية زرقاء'],
+    ['深色金属圆几', 'Dark metal round table', 'طاولة دائرية معدنية داكنة'], ['木色椭圆台面，白色金属框', 'Oval wood-tone top on a white metal frame', 'سطح بيضاوي بلون الخشب على هيكل معدني أبيض'],
+    ['沙发端头的洞石方台和摆件', 'Travertine plinth with a sculpture at the sofa end', 'قاعدة من الترافرتين مع منحوتة بجانب الأريكة'],
+    ['大户型客厅、卧室地毯，横向起伏的高低绒条带', 'Living and bedroom rug with banded high-low pile', 'سجادة للمعيشة وغرفة النوم بخطوط بارزة ومنخفضة'],
+    ['客厅手工簇绒地毯，交叠弧形图案，高低绒', 'Hand-tufted living room rug with overlapping arcs in high-low pile', 'سجادة معيشة يدوية بأقواس متداخلة ووبر متفاوت'],
+    ['书房圆毯，偏心同心环图案', 'Round study rug with off-centre rings', 'سجادة دائرية للمكتب بحلقات غير متمركزة'],
+    ['客厅手工簇绒地毯，素色细织纹', 'Hand-tufted living room rug in a plain fine weave', 'سجادة معيشة يدوية سادة بنسيج ناعم'], ['大户型客厅、卧室地毯，素色细织纹', 'Living and bedroom rug in a plain fine weave', 'سجادة سادة بنسيج ناعم للمعيشة وغرفة النوم'], ['书房圆毯，素色细织纹', 'Round study rug in a plain fine weave', 'سجادة دائرية سادة بنسيج ناعم للمكتب'],
+    ['胡桃实木框，驼色皮座垫，编织棕皮靠背', 'Solid walnut frame, camel leather seat, woven brown leather back', 'إطار من خشب الجوز المصمت، مقعد من الجلد بلون الجمل، وظهر من الجلد البني المجدول'],
+    ['洞石圆台面，三只竖纹圆柱木脚', 'Round travertine top on three fluted wood columns', 'سطح دائري من الترافرتين على ثلاثة أعمدة خشبية مضلّعة'], ['胡桃实木框，灰米色皮座垫，锈红色绗缝靠垫', 'Solid walnut frame, greige leather seat cushion, rust quilted back cushion', 'هيكل من خشب الجوز، وسادة مقعد جلدية بلون رمادي بيج، ووسادة ظهر مبطّنة بلون صدئي'],
+    ['蝴蝶弧形软床 + 圆床头柜', 'Butterfly curved bed + round bedside tables', 'سرير منحنٍ بطراز الفراشة + كومودينو دائري'], ['床头向两侧弧形环抱，奶白圈绒，圆形三抽床头柜', 'Headboard curving round both sides, cream bouclé, round three-drawer bedside tables', 'لوح رأس ينحني حول الجانبين، بوكليه كريمي، كومودينو دائري بثلاثة أدراج'],
+    ['书房窗边的胡桃旋转书架，立柱从地面顶到天花', 'Walnut rotating bookshelf by the study window, floor to ceiling', 'رف كتب دوّار من الجوز بجانب نافذة المكتب من الأرض إلى السقف'],
+    ['整体弧形，奶白圈绒，圆肩扶手', 'Curved sofa in cream bouclé with rounded arms', 'أريكة منحنية من البوكليه الكريمي بمساند دائرية'],
+    ['双瓣座面，两端大圆扶手，奶白圈绒，配灰绿靠包', 'Two-lobe seat with large rounded arms in cream bouclé, sage cushions', 'مقعد بفصّين ومساند دائرية كبيرة من البوكليه الكريمي مع وسائد خضراء رمادية'],
+    ['双瓣圆弧，奶白圈绒', 'Two-lobe curved sofa in cream bouclé', 'أريكة منحنية بفصّين من البوكليه الكريمي'],
+    ['方扶手直排，米灰肌理面料，四只松软靠包', 'Straight sofa with square arms in greige textured fabric, four loose cushions', 'أريكة مستقيمة بمساند مربعة وقماش رمادي بيج مع أربع وسائد'],
+    ['方块拉扣软包，一端带贵妃位，燕麦色', 'Grid-tufted modular sofa with a chaise at one end, in oatmeal', 'أريكة معيارية بتنجيد مربعات مع شيزلونج في أحد الطرفين بلون الشوفان'],
+    ['壁挂电视，可以开关', 'Wall-mounted TV; can be switched on and off', 'تلفاز معلّق يمكن تشغيله وإطفاؤه'],
+    ['黑色金属矮台，上置灰皮面两抽柜体，长 2.2 米', 'Black metal bench carrying a grey leather two-drawer unit, 2.2 m long', 'قاعدة معدنية سوداء تحمل وحدة بدرجين من الجلد الرمادي بطول 2.2 م'],
+    ['米色柜身，白色锥脚，胡桃圆端，长 2.2 米', 'Beige body on white tapered feet with a rounded walnut end, 2.2 m long', 'جسم بيج على أرجل بيضاء مخروطية مع طرف دائري من الجوز بطول 2.2 م'],
+    ['左侧胡桃开放格，右侧米色柜门', 'Open walnut shelves on the left, beige doors on the right', 'رفوف مفتوحة من الجوز يسارًا وأبواب بيج يمينًا'], ['胡桃开放格配米色柜门', 'Open walnut shelves with beige doors', 'رفوف مفتوحة من الجوز مع أبواب بيج']
+  ];
+  var HINT = {
+    en: '<b>Click the floor</b> or <b>W A S D</b> to walk · <b>Click furniture</b> to sit, lie down, open doors or see details · <b>Hold and drag</b> a selected piece to move it, <b>R</b> to rotate · <b>Drag empty space</b> to look around · <b>Scroll</b> to zoom',
+    ar: '<b>اضغط على الأرض</b> أو <b>W A S D</b> للمشي · <b>اضغط على قطعة أثاث</b> للجلوس أو الاستلقاء أو فتح الأبواب أو عرض التفاصيل · <b>اسحب القطعة المحددة</b> لتحريكها و<b>R</b> للتدوير · <b>اسحب في الفراغ</b> لتدوير الكاميرا · <b>العجلة</b> للتقريب'
+  };
+  var MAP = { en: {}, ar: {} }; D.forEach(function (r) { MAP.en[r[0]] = r[1]; MAP.ar[r[0]] = r[2]; });
+  var lang = 'en'; try { var sv = localStorage.getItem('hbt-lang'); if (sv === 'ar' || sv === 'en') lang = sv; } catch (e) { }
+  var HAN = /[一-鿿]/, N = { '一': 1, '二': 2, '三': 3 }, ar = function () { return lang === 'ar'; };
+  var U = function (n) { return ar() ? 'الوحدة ' + n : 'Unit ' + n; }, SC = function (c) { return (ar() ? 'التصميم ' : 'Scheme ') + N[c]; };
+  var RULES = [
+    [/^(\d+) 户型$/, function (m) { return U(m[1]); }],
+    [/^方案([一二三])$/, function (m) { return SC(m[1]); }],
+    [/^(\d+) 户型 选配清单$/, function (m) { return U(m[1]) + ' · ' + t('选配清单'); }],
+    [/^哈布图尔塔 (\d+) 户型 软装选配清单$/, function (m) { return (ar() ? 'برج الحبتور · ' : 'Al Habtoor Tower · ') + U(m[1]) + ' · ' + (ar() ? 'قائمة باقة الأثاث' : 'Furniture package list'); }],
+    [/^(\d+) 户型 · (.+)$/, function (m) { return U(m[1]) + ' · ' + t(m[2]); }],
+    [/^(.*)。下面是现在摆在房间里的全部家具，共 (\d+) 件（套）。$/, function (m) { return t(m[1]) + (ar() ? '. جميع قطع هذا التصميم: ' + m[2] + ' قطعة.' : '. Everything in this scheme: ' + m[2] + ' pieces.'); }],
+    [/^已换成方案([一二三])/, function (m) { return (ar() ? 'تم التبديل إلى ' : 'Switched to ') + SC(m[1]); }],
+    [/^(\d+) 户型方案([一二三])$/, function (m) { return U(m[1]) + (ar() ? '، ' : ', ') + SC(m[2]); }],
+    [/^(\d+) 方案([一二三]) \/ (\d+) 方案([一二三])$/, function (m) { return U(m[1]) + ' ' + SC(m[2]) + ' / ' + U(m[3]) + ' ' + SC(m[4]); }],
+    [/^(\d+) 户型阳台$/, function (m) { return ar() ? 'شرفة ' + U(m[1]) : U(m[1]) + ' balcony'; }],
+    [/^(\d+) 户型卧室 \d$/, function (m) { return ar() ? 'غرفة نوم ' + U(m[1]) : U(m[1]) + ' bedroom'; }],
+    [/^(.+)效果图$/, function (m) { return t(m[1]); }],
+    [/^(.+?)　(.+)$/, function (m) { return t(m[1]) + ' · ' + t(m[2]); }]
+  ];
+  var SIZE = {
+    en: [['尺寸待确认', 'Size to be confirmed'], ['效果图标注 ', ''], [' 英寸', '″'], ['（顶到天花）', ' (floor to ceiling)'], ['1.8 米床，', '1.8 m bed, '], ['桌约 ', 'Table '], ['床约 ', 'Bed '], ['约 高 ', 'H '], ['约 ', ''], ['大 ', 'Large '], ['，小 ', ', small ']],
+    ar: [['尺寸待确认', 'المقاس قيد التأكيد'], ['效果图标注 ', ''], [' 英寸', ' بوصة'], ['（顶到天花）', ' (من الأرض إلى السقف)'], ['1.8 米床，', 'سرير 1.8 م، '], ['桌约 ', 'الطاولة '], ['床约 ', 'السرير '], ['约 高 ', 'الارتفاع '], ['约 ', ''], ['大 ', 'الكبيرة '], ['，小 ', '، الصغيرة ']]
+  };
+  function core(s) {
+    var hit = MAP[lang][s]; if (hit !== undefined) return hit;
+    for (var i = 0; i < RULES.length; i++) { var m = s.match(RULES[i][0]); if (m) return RULES[i][1](m); }
+    if (s.indexOf('。') >= 0) return s.split('。').filter(function (x) { return x; }).map(core).join('. ') + (/。$/.test(s) ? '.' : '');
+    if (/尺寸待确认|英寸|mm/.test(s)) { SIZE[lang].forEach(function (p) { s = s.split(p[0]).join(p[1]); }); return s; }
+    return s;
+  }
+  // 阿拉伯文是从右往左排的，尺寸这类“数字 × 数字”要单独按从左往右隔离，否则顺序会被倒过来
+  function iso(s) { return ar() ? s.replace(/Ø?\d[\d.]*(?: × Ø?\d[\d.]*)+(?: mm)?|Ø?\d[\d.]* mm/g, function (x) { return '\u2066' + x + '\u2069'; }) : s; }
+  function t(s) { if (typeof s !== 'string' || !HAN.test(s)) return s; var m = s.match(/^(\s*)([\s\S]*?)(\s*)$/); return m[1].replace(/　/g, ' ') + iso(core(m[2])) + m[3].replace(/　/g, ' '); }
+
+  // ---- 页面上的文字：记住中文原文，按当前语言写回
+  var ATTR = ['title', 'aria-label', 'alt', 'placeholder'];
+  function skip(n) { for (var p = n.nodeType === 1 ? n : n.parentNode; p && p.nodeType === 1; p = p.parentNode) { if (p.hasAttribute('data-noi18n') || p.tagName === 'SCRIPT' || p.tagName === 'STYLE') return true; } return false; }
+  function doText(n) {
+    var v = n.nodeValue; if (n.__out === undefined || v !== n.__out) { if (!HAN.test(v)) { n.__zh = undefined; n.__out = undefined; return; } n.__zh = v; }
+    if (n.__zh === undefined || skip(n)) return; var out = t(n.__zh); n.__out = out; if (out !== v) n.nodeValue = out;
+  }
+  function doAttr(el, a) {
+    var v = el.getAttribute(a); if (v === null) return; var st = el.__zhA || (el.__zhA = {}), o = st[a];
+    if (!o || v !== o.out) { if (!HAN.test(v)) { delete st[a]; return; } o = st[a] = { zh: v }; }
+    if (skip(el)) return; o.out = t(o.zh); if (o.out !== v) el.setAttribute(a, o.out);
+  }
+  function walk(root) {
+    if (root.nodeType === 3) return doText(root); if (root.nodeType !== 1) return;
+    ATTR.forEach(function (a) { doAttr(root, a); });
+    var w = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT, null), n;
+    while ((n = w.nextNode())) { if (n.nodeType === 3) doText(n); else ATTR.forEach(function (a) { doAttr(n, a); }); }
+  }
+  function setLang(l) {
+    lang = l === 'ar' ? 'ar' : 'en'; try { localStorage.setItem('hbt-lang', lang); } catch (e) { }
+    document.documentElement.lang = lang; if (document.body) document.body.dir = ar() ? 'rtl' : 'ltr';
+    var h = document.getElementById('hint'); if (h) h.innerHTML = HINT[lang];
+    [].forEach.call(document.querySelectorAll('#langBtns button'), function (b) { b.setAttribute('aria-pressed', b.getAttribute('data-lang') === lang ? 'true' : 'false'); });
+    walk(document.documentElement); try { window.dispatchEvent(new Event('hbt-lang')); } catch (e) { }
+  }
+  window.HBT_T = t; window.HBT_I18N = { t: t, set: setLang, get lang() { return lang; } };
+  new MutationObserver(function (list) {
+    list.forEach(function (mu) {
+      if (mu.type === 'characterData') doText(mu.target); else if (mu.type === 'attributes') doAttr(mu.target, mu.attributeName);
+      else [].forEach.call(mu.addedNodes, walk);
+    });
+  }).observe(document.documentElement, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ATTR });
+  var lb = document.getElementById('langBtns'); if (lb) lb.addEventListener('click', function (e) { var l = e.target && e.target.getAttribute && e.target.getAttribute('data-lang'); if (l) setLang(l); });
+  setLang(lang);
+})();
