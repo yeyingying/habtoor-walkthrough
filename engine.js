@@ -678,9 +678,10 @@
     const base = 'models/avatar/', TL = new T.TextureLoader(), tx = u => { const t = TL.load(base + u); t.encoding = T.sRGBEncoding; t.anisotropy = 8; return t; };
     const mgr = new T.LoadingManager(); mgr.onError = () => { }; // FBX 里引用的 tga 贴图不随包发布，这里换成转好的 jpg / png
     const warn = console.warn; console.warn = function (m) { if (!/FBXLoader|TGA/.test(String(m))) warn.apply(console, arguments); };
+    const old = fig.inner.children.slice(); old.forEach(c => { c.visible = false; }); // 新人物解析出来之前先不显示旧人物，免得开场闪一下
     setTimeout(() => { // 模型以 base64 随脚本一起发布（发布平台不托管 .fbx 文件），页面先出画面再解析
       let o = null; try { const bin = atob(B64), buf = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i); o = new T.FBXLoader(mgr).parse(buf.buffer, base); } catch (err) { o = null; }
-      console.warn = warn; if (!o) return; const bones = {};
+      console.warn = warn; if (!o) { old.forEach(c => { c.visible = true; }); return; } const bones = {}; avatar.bones = bones;
       o.traverse(c => {
         if (c.isBone) bones[c.name] = c; if (c.isLight) c.visible = false;
         if (c.isSkinnedMesh) {
@@ -693,17 +694,33 @@
         const tr = [new T.VectorKeyframeTrack('Bip01.position', ts, d.p.concat(d.p.slice(0, 3)))]; Object.keys(d.q).forEach(b => { if (bones[b]) tr.push(new T.QuaternionKeyframeTrack(b + '.quaternion', ts, d.q[b].concat(d.q[b].slice(0, 4)))); }); return new T.AnimationClip(k, d.dur, tr); };
       o.scale.setScalar(0.01); avatar.obj = o; avatar.mixer = new T.AnimationMixer(o); avatar.act = {};
       ['idle', 'walk', 'sit'].forEach(k => { const a = avatar.mixer.clipAction(clip(k)); a.play(); a.setEffectiveWeight(avatar.w[k]); avatar.act[k] = a; });
-      fig.inner.children.forEach(c => { c.visible = false; }); fig.inner.add(o); avatar.ready = true;
+      fig.inner.add(o); avatar.ready = true;
     }, 400);
   })();
+  // 坐下时的腿：动作里的椅面高 50 厘米左右，沙发、床沿高低不一。人按座面高度放好以后，用两段骨骼的反解把脚踝拉回原来的高度，脚始终踩在地上
+  const ikA = new T.Vector3(), ikB = new T.Vector3(), ikC = new T.Vector3(), ikT = new T.Vector3(), ikN = new T.Vector3(), ikV = new T.Vector3(), ikW = new T.Vector3(), ikQ = new T.Quaternion(), ikP = new T.Quaternion(), ikF = new T.Quaternion(), ikR = new T.Quaternion();
+  const ikTurn = (bone, R) => { bone.parent.getWorldQuaternion(ikP); ikQ.copy(ikP).invert().multiply(R).multiply(ikP); bone.quaternion.premultiply(ikQ); bone.updateMatrixWorld(true); };
+  function legIK(raise) {
+    ['L', 'R'].forEach(s => {
+      const th = avatar.bones['Bip01_' + s + '_Thigh'], ca = avatar.bones['Bip01_' + s + '_Calf'], ft = avatar.bones['Bip01_' + s + '_Foot']; if (!th || !ca || !ft) return;
+      th.getWorldPosition(ikA); ca.getWorldPosition(ikB); ft.getWorldPosition(ikC); ft.getWorldQuaternion(ikF);
+      const l1 = ikA.distanceTo(ikB), l2 = ikB.distanceTo(ikC); ikT.copy(ikC); ikT.y += raise;
+      const d = Math.min(l1 + l2 - 0.004, Math.max(Math.abs(l1 - l2) + 0.004, ikA.distanceTo(ikT)));
+      ikV.copy(ikA).sub(ikB).normalize(); ikW.copy(ikC).sub(ikB).normalize(); const a0 = Math.acos(Math.max(-1, Math.min(1, ikV.dot(ikW)))), a1 = Math.acos(Math.max(-1, Math.min(1, (l1 * l1 + l2 * l2 - d * d) / (2 * l1 * l2))));
+      ikN.crossVectors(ikV, ikW); if (ikN.lengthSq() < 1e-8) return; ikN.normalize(); ikR.setFromAxisAngle(ikN, a1 - a0); ikTurn(ca, ikR); // 先把膝盖弯到新的角度
+      ft.getWorldPosition(ikC); ikV.copy(ikC).sub(ikA).normalize(); ikW.copy(ikT).sub(ikA).normalize(); ikR.setFromUnitVectors(ikV, ikW); ikTurn(th, ikR); // 再转大腿，让脚踝落到目标点
+      ca.getWorldQuaternion(ikP); ft.quaternion.copy(ikP.invert().multiply(ikF)); // 脚掌保持原来的朝向
+    });
+  }
   function poseAvatar(dt, st, mv) {
     const AN = window.HBT_AVATAR_ANIM, tgt = st === 'sit' ? 'sit' : (st === 'walk' && mv > 0.08 ? 'walk' : 'idle'), k = reduced ? 1 : Math.min(1, dt * 7);
     ['idle', 'walk', 'sit'].forEach(n => { avatar.w[n] += ((n === tgt ? 1 : 0) - avatar.w[n]) * k; avatar.act[n].setEffectiveWeight(avatar.w[n]); });
     avatar.act.walk.setEffectiveTimeScale(Math.min(1.5, Math.max(0.6, (player.sp || 1.3) / AN.walk.speed))); // 步频跟着移动速度走，脚不打滑
     avatar.mixer.update(reduced ? 0 : (st === 'lie' ? dt * 0.25 : dt));
-    // 坐下：动作里髋关节离地 sitHip，椅面按"髋关节高出座面 9 厘米"对齐；座面比动作里的椅子矮时不再往下压，免得脚陷进地面
-    const sy = st === 'sit' ? Math.max(player.seatY + 0.09, AN.sitHip - 0.03) - AN.sitHip - (player.seatY - 0.86) : 0;
+    // 坐下：动作里髋关节离地 sitHip，椅面按"髋关节高出座面 9 厘米"对齐，腿由 legIK 补偿
+    const sy = st === 'sit' ? player.seatY + 0.09 - AN.sitHip - (player.seatY - 0.86) : 0;
     avatar.obj.position.y += (sy - avatar.obj.position.y) * k;
+    if (avatar.w.sit > 0.02) { const raise = -(fig.inner.position.y + avatar.obj.position.y) * avatar.w.sit; if (Math.abs(raise) > 0.004) { fig.root.updateMatrixWorld(true); legIK(raise); } }
   }
   function poseFigure(dt) {
     const st = player.state, L = fig.legs, A = fig.arms; let k = Math.min(1, dt * 12); if (reduced) k = 1;
