@@ -670,6 +670,40 @@
     });
     scene.add(root); return { root, inner, legs, arms, head, body, eyes, t: 0, blink: 2.5 };
   })();
+  // ---------- 真人模型：Microsoft Rocketbox Avatar Library（MIT）的写实人物和动作捕捉动画 ----------
+  // 加载成功就接到 fig.inner 下面、把程序化人物藏起来；加载失败（断网、文件缺失）就继续用原来的人物
+  const avatar = { ready: false, w: { idle: 1, walk: 0, sit: 0 } };
+  (function loadAvatar() {
+    const AN = window.HBT_AVATAR_ANIM; if (!T.FBXLoader || !AN) return;
+    const base = 'models/avatar/', TL = new T.TextureLoader(), tx = u => { const t = TL.load(base + u); t.encoding = T.sRGBEncoding; t.anisotropy = 8; return t; };
+    const mgr = new T.LoadingManager(); mgr.onError = () => { }; // FBX 里引用的 tga 贴图不随包发布，这里换成转好的 jpg / png
+    const warn = console.warn; console.warn = function (m) { if (!/FBXLoader|TGA/.test(String(m))) warn.apply(console, arguments); };
+    new T.FBXLoader(mgr).load(base + 'avatar.fbx', o => {
+      console.warn = warn; const bones = {};
+      o.traverse(c => {
+        if (c.isBone) bones[c.name] = c; if (c.isLight) c.visible = false;
+        if (c.isSkinnedMesh) {
+          c.frustumCulled = false; c.castShadow = true; c.receiveShadow = false; c.raycast = () => { }; avatar.mesh = c;
+          c.material = [].concat(c.material).map(m => { const s = new T.MeshStandardMaterial({ name: m.name, skinning: true, roughness: 0.8, metalness: 0, envMapIntensity: 0.45 }); if (/body/.test(m.name)) s.map = tx('body.jpg'); else if (/head/.test(m.name)) { s.map = tx('head.jpg'); s.roughness = 0.62; } else { s.map = tx('hair.png'); s.transparent = true; s.alphaTest = 0.4; s.side = T.DoubleSide; } return s; });
+        }
+      });
+      Object.keys(AN.fingers).forEach(n => { if (bones[n]) bones[n].quaternion.fromArray(AN.fingers[n]); });
+      const clip = k => { const d = AN[k], ts = []; for (let i = 0; i <= d.n; i++) ts.push(i / d.n * d.dur); // 末尾补一帧首帧，循环时不跳
+        const tr = [new T.VectorKeyframeTrack('Bip01.position', ts, d.p.concat(d.p.slice(0, 3)))]; Object.keys(d.q).forEach(b => { if (bones[b]) tr.push(new T.QuaternionKeyframeTrack(b + '.quaternion', ts, d.q[b].concat(d.q[b].slice(0, 4)))); }); return new T.AnimationClip(k, d.dur, tr); };
+      o.scale.setScalar(0.01); avatar.obj = o; avatar.mixer = new T.AnimationMixer(o); avatar.act = {};
+      ['idle', 'walk', 'sit'].forEach(k => { const a = avatar.mixer.clipAction(clip(k)); a.play(); a.setEffectiveWeight(avatar.w[k]); avatar.act[k] = a; });
+      fig.inner.children.forEach(c => { c.visible = false; }); fig.inner.add(o); avatar.ready = true;
+    }, undefined, () => { console.warn = warn; });
+  })();
+  function poseAvatar(dt, st, mv) {
+    const AN = window.HBT_AVATAR_ANIM, tgt = st === 'sit' ? 'sit' : (st === 'walk' && mv > 0.08 ? 'walk' : 'idle'), k = reduced ? 1 : Math.min(1, dt * 7);
+    ['idle', 'walk', 'sit'].forEach(n => { avatar.w[n] += ((n === tgt ? 1 : 0) - avatar.w[n]) * k; avatar.act[n].setEffectiveWeight(avatar.w[n]); });
+    avatar.act.walk.setEffectiveTimeScale(Math.min(1.5, Math.max(0.6, (player.sp || 1.3) / AN.walk.speed))); // 步频跟着移动速度走，脚不打滑
+    avatar.mixer.update(reduced ? 0 : (st === 'lie' ? dt * 0.25 : dt));
+    // 坐下：动作里髋关节离地 sitHip，椅面按"髋关节高出座面 9 厘米"对齐；座面比动作里的椅子矮时不再往下压，免得脚陷进地面
+    const sy = st === 'sit' ? Math.max(player.seatY + 0.09, AN.sitHip - 0.03) - AN.sitHip - (player.seatY - 0.86) : 0;
+    avatar.obj.position.y += (sy - avatar.obj.position.y) * k;
+  }
   function poseFigure(dt) {
     const st = player.state, L = fig.legs, A = fig.arms; let k = Math.min(1, dt * 12); if (reduced) k = 1;
     const lerp = (o, p, v) => { o[p] += (v - o[p]) * k; };
@@ -694,6 +728,7 @@
       L.forEach(l => { lerp(l.th.rotation, 'x', 0); lerp(l.kn.rotation, 'x', 0); lerp(l.th.rotation, 'z', 0); }); A.forEach(a => { lerp(a.ar.rotation, 'x', 0); lerp(a.fa.rotation, 'x', -0.1); });
       lerp(fig.inner.rotation, 'x', -PI / 2); lerp(fig.inner.position, 'y', player.seatY + 0.1); lerp(fig.inner.position, 'z', 0);
     }
+    if (avatar.ready) poseAvatar(dt, st, mv);
   }
 
   // ---------- 碰撞 ----------
@@ -1078,7 +1113,7 @@
       if (coarse || !T.EffectComposer || !T.SSAOPass || !T.ShaderPass || !T.CopyShader) return;
       composer = new T.EffectComposer(renderer);
       ssao = new T.SSAOPass(scene, camera, 4, 4); ssao.kernelRadius = 0.26; ssao.minDistance = 0.00012; ssao.maxDistance = 0.0016; ssao.beautyRenderTarget.texture.encoding = T.sRGBEncoding;
-      const ro = ssao.renderOverride.bind(ssao); ssao.renderOverride = function (a, b, c, d, e) { const vis = noAO.map(m => m.visible); noAO.forEach(m => { m.visible = false; }); labelG.visible = false; ro(a, b, c, d, e); noAO.forEach((m, i) => { m.visible = vis[i]; }); labelG.visible = view === 'build'; };
+      const ro = ssao.renderOverride.bind(ssao); ssao.renderOverride = function (a, b, c, d, e) { const vis = noAO.map(m => m.visible), am = avatar.mesh, av = am && am.visible; noAO.forEach(m => { m.visible = false; }); if (am) am.visible = false; labelG.visible = false; ro(a, b, c, d, e); noAO.forEach((m, i) => { m.visible = vis[i]; }); if (am) am.visible = av; labelG.visible = view === 'build'; };
       composer.addPass(ssao);
       if (T.OutlinePass) { outline = new T.OutlinePass(new T.Vector2(4, 4), scene, camera); outline.edgeStrength = 3.2; outline.edgeGlow = 0.35; outline.edgeThickness = 1.4; outline.pulsePeriod = 0; outline.visibleEdgeColor.set(0xfff2d6); outline.hiddenEdgeColor.set(0x8a7a62); composer.addPass(outline); }
       if (T.FXAAShader) { fxaa = new T.ShaderPass(T.FXAAShader); composer.addPass(fxaa); }
@@ -1162,7 +1197,7 @@
     if (sp > 0) {
       player.x += mx * sp * dt; player.z += mz * sp * dt;
       if (view === 'first' && !path) player.yaw = camYaw; else { let d = Math.atan2(mx, mz) - player.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); player.yaw += d * Math.min(1, dt * 10); }
-      player.phase += dt * sp * 4.4; player.moving += (1 - player.moving) * Math.min(1, dt * 10);
+      player.sp = sp; player.phase += dt * sp * 4.4; player.moving += (1 - player.moving) * Math.min(1, dt * 10);
     } else { player.moving += (0 - player.moving) * Math.min(1, dt * 8); if (view === 'first' && player.state === 'walk') player.yaw = camYaw; }
     if (player.state === 'walk') collide();
     if (placing && ptr.has && !ptr.touch && !drag) { const p = floorPoint(); if (p) { placing.it.g.position.x = p[0]; placing.it.g.position.z = p[1]; } }
