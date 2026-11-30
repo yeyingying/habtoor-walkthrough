@@ -257,7 +257,7 @@
   const player = { x: 0, z: 0, yaw: 0, state: 'walk', seatY: 0, phase: 0, moving: 0, on: null };
   let selected = null, near = null, placing = null, panelMode = null;
   const keys = {}; const joy = { x: 0, y: 0 };
-  const LS = 'hbt-walk-v15-';
+  const LS = 'hbt-walk-v16-';
   const store = { get(k) { try { return JSON.parse(localStorage.getItem(LS + k)); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(LS + k, JSON.stringify(v)); } catch (e) { } }, del(k) { try { localStorage.removeItem(LS + k); } catch (e) { } } };
 
   // ---------- 小工具 ----------
@@ -416,7 +416,7 @@
     const d = sunDirFor(dayV);
     sun.target.position.set(unit.center[0], 0, unit.center[1]); sun.position.copy(sun.target.position).addScaledVector(d, 40);
     skyU.sunDir.value.copy(d); CITY.face(unit.cityRot); CITY.group.position.y = unit.cityY || 0; // 楼层不同，窗外地面的高度也不同
-    addReflector(); addShafts(d, H); setDaylight(dayV); // 这三句之前被上面那句注释吞掉了：地面倒影、窗边光束、换户型后重设日光都没生效
+    addReflector(); addShafts(d, H); setDaylight(dayV); crisp(scene); // 这三句之前被上面那句注释吞掉了：地面倒影、窗边光束、换户型后重设日光都没生效
     topL.target.position.set(unit.center[0], 0, unit.center[1]); topL.position.set(unit.center[0] + 0.02, H - 0.12, unit.center[1] + 0.02);
     // 家具
     const saved = fresh ? null : store.get(key);
@@ -564,7 +564,7 @@
   // ---------- 家具条目 ----------
   function addItem(def) {
     const c = CAT[def.type]; if (!c) return null;
-    const g = c.build(); g.position.set(def.x, 0, def.z); g.rotation.y = def.rot || 0; unitG.add(g);
+    const g = c.build(); crisp(g); g.position.set(def.x, 0, def.z); g.rotation.y = def.rot || 0; unitG.add(g);
     const it = { def, cat: c, g, parts: g.userData.parts || { seats: [], doors: [], lights: [] }, open: false, lit: false, tvOn: false, t: 0 };
     if (def.on && it.parts.screen) { it.tvOn = true; it.parts.screen.mesh.material = it.parts.screen.on; }
     lampSet(it, dayV < 0.4); // 天色暗时台灯、落地灯自动点亮
@@ -722,6 +722,9 @@
     avatar.obj.position.y += (sy - avatar.obj.position.y) * k;
     if (avatar.w.sit > 0.02) { const raise = -(fig.inner.position.y + avatar.obj.position.y) * avatar.w.sit; if (Math.abs(raise) > 0.004) { fig.root.updateMatrixWorld(true); legIK(raise); } }
   }
+  // 贴图各向异性过滤开到显卡上限：地砖、地毯、木纹在斜着看的时候不糊
+  const maxAniso = renderer.capabilities.getMaxAnisotropy ? renderer.capabilities.getMaxAnisotropy() : 4;
+  function crisp(root) { if (coarse) return; root.traverse(o => { if (!o.material) return; [].concat(o.material).forEach(m => { ['map', 'bumpMap', 'normalMap', 'roughnessMap', 'alphaMap'].forEach(k => { const t = m[k]; if (t && t.anisotropy < maxAniso) { t.anisotropy = maxAniso; t.needsUpdate = true; } }); }); }); }
   function poseFigure(dt) {
     const st = player.state, L = fig.legs, A = fig.arms; let k = Math.min(1, dt * 12); if (reduced) k = 1;
     const lerp = (o, p, v) => { o[p] += (v - o[p]) * k; };
@@ -1125,19 +1128,43 @@
 
   // ---------- 主循环 ----------
   // ---------- 后期：环境光遮蔽、选中描边、抗锯齿（只在俯瞰视角开启；脚本没加载到就退回普通渲染）----------
+  // ---------- 成片调色：锐化、对比曲线、高光偏暖暗部偏冷、暗角、细颗粒。放在所有后期的最后一步 ----------
+  const GradeShader = {
+    uniforms: { tDiffuse: { value: null }, res: { value: new T.Vector2(1, 1) }, time: { value: 0 } },
+    vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: [
+      'uniform sampler2D tDiffuse; uniform vec2 res; uniform float time; varying vec2 vUv;',
+      'float h(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }',
+      'void main() {',
+      '  vec2 px = 1.0 / res; vec4 c = texture2D(tDiffuse, vUv);',
+      '  vec3 n = (texture2D(tDiffuse, vUv + vec2(px.x, 0.0)).rgb + texture2D(tDiffuse, vUv - vec2(px.x, 0.0)).rgb + texture2D(tDiffuse, vUv + vec2(0.0, px.y)).rgb + texture2D(tDiffuse, vUv - vec2(0.0, px.y)).rgb) * 0.25;',
+      '  vec3 col = clamp(c.rgb + (c.rgb - n) * 0.38, 0.0, 1.0);',
+      '  col = mix(col, col * col * (3.0 - 2.0 * col), 0.26);',
+      '  float l = dot(col, vec3(0.2126, 0.7152, 0.0722));',
+      '  col += vec3(0.012, 0.005, -0.010) * smoothstep(0.5, 1.0, l) + vec3(-0.006, 0.0, 0.010) * (1.0 - smoothstep(0.0, 0.4, l));',
+      '  col = mix(vec3(l), col, 1.05);',
+      '  vec2 d = vUv - 0.5; col *= mix(0.84, 1.0, smoothstep(0.80, 0.18, dot(d, d) * 1.9));',
+      '  col += (h(vUv * res + time * 61.0) - 0.5) * 0.014;',
+      '  gl_FragColor = vec4(col, c.a);',
+      '}'].join('\n')
+  };
+  const grades = [], mkGrade = () => { const g = new T.ShaderPass(GradeShader); grades.push(g); return g; };
+  // 环境光遮蔽那一遍用的是覆盖材质：玻璃、天花、带蒙皮的人物不参与
+  const aoWrap = s => { const ro = s.renderOverride.bind(s); s.renderOverride = function (a, b, c, d, e) { const vis = noAO.map(m => m.visible), am = avatar.mesh, av = am && am.visible; noAO.forEach(m => { m.visible = false; }); if (am) am.visible = false; labelG.visible = false; ro(a, b, c, d, e); noAO.forEach((m, i) => { m.visible = vis[i]; }); if (am) am.visible = av; labelG.visible = view === 'build'; }; };
   let composer = null, ssao = null, outline = null, fxaa = null;
   (function post() {
     try {
       if (coarse || !T.EffectComposer || !T.SSAOPass || !T.ShaderPass || !T.CopyShader) return;
       composer = new T.EffectComposer(renderer);
       ssao = new T.SSAOPass(scene, camera, 4, 4); ssao.kernelRadius = 0.26; ssao.minDistance = 0.00012; ssao.maxDistance = 0.0016; ssao.beautyRenderTarget.texture.encoding = T.sRGBEncoding;
-      const ro = ssao.renderOverride.bind(ssao); ssao.renderOverride = function (a, b, c, d, e) { const vis = noAO.map(m => m.visible), am = avatar.mesh, av = am && am.visible; noAO.forEach(m => { m.visible = false; }); if (am) am.visible = false; labelG.visible = false; ro(a, b, c, d, e); noAO.forEach((m, i) => { m.visible = vis[i]; }); if (am) am.visible = av; labelG.visible = view === 'build'; };
+      aoWrap(ssao);
       composer.addPass(ssao);
       if (T.OutlinePass) { outline = new T.OutlinePass(new T.Vector2(4, 4), scene, camera); outline.edgeStrength = 3.2; outline.edgeGlow = 0.35; outline.edgeThickness = 1.4; outline.pulsePeriod = 0; outline.visibleEdgeColor.set(0xfff2d6); outline.hiddenEdgeColor.set(0x8a7a62); composer.addPass(outline); }
       if (T.FXAAShader) { fxaa = new T.ShaderPass(T.FXAAShader); composer.addPass(fxaa); }
+      composer.addPass(mkGrade());
     } catch (e) { composer = null; }
   })();
-  let walkC = null, fxaa2 = null;
+  let walkC = null, fxaa2 = null, walkHQ = null, fxaa3 = null, hq = true; const perf = { n: 0, t: 0 };
   (function cine() {
     try {
       if (coarse || !T.EffectComposer || !T.RenderPass || !T.UnrealBloomPass || !T.ShaderPass) return;
@@ -1145,16 +1172,26 @@
       walkC = new T.EffectComposer(renderer, rt); walkC.addPass(new T.RenderPass(scene, camera));
       walkC.addPass(new T.UnrealBloomPass(new T.Vector2(4, 4), 0.15, 0.55, 0.98));
       if (T.FXAAShader) { fxaa2 = new T.ShaderPass(T.FXAAShader); walkC.addPass(fxaa2); }
-    } catch (e) { walkC = null; }
+      walkC.addPass(mkGrade()); renderer.domElement.style.filter = 'none'; // 对比和调色交给上面的调色通道，不再用整页滤镜
+      // 高画质：走动视角也加环境光遮蔽，墙角、家具底下、靠垫之间有接触阴影。机器带不动时自动退回上面那条
+      if (T.SSAOPass) {
+        const rt2 = new T.WebGLRenderTarget(4, 4, { minFilter: T.LinearFilter, magFilter: T.LinearFilter, format: T.RGBAFormat }); rt2.texture.encoding = T.sRGBEncoding;
+        walkHQ = new T.EffectComposer(renderer, rt2); const s2 = new T.SSAOPass(scene, camera, 4, 4); s2.kernelRadius = 0.2; s2.minDistance = 0.00012; s2.maxDistance = 0.0014; s2.beautyRenderTarget.texture.encoding = T.sRGBEncoding; aoWrap(s2);
+        walkHQ.addPass(s2); walkHQ.addPass(new T.UnrealBloomPass(new T.Vector2(4, 4), 0.2, 0.6, 0.96));
+        if (T.FXAAShader) { fxaa3 = new T.ShaderPass(T.FXAAShader); walkHQ.addPass(fxaa3); } walkHQ.addPass(mkGrade());
+      }
+    } catch (e) { walkC = null; walkHQ = null; }
   })();
   function render() {
+    const tm = (performance.now() % 4000) / 4000; grades.forEach(g => { g.uniforms.time.value = tm; });
+    if (walkHQ && hq && !orbit()) { try { walkHQ.render(); return; } catch (e) { walkHQ = null; } }
     if (walkC && !orbit()) { try { walkC.render(); return; } catch (e) { walkC = null; } }
     if (composer && orbit()) {
       try { if (outline) { const it = placing ? placing.it : selected; outline.selectedObjects = it && it.g.parent && it.g.visible ? [it.g] : []; outline.enabled = outline.selectedObjects.length > 0; } composer.render(); return; } catch (e) { composer = null; }
     }
     renderer.render(scene, camera);
   }
-  function resize() { const w = canvas.clientWidth, h = canvas.clientHeight; if (canvas.width !== Math.floor(w * renderer.getPixelRatio()) || canvas.height !== Math.floor(h * renderer.getPixelRatio())) { renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); if (composer) { const pr = renderer.getPixelRatio(); composer.setPixelRatio(pr); composer.setSize(w, h); if (fxaa) fxaa.material.uniforms.resolution.value.set(1 / (w * pr), 1 / (h * pr)); } if (walkC) { const pr = renderer.getPixelRatio(); walkC.setPixelRatio(pr); walkC.setSize(w, h); if (fxaa2) fxaa2.material.uniforms.resolution.value.set(1 / (w * pr), 1 / (h * pr)); } } }
+  function resize() { const w = canvas.clientWidth, h = canvas.clientHeight; if (canvas.width !== Math.floor(w * renderer.getPixelRatio()) || canvas.height !== Math.floor(h * renderer.getPixelRatio())) { renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); if (composer) { const pr = renderer.getPixelRatio(); composer.setPixelRatio(pr); composer.setSize(w, h); if (fxaa) fxaa.material.uniforms.resolution.value.set(1 / (w * pr), 1 / (h * pr)); } if (walkC) { const pr = renderer.getPixelRatio(); walkC.setPixelRatio(pr); walkC.setSize(w, h); if (fxaa2) fxaa2.material.uniforms.resolution.value.set(1 / (w * pr), 1 / (h * pr)); } if (walkHQ) { const pr = renderer.getPixelRatio(); walkHQ.setPixelRatio(pr); walkHQ.setSize(w, h); if (fxaa3) fxaa3.material.uniforms.resolution.value.set(1 / (w * pr), 1 / (h * pr)); } grades.forEach(g => { g.uniforms.res.value.set(w * renderer.getPixelRatio(), h * renderer.getPixelRatio()); }); } }
   let last = performance.now();
   // ---------- 左下角的小户型图：人走到哪、看向哪，哪里就亮 ----------
   const MINI = { c: $('miniC'), base: document.createElement('canvas'), key: '', n: 0, room: '' };
@@ -1200,7 +1237,8 @@
     let on = true; try { on = localStorage.getItem('hbt-mini') !== '0'; } catch (err) { } setMini(on);
     if ($('btnMap')) $('btnMap').addEventListener('click', () => setMini($('mini').classList.contains('off'))); if ($('miniX')) $('miniX').addEventListener('click', () => setMini(false)); }
   function frame(now) {
-    const dt = Math.min(0.05, (now - last) / 1000); last = now; resize();
+    const raw = (now - last) / 1000, dt = Math.min(0.05, raw); last = now; resize();
+    if (hq && walkHQ && !orbit() && raw < 0.5) { perf.n++; perf.t += raw; if (perf.n >= 150) { if (perf.t / perf.n > 0.04 && !perf.lock) hq = false; perf.n = perf.t = 0; } } // 连续 150 帧平均低于 25 帧/秒就关掉走动视角的环境光遮蔽
     let ix = joy.x, iz = joy.y; Object.keys(moveKeys).forEach(k => { if (keys[k]) { ix += moveKeys[k][0]; iz += moveKeys[k][1]; } });
     const mag = Math.hypot(ix, iz); let mx = 0, mz = 0, sp = 0;
     if (mag > 0.12) {
@@ -1245,7 +1283,7 @@
     }).catch(() => { });
   })();
   // ---- 自然光线：0 夜晚 → 0.3 黄昏 → 1 正午 ----
-  function sunDirFor(v) { const sx = unit.sun[0], sz = unit.sun[2], hl = Math.hypot(sx, sz) || 1; return new T.Vector3(sx / hl, 0.05 + 0.8 * v, sz / hl).normalize(); }
+  function sunDirFor(v) { const sx = unit.sun[0], sz = unit.sun[2], hl = Math.hypot(sx, sz) || 1; return new T.Vector3(sx / hl, 0.05 + 0.5 * v, sz / hl).normalize(); } // 太阳压低到 29° 左右：之前 40° 的日光被阳台顶板挡在窗外，一点都照不进屋
   function lampSet(it, on) { const ls = it.parts && it.parts.lights; if (!ls || !ls.length) return; it.lit = on; ls.forEach(l => { l.light.intensity = on ? l.power : 0; l.glow.emissiveIntensity = on ? 1.6 : 0.15; }); }
   function setDaylight(v) {
     v = Math.max(0, Math.min(1, v)); const sm = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); }, wasDark = dayV < 0.4, dark = v < 0.4; dayV = v; skyU.uDay.value = v;
@@ -1259,6 +1297,6 @@
     const r = document.getElementById('dayRange'); if (r && +r.value !== Math.round(v * 100)) r.value = Math.round(v * 100);
   }
   (function () { const r = document.getElementById('dayRange'); if (r) r.addEventListener('input', e => setDaylight(+e.target.value / 100)); })();
-  window.HBT_DEBUG = { setDaylight, three: { scene, sun, topL, hemi, renderer, camera, get ssao() { return ssao; }, get composer() { return composer; } }, openDock, closeDock, thumb, showMenu, tall: () => tall,walkTo, findPath, primary, state: () => ({ yaw: +camYaw.toFixed(3), pitch: +livePitch.toFixed(3), dist: +liveDist.toFixed(2), view, n: items.length, path: path && path.length, sel: selected && selected.def.type, near: near && (near.cat ? near.cat.name : 'fixture') }), player, setView, buildUnit, select, items: () => items, cam: (y, p, d) => { camYaw = y; camPitch = p; if (d) camDist = d; }, act: doAction, startPlace, endPlace, openPanel };
+  window.HBT_DEBUG = { get hq() { return hq; }, set hq(v) { hq = !!v; perf.n = perf.t = 0; perf.lock = true; }, setDaylight, three: { scene, sun, topL, hemi, renderer, camera, get ssao() { return ssao; }, get composer() { return composer; } }, openDock, closeDock, thumb, showMenu, tall: () => tall,walkTo, findPath, primary, state: () => ({ yaw: +camYaw.toFixed(3), pitch: +livePitch.toFixed(3), dist: +liveDist.toFixed(2), view, n: items.length, path: path && path.length, sel: selected && selected.def.type, near: near && (near.cat ? near.cat.name : 'fixture') }), player, setView, buildUnit, select, items: () => items, cam: (y, p, d) => { camYaw = y; camPitch = p; if (d) camDist = d; }, act: doAction, startPlace, endPlace, openPanel };
   requestAnimationFrame(frame);
 })();

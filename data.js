@@ -168,7 +168,7 @@
     extras: [
       { type: 'tv-75', x: 5.8, z: 7.2, rot: -PI / 2 },
       { type: 'rug-large', x: 4.0, z: 7.2, rot: PI / 2 },
-      { type: 'armchair', x: 4.8, z: 8.95, rot: -PI * 0.75 },
+      { type: 'armchair', x: 4.72, z: 8.66, rot: -PI * 0.75 },
       { type: 'plinth', x: 2.35, z: 9.12, rot: 0 },
       { type: 'rug-round', x: 1.25, z: 1.45, rot: 0 },
       { type: 'shelf-tree', x: 0.42, z: 0.42, rot: 0 },
