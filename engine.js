@@ -717,6 +717,12 @@
     ['idle', 'walk', 'sit'].forEach(n => { avatar.w[n] += ((n === tgt ? 1 : 0) - avatar.w[n]) * k; avatar.act[n].setEffectiveWeight(avatar.w[n]); });
     avatar.act.walk.setEffectiveTimeScale(Math.min(1.5, Math.max(0.6, (player.sp || 1.3) / AN.walk.speed))); // 步频跟着移动速度走，脚不打滑
     avatar.mixer.update(reduced ? 0 : (st === 'lie' ? dt * 0.25 : dt));
+    // 眨眼：每隔 2.5～6 秒合一下上眼睑，躺下时闭着眼。上眼睑骨头沿自身 x 轴下移约 1.15 厘米正好合上
+    if (!avatar.lids) { avatar.lids = ['Bip01_LEyeBlinkTop', 'Bip01_REyeBlinkTop'].map(n => avatar.obj.getObjectByName(n)).filter(Boolean); avatar.lids.forEach(b => { b.userData.x0 = b.position.x; }); avatar.blinkT = 2; avatar.blinkK = 0; }
+    avatar.blinkT -= dt; if (avatar.blinkT < -0.16) avatar.blinkT = 2.5 + Math.random() * 3.5;
+    const bk = st === 'lie' ? 1 : (reduced ? 0 : (avatar.blinkT < 0 ? Math.sin(Math.min(1, -avatar.blinkT / 0.16) * Math.PI) : 0));
+    avatar.blinkK += (bk - avatar.blinkK) * Math.min(1, dt * 30);
+    avatar.lids.forEach(b => { b.position.x = b.userData.x0 - 1.15 * avatar.blinkK; });
     // 坐下：动作里髋关节离地 sitHip，椅面按"髋关节高出座面 9 厘米"对齐，腿由 legIK 补偿
     const sy = st === 'sit' ? player.seatY + 0.09 - AN.sitHip - (player.seatY - 0.86) : 0;
     avatar.obj.position.y += (sy - avatar.obj.position.y) * k;

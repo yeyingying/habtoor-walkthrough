@@ -81,7 +81,7 @@
     ['客厅手工簇绒地毯，交叠弧形图案，高低绒', 'Hand-tufted living room rug with overlapping arcs in high-low pile', 'سجادة معيشة يدوية بأقواس متداخلة ووبر متفاوت'],
     ['书房圆毯，偏心同心环图案', 'Round study rug with off-centre rings', 'سجادة دائرية للمكتب بحلقات غير متمركزة'],
     ['客厅手工簇绒地毯，素色细织纹', 'Hand-tufted living room rug in a plain fine weave', 'سجادة معيشة يدوية سادة بنسيج ناعم'], ['大户型客厅、卧室地毯，素色细织纹', 'Living and bedroom rug in a plain fine weave', 'سجادة سادة بنسيج ناعم للمعيشة وغرفة النوم'], ['书房圆毯，素色细织纹', 'Round study rug in a plain fine weave', 'سجادة دائرية سادة بنسيج ناعم للمكتب'],
-    ['胡桃实木框，驼色皮座垫，编织棕皮靠背', 'Solid walnut frame, camel leather seat, woven brown leather back', 'إطار من خشب الجوز المصمت، مقعد من الجلد بلون الجمل، وظهر من الجلد البني المجدول'],
+    ['胡桃实木框，灰褐色拉扣皮座垫，酒红色编织靠背', 'Solid walnut frame, tufted taupe leather seat, burgundy woven back', 'إطار من خشب الجوز المصمت، مقعد من الجلد الرمادي البني بأزرار، وظهر مجدول بلون عنّابي'],
     ['洞石圆台面，三只竖纹圆柱木脚', 'Round travertine top on three fluted wood columns', 'سطح دائري من الترافرتين على ثلاثة أعمدة خشبية مضلّعة'], ['胡桃实木框，灰米色皮座垫，锈红色绗缝靠垫', 'Solid walnut frame, greige leather seat cushion, rust quilted back cushion', 'هيكل من خشب الجوز، وسادة مقعد جلدية بلون رمادي بيج، ووسادة ظهر مبطّنة بلون صدئي'],
     ['蝴蝶弧形软床 + 圆床头柜', 'Butterfly curved bed + round bedside tables', 'سرير منحنٍ بطراز الفراشة + كومودينو دائري'], ['床头向两侧弧形环抱，奶白圈绒，圆形三抽床头柜', 'Headboard curving round both sides, cream bouclé, round three-drawer bedside tables', 'لوح رأس ينحني حول الجانبين، بوكليه كريمي، كومودينو دائري بثلاثة أدراج'],
     ['书房窗边的胡桃旋转书架，立柱从地面顶到天花', 'Walnut rotating bookshelf by the study window, floor to ceiling', 'رف كتب دوّار من الجوز بجانب نافذة المكتب من الأرض إلى السقف'],

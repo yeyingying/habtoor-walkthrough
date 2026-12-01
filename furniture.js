@@ -730,6 +730,25 @@
   }
 
   // ---------- 照着效果图里的台面做的石纹 ----------
+  // 角砾纹大理石：逐像素算。石面被一张不规则的脉网分成大小不一的石块，脉有粗有细、边缘晕开，石块内部带云雾。比用线条画的脉更像真石头
+  function brecciaTex(key, seed, o) {
+    return tex(key, function () { return canvas(o.size || 512, function (g, s) {
+      var r = rng(seed), N = o.n || 22, P = [], i, x, y, k, L = 8, lat = [];
+      for (i = 0; i < N; i++) P.push([r() * s, r() * s, 0.45 + r() * 1.1]); for (i = 0; i < L * L * 2; i++) lat.push(r());
+      var a4 = function (ix, iy, ch) { return lat[((((iy % L) + L) % L) * L + (((ix % L) + L) % L)) * 2 + ch]; };
+      var noise = function (u, v, ch) { u *= L; v *= L; var x0 = Math.floor(u), y0 = Math.floor(v), fx = u - x0, fy = v - y0; fx = fx * fx * (3 - 2 * fx); fy = fy * fy * (3 - 2 * fy); return (a4(x0, y0, ch) * (1 - fx) + a4(x0 + 1, y0, ch) * fx) * (1 - fy) + (a4(x0, y0 + 1, ch) * (1 - fx) + a4(x0 + 1, y0 + 1, ch) * fx) * fy; };
+      var img = g.createImageData(s, s), d = img.data, base = o.base, v1 = o.vein, v2 = o.vein2 || o.vein, W = (o.w || 9) * s / 512, A = o.a || 0.92;
+      for (y = 0; y < s; y++) for (x = 0; x < s; x++) {
+        var u = x / s, v = y / s, wx = x + (noise(u, v, 0) - 0.5) * s * 0.2 + (noise(u * 3, v * 3, 1) - 0.5) * s * 0.05, wy = y + (noise(u, v, 1) - 0.5) * s * 0.2 + (noise(u * 3, v * 3, 0) - 0.5) * s * 0.05, f1 = 1e12, f2 = 1e12, w1 = 1;
+        for (k = 0; k < N; k++) { var dx = Math.abs(wx - P[k][0]) % s; if (dx > s / 2) dx = s - dx; var dy = Math.abs(wy - P[k][1]) % s; if (dy > s / 2) dy = s - dy; var dd = dx * dx + dy * dy * 1.7; if (dd < f1) { f2 = f1; f1 = dd; w1 = P[k][2]; } else if (dd < f2) f2 = dd; }
+        var e = Math.sqrt(f2) - Math.sqrt(f1), nw = noise(u * 2, v * 2, 0), wid = W * w1 * (o.blot ? 0.12 + 3.4 * nw * nw : 0.25 + 1.5 * nw), core = 1 - Math.min(1, e / wid); core = core * core * (3 - 2 * core);
+        var halo = 1 - Math.min(1, e / (wid * 3.4)); halo = halo * halo * 0.3;
+        var cl = (noise(u * 2, v * 2, 1) - 0.5) * 18 + (noise(u * 5, v * 5, 0) - 0.5) * 9, t2 = noise(u * 4, v * 4, 1), al = Math.min(1, core * A + halo), q = (y * s + x) * 4;
+        d[q] = (base[0] + cl) * (1 - al) + (v1[0] + (v2[0] - v1[0]) * t2) * al; d[q + 1] = (base[1] + cl) * (1 - al) + (v1[1] + (v2[1] - v1[1]) * t2) * al; d[q + 2] = (base[2] + cl * 0.9) * (1 - al) + (v1[2] + (v2[2] - v1[2]) * t2) * al; d[q + 3] = 255;
+      }
+      g.putImageData(img, 0, 0);
+    }); });
+  }
   function stoneTex2(key, kind, seed) {
     return tex(key, function () { return canvas(1024, function (g, s) {
       var r = rng(seed), i, j, k, p;
@@ -763,10 +782,10 @@
       g.globalAlpha = 1;
     }); });
   }
-  M.calacatta = function () { return std('calacatta', { map: stoneTex2('calacatta2', 'calacatta', 5), roughness: 0.18 }); };
+  M.calacatta = function () { return std('calacatta', { map: brecciaTex('calacattaC', 5, { n: 36, w: 5, a: 0.5, base: [245, 244, 241], vein: [150, 151, 152], vein2: [118, 116, 112] }), roughness: 0.18 }); }; // BV-TB117 餐桌、BV-DJ2008 玄关台：白底，浅灰的细脉
   M.oakH = function () { var t = woodTex2('oakH', '#cfa56f', '#946a3a', 27); return std('oakH', { map: t, bumpMap: t, bumpScale: 0.001, roughness: 0.5 }); };
   M.champ = function () { return std('champ', { color: 0xdccaa8, roughness: 0.24, metalness: 0.6 }); };
-  M.viola = function () { return std('viola', { map: stoneTex2('viola6', 'viola', 17), roughness: 0.16 }); };
+  M.viola = function () { return std('viola', { map: brecciaTex('violaD', 17, { size: 768, n: 22, w: 9, a: 0.95, blot: 1, base: [244, 240, 233], vein: [66, 46, 46], vein2: [36, 33, 33] }), roughness: 0.16 }); }; // 效果图里的茶几：白底，黑褐带一点酒红的脉，局部涨成墨块
   M.panda = function () { return std('panda', { map: stoneTex2('panda', 'panda', 8), roughness: 0.16 }); };
   M.breccia = function () { return std('breccia', { map: stoneTex2('breccia', 'breccia', 13), roughness: 0.16 }); };
   M.crema = function () { return std('crema', { map: stoneTex2('crema', 'crema', 29), roughness: 0.22 }); };
@@ -960,7 +979,7 @@
     vase(g, 0, 0.75, 0, o.vase || 0xcdb99a, 1.0, 'branch'); fruitBowl(g, L * 0.2, 0.75, 0.06, 0.85); return g;
   }
   function armchair() { // 休闲椅 800 × 900 × 750：胡桃实木框，编织棕皮靠背，驼色皮座垫（按 23 方案一效果图）
-    var g = grp(), wn = M.walnut(), acc = tubes(), le = M.basket(0x7a3d36), i;
+    var wt = woodTex2('walnut4', '#7c573b', '#3b2315', 9), g = grp(), wn = std('walnutDk', { map: wt, bumpMap: wt, bumpScale: 0.0012, roughness: 0.5, color: 0xb4a297 }), acc = tubes(), le = M.basket(0x7a3d36), i;
     [-1, 1].forEach(function (s) { var x = s * 0.37;
       taper(acc, [[x, 0, 0.4], [x, 0.3, 0.36], [x, 0.52, 0.33]], 0.022, 0.018, 6, 8); taper(acc, [[x, 0, -0.42], [x, 0.25, -0.34], [x, 0.46, -0.3]], 0.022, 0.018, 6, 8);
       taper(acc, [[x, 0.46, -0.3], [x, 0.6, -0.36], [x, 0.74, -0.44]], 0.018, 0.015, 5, 8); taper(acc, [[x, 0.27, 0.35], [x, 0.24, 0], [x, 0.21, -0.33]], 0.016, 0.016, 4, 8);
@@ -971,6 +990,10 @@
     var pad = function (u, v, d) { var P = path.getPointAt(v), tg = path.getTangentAt(v), ny = Math.abs(tg.z), nz = tg.y, q = Math.abs(Math.sin(v * PI * 9)), bulge = d ? 0 : (v > 0.49 ? 0.003 : 0.016) * Math.pow(q, 0.5) * Math.sin(PI * Math.min(1, Math.max(0, u * 1.06 - 0.03))), k = bulge - d; return [(u - 0.5) * 0.62, P.y + ny * k, P.z + nz * k]; };
     var mk = function (v0, v1, mat, nv) { var sg = shellGeo(function (u, v, d) { return pad(u, v0 + (v1 - v0) * v, d); }, 10, nv, 0.075, [1, 2]); add(g, sg.skin, mat); add(g, sg.rim, mat); };
     mk(0, 0.47, M.leatherD(0x8a7e73), 34); mk(0.5, 1, le, 38);
+    // 座垫拉扣两排、靠背顶上一条卷边皮带、前腿之间一根酒红色横档（都按产品图）
+    var bt = M.leatherD(0x6f645b); [0.12, 0.3].forEach(function (v) { [0.26, 0.5, 0.74].forEach(function (u) { var q = pad(u, v, 0); add(g, new T.SphereGeometry(0.011, 10, 8), bt, q[0], q[1] - 0.004, q[2]).scale.y = 0.45; }); });
+    add(g, cyl(0.021, 0.021, 0.6, 14), M.leatherD(0x9a6a4a), 0.3, 0.75, -0.445, 0, 0, PI / 2);
+    add(g, rbox(0.72, 0.024, 0.028, 0.01, 0.006), M.plain(0x5e2e2a, 0.5), 0, 0.075, 0.395);
     parts(g).seats = [{ x: 0, z: 0.08, y: 0.42, face: 0 }]; return g;
   }
   function desk(kind) {
@@ -982,7 +1005,7 @@
       lamp(g, -0.45, 0.75, -0.1, 1); books(g, 0.2, 0.755, -0.05, 0.1); potPlant(g, 0.52, 0.75, -0.16, 0.9);
     } else { // 23 方案一 S1247-48：1400 × 700 × 750，马鞍皮台面一端下折，黑色钢架
       var col = 0xa8703f, le = M.leather(col), bl = M.plain(0x1c1a19, 0.5);
-      add(g, rbox(1.4, 0.03, 0.7, 0.02, 0.008), le, 0, 0.72, 0); var tp = leatherTop(1.4, 0.7, col); tp.position.y = 0.7512; g.add(tp); add(g, rbox(0.03, 0.34, 0.7, 0.012, 0.008), le, -0.7, 0.41, 0);
+      add(g, rbox(1.4, 0.03, 0.7, 0.02, 0.008), le, 0, 0.72, 0); var tp = leatherTop(1.4, 0.7, col); tp.position.y = 0.7512; g.add(tp); add(g, rbox(0.03, 0.34, 0.7, 0.012, 0.008), le, -0.7, 0.41, 0); add(g, rbox(0.03, 0.34, 0.7, 0.012, 0.008), le, 0.7, 0.41, 0);
       [-0.58, 0.62].forEach(function (x) { [-0.31, 0.31].forEach(function (z) { add(g, box(0.028, 0.72, 0.028), bl, x, 0, z); }); add(g, box(0.028, 0.028, 0.62), bl, x, 0, 0); add(g, box(0.028, 0.028, 0.62), bl, x, 0.692, 0); });
       add(g, box(1.2, 0.028, 0.028), bl, 0.02, 0.692, -0.31); add(g, box(1.2, 0.028, 0.028), bl, 0.02, 0, -0.31);
       var c2 = chairShell(0x9c6238); c2.position.set(0.12, 0, 0.72); c2.rotation.y = PI; g.add(c2); parts(g).seats = [{ x: 0.12, z: 0.72, y: 0.49, face: PI }];
@@ -1083,7 +1106,7 @@
     'bed-char': { name: '深灰低台软床 + 竖纹床头柜', cat: '床', w: 3.44, d: 2.5, col: [[0, 0.02, 2.15, 2.4], [-1.46, -0.9, 0.5, 0.5], [1.46, -0.9, 0.5, 0.5]], size: '1.8 米床，约 2150 × 2300 × 950 mm', desc: '23 户型卧室 2。深灰褐低台床，双片靠包床头，竖纹圆柱床头柜。', ref: '23s2-bed', build: function () { return bed('char'); } },
     'con-walnut': { name: '胡桃板面玄关台', cat: '玄关台', w: 1.2, d: 0.35, size: S(1200, 350, 850), desc: '23 户型方案二。胡桃原木边台面，白色雕塑感石脚。', ref: '23s2-entry', build: function () { return consoleT('walnut'); } },
     'con-marble': { name: '石纹台面玄关台', cat: '玄关台', w: 1.2, d: 0.35, size: S(1200, 350, 850), desc: '23 户型方案一。白金石纹台面，香槟金弧形金属脚。', ref: '23s1-entry', build: function () { return consoleT('marble'); } },
-    'armchair': { name: '胡桃框架休闲椅', cat: '单椅与配件', w: 0.8, d: 0.9, size: S(800, 900, 750), desc: '23 户型电视墙旁的单椅。胡桃实木框，驼色皮座垫，编织棕皮靠背。', ref: '23s1-tv', build: function () { return exact(armchair(), 0.8 / 0.795, 0.75 / 0.77, 0.9 / 0.923); } },
+    'armchair': { name: '胡桃框架休闲椅', cat: '单椅与配件', w: 0.8, d: 0.9, size: S(800, 900, 750), desc: '23 户型电视墙旁的单椅。胡桃实木框，灰褐色拉扣皮座垫，酒红色编织靠背。', ref: '23s1-tv', build: function () { return exact(armchair(), 0.8 / 0.795, 0.75 / 0.77, 0.9 / 0.923); } },
     'plinth': { name: '洞石展台 + 雕塑', cat: '单椅与配件', w: 0.36, d: 0.36, size: S(340, 340, 750), desc: '沙发端头的洞石方台和摆件。', ref: '23s1-sofa', build: plinth },
     'floorlamp': { name: '古铜落地灯', cat: '单椅与配件', w: 0.4, d: 0.4, size: '约 Ø400 × 1650 mm', desc: '半球灯罩落地灯，可以开关。', ref: '18-dining1', build: floorlamp },
     'deco-pampas': { name: '蒲苇落地瓶', cat: '单椅与配件', w: 0.45, d: 0.45, size: '约 高 1600 mm', desc: '落地陶瓶里插一把蒲苇。', build: pampas },
