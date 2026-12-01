@@ -48,7 +48,7 @@
     ['椭圆餐桌 + 4 把布艺椅', 'Oval dining table + 4 upholstered chairs', 'طاولة طعام بيضاوية + 4 كراسي منجّدة'], ['古铜落地灯', 'Bronze floor lamp', 'مصباح أرضي برونزي'], ['橄榄树盆栽', 'Potted olive tree', 'شجرة زيتون في حوض'],
     ['藤编阳台椅', 'Rattan balcony chair', 'كرسي شرفة من الروطان'], ['藤编阳台扶手椅', 'Rattan balcony armchair', 'كرسي شرفة بذراعين من الروطان'], ['圆形阳台茶几', 'Round balcony table', 'طاولة شرفة دائرية'], ['椭圆木面阳台茶几', 'Oval wood balcony table', 'طاولة شرفة بيضاوية خشبية'],
     ['洞石展台 + 雕塑', 'Travertine plinth + sculpture', 'قاعدة ترافرتين + منحوتة'], ['灰米地毯 3.6 × 3.0', 'Greige rug 3.6 × 3.0 m', 'سجادة رمادية بيج 3.6 × 3.0 م'], ['米色地毯 3.4 × 2.3', 'Beige rug 3.4 × 2.3 m', 'سجادة بيج 3.4 × 2.3 م'], ['圆形地毯 Ø2.4', 'Round rug Ø2.4 m', 'سجادة دائرية Ø2.4 م'],
-    ['通顶旋转书架', 'Floor-to-ceiling rotating bookshelf', 'رف كتب دوّار من الأرض إلى السقف'], ['弧形圈绒沙发', 'Curved bouclé sofa', 'أريكة بوكليه منحنية'], ['双瓣圆扶手沙发', 'Two-lobe sofa with rounded arms', 'أريكة بفصّين ومساند دائرية'],
+    ['通顶旋转书架', 'Floor-to-ceiling rotating bookshelf', 'رف كتب دوّار من الأرض إلى السقف'], ['圆肩直排沙发', 'Straight sofa with rounded shoulders', 'أريكة مستقيمة بأكتاف مستديرة'], ['双瓣圆扶手沙发', 'Two-lobe sofa with rounded arms', 'أريكة بفصّين ومساند دائرية'],
     ['双瓣圈绒沙发', 'Two-lobe bouclé sofa', 'أريكة بوكليه بفصّين'], ['直排三人位沙发', 'Straight three-seat sofa', 'أريكة مستقيمة بثلاثة مقاعد'], ['拉扣模块沙发（带贵妃位）', 'Tufted modular sofa with chaise', 'أريكة معيارية منجّدة مع شيزلونج'],
     ['壁挂电视', 'Wall-mounted TV', 'تلفاز معلّق'], ['黑色长台电视柜', 'Black bench TV cabinet', 'خزانة تلفاز بقاعدة سوداء'], ['悬浮米色电视柜', 'Floating beige TV cabinet', 'خزانة تلفاز بيج معلّقة'], ['胡桃开放格电视柜', 'Walnut open-shelf TV cabinet', 'خزانة تلفاز من الجوز برفوف مفتوحة'],
     // ---- 家具说明（按句）
@@ -85,7 +85,7 @@
     ['洞石圆台面，三只竖纹圆柱木脚', 'Round travertine top on three fluted wood columns', 'سطح دائري من الترافرتين على ثلاثة أعمدة خشبية مضلّعة'], ['胡桃实木框，灰米色皮座垫，锈红色绗缝靠垫', 'Solid walnut frame, greige leather seat cushion, rust quilted back cushion', 'هيكل من خشب الجوز، وسادة مقعد جلدية بلون رمادي بيج، ووسادة ظهر مبطّنة بلون صدئي'],
     ['蝴蝶弧形软床 + 圆床头柜', 'Butterfly curved bed + round bedside tables', 'سرير منحنٍ بطراز الفراشة + كومودينو دائري'], ['床头向两侧弧形环抱，奶白圈绒，圆形三抽床头柜', 'Headboard curving round both sides, cream bouclé, round three-drawer bedside tables', 'لوح رأس ينحني حول الجانبين، بوكليه كريمي، كومودينو دائري بثلاثة أدراج'],
     ['书房窗边的胡桃旋转书架，立柱从地面顶到天花', 'Walnut rotating bookshelf by the study window, floor to ceiling', 'رف كتب دوّار من الجوز بجانب نافذة المكتب من الأرض إلى السقف'],
-    ['整体弧形，奶白圈绒，圆肩扶手', 'Curved sofa in cream bouclé with rounded arms', 'أريكة منحنية من البوكليه الكريمي بمساند دائرية'],
+    ['直排，圆肩扶手和靠背连成一圈，通长圆胖坐垫，米灰粗纺面料', 'Straight sofa; rounded arms and back wrap around as one shell, one long plump seat cushion, grey-beige textured weave', 'أريكة مستقيمة؛ المساند المستديرة والظهر يلتفّان كهيكل واحد، مع وسادة جلوس واحدة ممتلئة بطول الأريكة، بقماش منسوج رمادي مائل للبيج'],
     ['双瓣座面，两端大圆扶手，奶白圈绒，配灰绿靠包', 'Two-lobe seat with large rounded arms in cream bouclé, sage cushions', 'مقعد بفصّين ومساند دائرية كبيرة من البوكليه الكريمي مع وسائد خضراء رمادية'],
     ['双瓣圆弧，奶白圈绒', 'Two-lobe curved sofa in cream bouclé', 'أريكة منحنية بفصّين من البوكليه الكريمي'],
     ['方扶手直排，米灰肌理面料，四只松软靠包', 'Straight sofa with square arms in greige textured fabric, four loose cushions', 'أريكة مستقيمة بمساند مربعة وقماش رمادي بيج مع أربع وسائد'],
