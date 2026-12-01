@@ -1149,6 +1149,7 @@
       '  float l = dot(col, vec3(0.2126, 0.7152, 0.0722));',
       '  col += vec3(0.012, 0.005, -0.010) * smoothstep(0.5, 1.0, l) + vec3(-0.006, 0.0, 0.010) * (1.0 - smoothstep(0.0, 0.4, l));',
       '  col = mix(vec3(l), col, 1.05);',
+      '  col *= vec3(1.03, 0.992, 0.968);',
       '  vec2 d = vUv - 0.5; col *= mix(0.84, 1.0, smoothstep(0.80, 0.18, dot(d, d) * 1.9));',
       '  col += (h(vUv * res + time * 61.0) - 0.5) * 0.014;',
       '  gl_FragColor = vec4(col, c.a);',
