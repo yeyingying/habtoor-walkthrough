@@ -102,10 +102,10 @@
   var boucleT = null, weaveT = null;
   function boucleTex() { // 圈绒：一粒粒毛圈，缝隙偏暗
     if (boucleT) return boucleT; var s = 512, c = document.createElement('canvas'); c.width = c.height = s; var g = c.getContext('2d'), r = rng(77), i, k;
-    g.fillStyle = '#cfc8bc'; g.fillRect(0, 0, s, s);
-    for (i = 0; i < 3400; i++) { var x = r() * s, y = r() * s, rad = 5 + r() * 6, sh = 232 + Math.floor(r() * 23);
+    g.fillStyle = '#bcb4a7'; g.fillRect(0, 0, s, s);
+    for (i = 0; i < 3400; i++) { var x = r() * s, y = r() * s, rad = 5 + r() * 6, sh = 220 + Math.floor(r() * 35);
       for (k = 0; k < 4; k++) { var px = x + (k & 1 ? (x < s / 2 ? s : -s) : 0), py = y + (k & 2 ? (y < s / 2 ? s : -s) : 0); if (px < -12 || px > s + 12 || py < -12 || py > s + 12) continue;
-        var gr = g.createRadialGradient(px - rad * 0.25, py - rad * 0.25, 0.5, px, py, rad); gr.addColorStop(0, 'rgba(' + sh + ',' + sh + ',' + (sh - 3) + ',1)'); gr.addColorStop(0.7, 'rgba(' + (sh - 14) + ',' + (sh - 16) + ',' + (sh - 22) + ',0.95)'); gr.addColorStop(1, 'rgba(190,182,170,0)'); g.fillStyle = gr; g.beginPath(); g.arc(px, py, rad, 0, 6.3); g.fill(); } }
+        var gr = g.createRadialGradient(px - rad * 0.25, py - rad * 0.25, 0.5, px, py, rad); gr.addColorStop(0, 'rgba(' + sh + ',' + sh + ',' + (sh - 3) + ',1)'); gr.addColorStop(0.7, 'rgba(' + (sh - 24) + ',' + (sh - 27) + ',' + (sh - 34) + ',0.95)'); gr.addColorStop(1, 'rgba(160,151,138,0)'); g.fillStyle = gr; g.beginPath(); g.arc(px, py, rad, 0, 6.3); g.fill(); } }
     boucleT = new T.CanvasTexture(c); boucleT.wrapS = boucleT.wrapT = T.RepeatWrapping; boucleT.repeat.set(5, 5); boucleT.encoding = T.sRGBEncoding; boucleT.anisotropy = 8; return boucleT;
   }
   function weaveTex() { // 平纹织物：经纬线
@@ -124,10 +124,17 @@
       if (hz) g.fillRect(x, y + 2, q, q - 4); else g.fillRect(x + 2, y, q - 4, q); }
     basketT = new T.CanvasTexture(c); basketT.wrapS = basketT.wrapT = T.RepeatWrapping; basketT.repeat.set(2.2, 1.6); basketT.encoding = T.sRGBEncoding; basketT.anisotropy = 8; return basketT;
   }
+  // 布料的绒面感：视线越贴着布面，绒毛散射越亮。给圈绒、平纹、针织、丝绒用
+  function cloth(m, a) {
+    if (m.userData.cloth) return m; m.userData.cloth = a;
+    m.onBeforeCompile = function (sh) { sh.fragmentShader = sh.fragmentShader.replace('gl_FragColor = vec4( outgoingLight, diffuseColor.a );', 'float hbtFz = pow(1.0 - saturate(dot(normal, normalize(vViewPosition))), 2.4);\n\toutgoingLight += (reflectedLight.indirectDiffuse + reflectedLight.directDiffuse * 0.55) * hbtFz * ' + a.toFixed(2) + ';\n\tgl_FragColor = vec4( outgoingLight, diffuseColor.a );'); };
+    m.customProgramCacheKey = function () { return 'cloth' + a; }; return m;
+  }
   function std(key, o) { if (matC[key]) return matC[key]; ['color', 'emissive'].forEach(function (k) { if (typeof o[k] === 'number') o[k] = lin(o[k]); }); return (matC[key] = new T.MeshStandardMaterial(o)); }
   var M = {
-    boucle: function (c) { return std('bo' + c, { color: c, roughness: 1, map: boucleTex(), bumpMap: boucleTex(), bumpScale: 0.02 }); },
-    fabric: function (c) { return std('fa' + c, { color: c, roughness: 0.95, map: weaveTex(), bumpMap: weaveTex(), bumpScale: 0.005 }); },
+    boucle: function (c) { return cloth(std('bo' + c, { color: c, roughness: 1, map: boucleTex(), bumpMap: boucleTex(), bumpScale: 0.026 }), 0.42); },
+    velvet: function (c) { return cloth(std('vel' + c, { color: c, roughness: 0.82, bumpMap: weaveTex(), bumpScale: 0.002 }), 1.1); },
+    fabric: function (c) { return cloth(std('fa' + c, { color: c, roughness: 0.95, map: weaveTex(), bumpMap: weaveTex(), bumpScale: 0.005 }), 0.35); },
     basket: function (c) { return std('bk' + c, { color: c, roughness: 0.6, map: basketTex(), bumpMap: basketTex(), bumpScale: 0.012, side: T.DoubleSide }); },
     leather: function (c) { return std('le' + c, { color: c, roughness: 0.55, bumpMap: noiseTex(), bumpScale: 0.0015 }); },
     lacquer: function (c, r) { return std('la' + c + (r || ''), { color: c, roughness: r || 0.45 }); },
@@ -193,6 +200,7 @@
       var hs = Math.max(0, p[5] - Math.max(p[4], p[6])), yc = dy < -hs ? -hs : dy > hs ? hs : dy, f = p[7] + (1 - p[7]) * (hs ? (yc + hs) / (2 * hs) : 1), ax = p[4] * f, az = p[6] * f, ac = (ax + az) / 2, ey = dy - yc;
       return (Math.sqrt(dx * dx / (ax * ax) + ey * ey / (ac * ac) + dz * dz / (az * az)) - 1) * Math.min(ax, az);
     }
+    if (t === 't') { qx = Math.abs(dx) - p[4] + p[7]; qy = Math.abs(dy) - p[5] + p[7]; a = Math.max(qx, 0); b = Math.max(qy, 0); return Math.max(Math.sqrt(a * a + b * b) + Math.min(Math.max(qx, qy), 0) - p[7], Math.abs(dz) - p[6]); } // [t, cx,cy,cz, hx,hy,hz, r]：搭在扶手上的毯子
     if (t === 'b') { // [b, cx,cy,cz, hx,hy,hz, r, k, tilt]
       if (p[9]) { var c = Math.cos(p[9]), sn = Math.sin(p[9]), ty = dy * c + dz * sn; dz = -dy * sn + dz * c; dy = ty; }
       qx = Math.abs(dx) - p[4] + p[7]; qy = Math.abs(dy) - p[5] + p[7]; qz = Math.abs(dz) - p[6] + p[7];
@@ -206,7 +214,7 @@
     return Math.sqrt(a0 * a0 + b0 * b0) + Math.min(Math.max(a, b), 0) - p[8];
   }
   function sdfMesh(prims, o) {
-    o = o || {}; var cell = o.cell || 0.03, bend = o.bend || 0, mn = [1e9, 1e9, 1e9], mx = [-1e9, -1e9, -1e9], i, j, k, n, P;
+    o = o || {}; var cell = o.cell || 0.03, bend = o.bend || 0, lump = o.lump || 0, lf = o.lf || 7, mn = [1e9, 1e9, 1e9], mx = [-1e9, -1e9, -1e9], i, j, k, n, P;
     for (i = 0; i < prims.length; i++) { P = prims[i]; var pad = (P[0] === 'b' && P[9] ? 0.14 : 0.02) + cell * 2; for (j = 0; j < 3; j++) { mn[j] = Math.min(mn[j], P[1 + j] - P[4 + j] - pad); mx[j] = Math.max(mx[j], P[1 + j] + P[4 + j] + pad); } }
     if (bend) { var xm = Math.max(Math.abs(mn[0]), Math.abs(mx[0])); if (bend > 0) mx[2] += bend * xm * xm; else mn[2] += bend * xm * xm; }
     var nx = Math.ceil((mx[0] - mn[0]) / cell) + 1, ny = Math.ceil((mx[1] - mn[1]) / cell) + 1, nz = Math.ceil((mx[2] - mn[2]) / cell) + 1, sy = nx, sz = nx * ny; n = nx * ny * nz;
@@ -214,6 +222,7 @@
     for (k = 0; k < nz; k++) for (j = 0; j < ny; j++) for (i = 0; i < nx; i++) {
       x = mn[0] + i * cell; y = mn[1] + j * cell; z = mn[2] + k * cell - bend * x * x; d = 1e9;
       for (var q = 0; q < np; q++) d = smin(d, primD(prims[q], x, y, z), ks[q]);
+      if (lump) d += lump * (Math.sin(x * lf + 1.3) * Math.sin(y * lf * 1.31 + 0.7) * Math.sin(z * lf * 1.17 + 2.1) + 0.5 * Math.sin(x * lf * 2.3 + z * lf * 1.7) * Math.sin(y * lf * 2.1 + x * lf * 0.6));
       val[id++] = d;
     }
     var vid = new Int32Array(n).fill(-1), pos = [], tri = [], off = [0, 1, sy, sy + 1, sz, sz + 1, sz + sy, sz + sy + 1];
@@ -253,15 +262,23 @@
 
   // ---------- 小摆件 ----------
   function bedPillow(g, c, x, y, z, w, tilt) { var h = w * 0.3, pm = c === 0xf4efe6 ? M.linen(c) : M.fabric(c); return soft(g, 'bpil' + w, [['b', 0, h, 0, w / 2 - 0.02, h - 0.02, 0.045, 0.06, 0], ['e', 0, h, 0, w * 0.43, h * 0.86, 0.1, 0.09]], pm, { cell: 0.02 }, x, y - w * 0.4, z, tilt || -0.5, 0); }
-  function pillow(g, c, x, y, z, w, tilt, ry) { w = w || 0.5; var h = w * 0.43, pm = c === 0xf4efe6 ? M.linen(c) : M.fabric(c); return soft(g, 'pil' + w, [['b', 0, h, 0, w / 2, h, 0.05, 0.05, 0], ['e', 0, h, 0, w * 0.36, w * 0.31, 0.095, 0.09]], pm, { cell: 0.02 }, x, y - w * 0.4, z, tilt || -0.25, ry || 0); }
+  function pillow(g, c, x, y, z, w, tilt, ry, kind) { w = w || 0.5; var h = w * 0.46, pm = kind ? M[kind](c) : c === 0xf4efe6 ? M.linen(c) : M.fabric(c); return soft(g, 'pilL' + w, [['b', 0, h, 0, w / 2 - 0.02, h - 0.02, 0.014, 0.02, 0], ['e', 0, h, 0, w * 0.37, h * 0.76, 0.1, 0.12]], pm, { cell: 0.018, lump: 0.003, lf: 11 }, x, y - w * 0.4, z, tilt || -0.25, ry || 0); }
+  // 搭在沙发扶手上的针织毯：一条带子裹过扶手，里侧铺到坐垫上一截，外侧垂下去带流苏
+  function sofaThrow(g, c, key, band, spill, o) {
+    var kn = M.knit(c), i, n = 15, s = band[1] > 0 ? 1 : -1, xo = band[1] + s * (band[4] - 0.006), yb = band[2] - band[5], B = (o && o.bend) || 0;
+    soft(g, key, [band, spill, ['e', spill[1], spill[2] + 0.012, spill[3] - spill[6] * 0.35, spill[4] * 0.9, 0.02, 0.05, 0.04], ['e', spill[1] + s * 0.03, spill[2] + 0.012, spill[3] + spill[6] * 0.4, spill[4] * 0.8, 0.018, 0.045, 0.04]], kn, { cell: 0.016, lump: 0.006, lf: 23, bend: B });
+    for (i = 0; i < n; i++) add(g, box(0.008, 0.05, 0.008), kn, xo, yb - 0.045, band[3] - band[6] + 0.02 + i * (band[6] * 2 - 0.04) / (n - 1) + B * xo * xo);
+  }
+
   function books(g, x, y, z, ry) { add(g, box(0.26, 0.03, 0.19), M.plain(0x2e2a26, 0.6), x, y, z, 0, ry || 0.2); add(g, box(0.22, 0.025, 0.16), M.plain(0xd9cdb8, 0.6), x, y + 0.03, z, 0, (ry || 0.2) - 0.25); }
   // ---------- 沙发 ----------
   function sofaArc() { // 18 方案三沙发，按清单产品图：直排，靠背分左右两段、和扶手等高连成一圈圆壳，一条通长的圆胖坐垫探出扶手前沿，底下内收的深色底座
     var g = grp(), bo = M.boucle(0xcdc8be), L = 3.35, hb = L / 4 - 0.15;
-    soft(g, 'sofaShell3', [['p', -(hb + 0.025), 0.39, -0.37, hb, 0.31, 0.14, 0.12, 0.1, 0], ['p', hb + 0.025, 0.39, -0.37, hb, 0.31, 0.14, 0.12, 0.1, 0], ['p', -(L / 2 - 0.15), 0.39, -0.045, 0.15, 0.31, 0.465, 0.15, 0.13, 0.09], ['p', L / 2 - 0.15, 0.39, -0.045, 0.15, 0.31, 0.465, 0.15, 0.13, 0.09]], bo, { cell: 0.028 });
-    soft(g, 'sofaSeat3', [['p', 0, 0.3, 0.115, L / 2 - 0.17, 0.14, 0.395, 0.22, 0.13, 0]], bo, { cell: 0.028 });
+    soft(g, 'sofaShell4', [['p', -(hb + 0.025), 0.39, -0.37, hb, 0.31, 0.14, 0.12, 0.1, 0], ['p', hb + 0.025, 0.39, -0.37, hb, 0.31, 0.14, 0.12, 0.1, 0], ['p', -(L / 2 - 0.15), 0.39, -0.045, 0.15, 0.31, 0.465, 0.15, 0.13, 0.09], ['p', L / 2 - 0.15, 0.39, -0.045, 0.15, 0.31, 0.465, 0.15, 0.13, 0.09]], bo, { cell: 0.028, lump: 0.005, lf: 6 });
+    soft(g, 'sofaSeat4', [['p', 0, 0.3, 0.115, L / 2 - 0.17, 0.14, 0.395, 0.22, 0.13, 0]], bo, { cell: 0.028, lump: 0.007, lf: 4.6 });
     add(g, rbox(L - 0.5, 0.1, 0.66, 0.08, 0.01), M.plain(0x2a2623, 0.6), 0, 0, -0.02);
-    pillow(g, 0xc9c3b8, -0.82, 0.74, -0.12, 0.46, -0.22);
+    pillow(g, 0xcdc8be, -1.04, 0.655, -0.1, 0.52, -0.22, 0.14, 'boucle'); pillow(g, 0x8a8276, -0.62, 0.62, -0.04, 0.44, -0.32, -0.2, 'knit'); pillow(g, 0xb7a892, 0.9, 0.64, -0.08, 0.48, -0.24, -0.12, 'fabric');
+    sofaThrow(g, 0x8f867a, 'thrArc', ['t', L / 2 - 0.15, 0.45, 0.05, 0.172, 0.275, 0.2, 0.15], ['b', 1.2, 0.452, 0.05, 0.19, 0.016, 0.2, 0.014, 0.03]);
     parts(g).seats = [-1.0, 0, 1.0].map(function (x) { return { x: x, z: 0.2, y: 0.44, face: 0 }; }); return g; // 3350 × 1020 × 700
   }
   function sofaLobe(L, tone, accent) { tone = tone || 0xebe7e0; // 双瓣大圆扶手圈绒沙发（18 沙发2 / 23 沙发1）
@@ -270,9 +287,9 @@
       pr.push(['p', s * (q - 0.17), 0.415, 0.12, q - 0.25, 0.055, 0.31, 0.2, 0.05, 0.06], ['b', s * (q - 0.01), 0.5, -0.29, q - 0.02, 0.225, 0.18, 0.17, 0.035], ['b', s * (L / 2 - 0.21), 0.45, -0.01, 0.2, 0.225, 0.47, 0.19, 0.06]); // 靠背是贯通全长的一条矮圆背，两端是略低一点的大圆角扶手
     });
     [-1, 1].forEach(function (s) { pr.push(['e', s * (q - 0.17), 0.45, 0.13, q - 0.36, 0.045, 0.27, 0.05]); });
-    soft(g, 'sofaLobe5' + L, pr, bo, { cell: 0.03, bend: B });
-    tube(g, M.fabric(0xcfc6b6), [0, 0.435, 0.4], [0, 0.435, -0.14], 0.006); tube(g, M.fabric(0xcfc6b6), [0, 0.435, -0.14], [0, 0.7, -0.3], 0.006);
-    [[0xe9e0cf, -q - 0.25, 0.62, -0.1, 0.5], [accent || 0x6e3a1a, -q + 0.15, 0.58, -0.02, 0.42, -0.4], [accent || 0xbcaa92, q - 0.2, 0.6, -0.04, 0.42], [0xe9e0cf, q + 0.25, 0.62, -0.1, 0.5]].forEach(function (p) { pillow(g, p[0], p[1], p[2], p[3] + B * p[1] * p[1], p[4], p[5]); });
+    soft(g, 'sofaLobe6' + L, pr, bo, { cell: 0.03, bend: B, lump: 0.005, lf: 6 });
+    [[tone, -q - 0.2, 0.63, -0.1, 0.52, -0.24, 0.16, 'boucle'], [accent || 0x6e3a1a, -q + 0.2, 0.6, -0.0, 0.42, -0.36, -0.22, 'velvet'], [accent || 0xbcaa92, q - 0.22, 0.6, -0.03, 0.44, -0.3, 0.18, 'knit'], [tone, q + 0.22, 0.63, -0.1, 0.52, -0.24, -0.12, 'boucle']].forEach(function (p) { pillow(g, p[0], p[1], p[2], p[3] + B * p[1] * p[1], p[4], p[5], p[6], p[7]); });
+    sofaThrow(g, accent ? 0xb3a58f : 0xa98f72, 'thrLobe' + L, ['t', -(L / 2 - 0.21), 0.45, 0.06, 0.222, 0.247, 0.19, 0.21], ['b', -(L / 2 - 0.58), 0.484, 0.06, 0.17, 0.016, 0.19, 0.014, 0.03], { bend: B });
     parts(g).seats = [-q, q].map(function (x) { return { x: x, z: 0.22, y: 0.5, face: 0 }; });
     return g;
   }
@@ -287,10 +304,11 @@
     }
     [-1, 1].forEach(function (s) { pr.push(['b', s * (L / 2 - 0.125), 0.28, 0, 0.125, 0.25, D / 2, 0.06, 0.02]); });
     var cwid = mw + 0.25, cxc = -L / 2 + cwid / 2; pr.push(['b', cxc, 0.13, D / 2 + 0.19, cwid / 2, 0.1, 0.19, 0.05, 0]); [-1, 1].forEach(function (k) { pr.push(['b', cxc + k * cwid / 4, 0.32, D / 2 + 0.17, cwid / 4 - 0.002, 0.11, 0.19, 0.075, 0.03]); }); // 贵妃位：总进深 1400
-    soft(g, 'sofaTuft2', pr, f, { cell: 0.028 });
+    soft(g, 'sofaTuft3', pr, f, { cell: 0.028, lump: 0.004, lf: 6 });
     var btn = M.fabric(0xb9aa92); for (i = 0; i < n; i++) { var bx = -L / 2 + 0.25 + mw * (i + 0.5); add(g, ell(0.016, 0.006, 0.016), btn, bx, 0.418, 0.118); add(g, ell(0.016, 0.016, 0.006), btn, bx, 0.59, -0.292); }
-    pillow(g, 0xe9e0cf, -1.15, 0.66, -0.2, 0.5); pillow(g, 0xb39f86, -0.75, 0.63, -0.15, 0.42); pillow(g, 0x6a3819, 0, 0.63, -0.16, 0.44);
-    pillow(g, 0xb39f86, 0.8, 0.63, -0.15, 0.42); pillow(g, 0xe9e0cf, 1.15, 0.66, -0.2, 0.5);
+    pillow(g, 0xd2ccc3, -1.15, 0.66, -0.2, 0.52, -0.24, 0.14, 'boucle'); pillow(g, 0xb39f86, -0.72, 0.63, -0.13, 0.42, -0.32, -0.2, 'fabric'); pillow(g, 0x6a3819, 0.05, 0.63, -0.15, 0.44, -0.28, 0.12, 'velvet');
+    pillow(g, 0xb39f86, 0.62, 0.63, -0.13, 0.42, -0.3, -0.15, 'knit'); pillow(g, 0xd2ccc3, 1.02, 0.66, -0.2, 0.52, -0.24, -0.1, 'boucle');
+    sofaThrow(g, 0xa98f72, 'thrTuft', ['t', L / 2 - 0.125, 0.33, 0.12, 0.147, 0.225, 0.2, 0.08], ['b', 1.2, 0.442, 0.12, 0.17, 0.016, 0.2, 0.014, 0.03]);
     parts(g).seats = [-1.1, 0, 1.1].map(function (x) { return { x: x, z: 0.15, y: 0.46, face: 0 }; });
     return g;
   }
@@ -571,9 +589,11 @@
     var c = 0xd4d0cb, g = grp(), fb = M.boucle(c), L = 3.0, D = 1.0, pr = [['b', 0, 0.2, 0, L / 2, 0.13, D / 2, 0.05, 0], ['b', 0, 0.42, -D / 2 + 0.1, L / 2, 0.26, 0.1, 0.06, 0.02]];
     [-1, 1].forEach(function (s) { pr.push(['b', s * (L / 2 - 0.09), 0.36, 0, 0.09, 0.24, D / 2, 0.055, 0.02]); });
     pr.push(['b', 0, 0.4, 0.1, 1.3, 0.09, 0.38, 0.07, 0.025]);
-    soft(g, 'sofaTrack2', pr, fb, { cell: 0.028 });
+    soft(g, 'sofaTrack3', pr, fb, { cell: 0.028, lump: 0.005, lf: 6 });
     tube(g, M.fabric(0xc4bfb8), [-L / 2 + 0.22, 0.335, D / 2 - 0.006], [L / 2 - 0.22, 0.335, D / 2 - 0.006], 0.006); [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(function (s) { add(g, box(0.06, 0.07, 0.06), M.plain(0x2a2420, 0.5), s[0] * (L / 2 - 0.1), 0, s[1] * (D / 2 - 0.1)); });
-    [[-1.0, -0.2, 0.1], [-0.36, -0.17, -0.07], [0.36, -0.17, 0.06], [1.0, -0.2, -0.1]].forEach(function (q) { soft(g, 'pilBig3', [['b', 0, 0.25, 0, 0.31, 0.25, 0.06, 0.07, 0], ['e', 0, 0.25, 0, 0.26, 0.2, 0.135, 0.1]], fb, { cell: 0.022 }, q[0], 0.385, q[1], -0.2, q[2]); });
+    [[-1.0, -0.2, 0.1], [-0.36, -0.17, -0.07], [0.36, -0.17, 0.06], [1.0, -0.2, -0.1]].forEach(function (q) { soft(g, 'pilBig4', [['b', 0, 0.25, 0, 0.31, 0.25, 0.06, 0.07, 0], ['e', 0, 0.25, 0, 0.26, 0.2, 0.135, 0.1]], fb, { cell: 0.022, lump: 0.008, lf: 10 }, q[0], 0.385, q[1], -0.2, q[2]); });
+    pillow(g, 0x8f7a62, -0.72, 0.665, 0.07, 0.42, -0.34, 0.22, 'velvet'); pillow(g, 0x8c8478, 0.42, 0.665, 0.06, 0.42, -0.32, -0.16, 'knit');
+    sofaThrow(g, 0x9c8f7d, 'thrTrack', ['t', L / 2 - 0.09, 0.39, 0.12, 0.112, 0.235, 0.2, 0.075], ['b', 1.15, 0.5, 0.12, 0.18, 0.016, 0.2, 0.014, 0.03]);
     g.scale.set(1.1 * 3.3 / 3.317, 0.85, 1.02 * 1.02 / 1.033); parts(g).seats = [-0.95, 0, 0.95].map(function (x) { return { x: x, z: 0.2, y: 0.43, face: 0 }; }); return g; // 整体放到 3300 × 1020 × 700
   }
   function slabLeg(w, h, t, mat) { // 带椭圆镂空的板脚
@@ -805,8 +825,8 @@
     g.fillStyle = '#b9b2a6'; g.fillRect(0, 0, s, s); g.lineCap = 'round';
     for (y = -16; y < s + 16; y += 16) for (x = 0; x < s; x += 16) { [[x + 1, y, x + 7, y + 13, '#f4f1ea'], [x + 15, y, x + 9, y + 13, '#e2ded5']].forEach(function (q) { g.strokeStyle = q[4]; g.lineWidth = 6; g.beginPath(); g.moveTo(q[0], q[1]); g.lineTo(q[2], q[3]); g.stroke(); }); }
   }); }, 14); }
-  M.linen = function (c) { return std('linen' + c, { color: c, roughness: 0.96, map: linenTex(), bumpMap: linenTex(), bumpScale: 0.006 }); };
-  M.knit = function (c) { return std('knit' + c, { color: c, roughness: 1, map: knitTex(), bumpMap: knitTex(), bumpScale: 0.03 }); };
+  M.linen = function (c) { return cloth(std('linen' + c, { color: c, roughness: 0.96, map: linenTex(), bumpMap: linenTex(), bumpScale: 0.006 }), 0.3); };
+  M.knit = function (c) { return cloth(std('knit' + c, { color: c, roughness: 1, map: knitTex(), bumpMap: knitTex(), bumpScale: 0.03 }), 0.5); };
 
   // ---- 地毯：手工簇绒的感觉，整张一幅图案，高低绒做出浮雕 ----
   function rug(w, d, c, round, design) {
