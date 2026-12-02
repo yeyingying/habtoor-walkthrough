@@ -17,6 +17,8 @@
     ['需要联网加载 three.js，并且浏览器要支持 WebGL。请检查网络后刷新页面。', 'This needs an internet connection and a browser with WebGL. Check your connection and refresh the page.', 'يتطلب اتصالًا بالإنترنت ومتصفحًا يدعم WebGL. تحقق من الاتصال ثم حدّث الصفحة.'],
     ['这个浏览器没有开启 WebGL，换用 Chrome、Edge 或 Safari 打开。', 'WebGL is not enabled in this browser. Please open the page in Chrome, Edge or Safari.', 'WebGL غير مفعّل في هذا المتصفح. افتح الصفحة في Chrome أو Edge أو Safari.'],
     // ---- 互动
+    ['洗澡', 'Take a shower', 'استحمّ'], ['关水', 'Turn off the water', 'أغلق الماء'], ['开水龙头', 'Turn on the tap', 'افتح الصنبور'], ['关水龙头', 'Turn off the tap', 'أغلق الصنبور'], ['使用马桶', 'Use the toilet', 'استخدم المرحاض'], ['冲水起身', 'Flush and stand up', 'اسحب السيفون وانهض'],
+    ['淋浴间', 'Shower', 'الدش'], ['洗手台', 'Washbasin', 'حوض الغسيل'], ['厨房水槽', 'Kitchen sink', 'حوض المطبخ'], ['马桶', 'Toilet', 'المرحاض'],
     ['躺下', 'Lie down', 'استلقِ'], ['坐下', 'Sit', 'اجلس'], ['起身', 'Stand up', 'انهض'], ['查看', 'View', 'عرض'], ['详情', 'Details', 'التفاصيل'], ['移动', 'Move', 'تحريك'], ['转 90°', 'Rotate 90°', 'تدوير 90°'],
     ['关闭电视', 'TV off', 'أطفئ التلفاز'], ['打开电视', 'TV on', 'شغّل التلفاز'], ['关上柜门', 'Close doors', 'أغلق الأبواب'], ['打开柜门', 'Open doors', 'افتح الأبواب'], ['关灯', 'Light off', 'أطفئ الضوء'], ['开灯', 'Light on', 'أشعل الضوء'],
     ['这里在户型外面，放不下', 'That spot is outside the unit', 'هذا المكان خارج الوحدة'],
