@@ -827,7 +827,7 @@
     figMats.forEach(m => { m.transparent = a < 1 || m.userData.t0; m.opacity = a; });
   }
   function updateCamera(dt) {
-    { const F = window.HBT_DEBUG && window.HBT_DEBUG.free; if (F) { camera.up.set(0, 1, 0); camera.position.set(F[0], F[1], F[2]); camera.lookAt(F[3], F[4], F[5]); fig.root.visible = true; return; } }
+    { const F = window.HBT_DEBUG && window.HBT_DEBUG.free; if (F) { camera.up.set(0, 1, 0); camera.position.set(F[0], F[1], F[2]); camera.lookAt(F[3], F[4], F[5]); fig.root.visible = true; figAlpha(1); return; } }
     const headY = player.state === 'walk' ? 1.52 : player.state === 'sit' ? player.seatY + 0.72 : player.seatY + 0.35;
     const fx = Math.sin(camYaw), fz = Math.cos(camYaw);
     if (orbit()) {

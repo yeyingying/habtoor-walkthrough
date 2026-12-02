@@ -102,10 +102,10 @@
   var boucleT = null, weaveT = null;
   function boucleTex() { // 圈绒：一粒粒毛圈，缝隙偏暗
     if (boucleT) return boucleT; var s = 512, c = document.createElement('canvas'); c.width = c.height = s; var g = c.getContext('2d'), r = rng(77), i, k;
-    g.fillStyle = '#bcb4a7'; g.fillRect(0, 0, s, s);
-    for (i = 0; i < 3400; i++) { var x = r() * s, y = r() * s, rad = 5 + r() * 6, sh = 220 + Math.floor(r() * 35);
+    g.fillStyle = '#cac3b8'; g.fillRect(0, 0, s, s);
+    for (i = 0; i < 3400; i++) { var x = r() * s, y = r() * s, rad = 5 + r() * 6, sh = 232 + Math.floor(r() * 23);
       for (k = 0; k < 4; k++) { var px = x + (k & 1 ? (x < s / 2 ? s : -s) : 0), py = y + (k & 2 ? (y < s / 2 ? s : -s) : 0); if (px < -12 || px > s + 12 || py < -12 || py > s + 12) continue;
-        var gr = g.createRadialGradient(px - rad * 0.25, py - rad * 0.25, 0.5, px, py, rad); gr.addColorStop(0, 'rgba(' + sh + ',' + sh + ',' + (sh - 3) + ',1)'); gr.addColorStop(0.7, 'rgba(' + (sh - 24) + ',' + (sh - 27) + ',' + (sh - 34) + ',0.95)'); gr.addColorStop(1, 'rgba(160,151,138,0)'); g.fillStyle = gr; g.beginPath(); g.arc(px, py, rad, 0, 6.3); g.fill(); } }
+        var gr = g.createRadialGradient(px - rad * 0.25, py - rad * 0.25, 0.5, px, py, rad); gr.addColorStop(0, 'rgba(' + sh + ',' + sh + ',' + (sh - 3) + ',1)'); gr.addColorStop(0.7, 'rgba(' + (sh - 20) + ',' + (sh - 22) + ',' + (sh - 26) + ',0.95)'); gr.addColorStop(1, 'rgba(176,169,159,0)'); g.fillStyle = gr; g.beginPath(); g.arc(px, py, rad, 0, 6.3); g.fill(); } }
     boucleT = new T.CanvasTexture(c); boucleT.wrapS = boucleT.wrapT = T.RepeatWrapping; boucleT.repeat.set(5, 5); boucleT.encoding = T.sRGBEncoding; boucleT.anisotropy = 8; return boucleT;
   }
   function weaveTex() { // 平纹织物：经纬线
@@ -277,7 +277,7 @@
     soft(g, 'sofaShell4', [['p', -(hb + 0.025), 0.39, -0.37, hb, 0.31, 0.14, 0.12, 0.1, 0], ['p', hb + 0.025, 0.39, -0.37, hb, 0.31, 0.14, 0.12, 0.1, 0], ['p', -(L / 2 - 0.15), 0.39, -0.045, 0.15, 0.31, 0.465, 0.15, 0.13, 0.09], ['p', L / 2 - 0.15, 0.39, -0.045, 0.15, 0.31, 0.465, 0.15, 0.13, 0.09]], bo, { cell: 0.028, lump: 0.005, lf: 6 });
     soft(g, 'sofaSeat4', [['p', 0, 0.3, 0.115, L / 2 - 0.17, 0.14, 0.395, 0.22, 0.13, 0]], bo, { cell: 0.028, lump: 0.007, lf: 4.6 });
     add(g, rbox(L - 0.5, 0.1, 0.66, 0.08, 0.01), M.plain(0x2a2623, 0.6), 0, 0, -0.02);
-    pillow(g, 0xcdc8be, -1.04, 0.655, -0.1, 0.52, -0.22, 0.14, 'boucle'); pillow(g, 0x8a8276, -0.62, 0.62, -0.04, 0.44, -0.32, -0.2, 'knit'); pillow(g, 0xb7a892, 0.9, 0.64, -0.08, 0.48, -0.24, -0.12, 'fabric');
+    pillow(g, 0xcdc8be, -1.12, 0.655, -0.13, 0.52, -0.22, 0.14, 'boucle'); pillow(g, 0x8a8276, -0.5, 0.62, -0.04, 0.44, -0.32, -0.2, 'knit'); pillow(g, 0xb7a892, 0.5, 0.64, -0.08, 0.48, -0.24, -0.12, 'fabric');
     sofaThrow(g, 0x8f867a, 'thrArc', ['t', L / 2 - 0.15, 0.45, 0.05, 0.172, 0.275, 0.2, 0.15], ['b', 1.2, 0.452, 0.05, 0.19, 0.016, 0.2, 0.014, 0.03]);
     parts(g).seats = [-1.0, 0, 1.0].map(function (x) { return { x: x, z: 0.2, y: 0.44, face: 0 }; }); return g; // 3350 × 1020 × 700
   }
@@ -288,7 +288,7 @@
     });
     [-1, 1].forEach(function (s) { pr.push(['e', s * (q - 0.17), 0.45, 0.13, q - 0.36, 0.045, 0.27, 0.05]); });
     soft(g, 'sofaLobe6' + L, pr, bo, { cell: 0.03, bend: B, lump: 0.005, lf: 6 });
-    [[tone, -q - 0.2, 0.63, -0.1, 0.52, -0.24, 0.16, 'boucle'], [accent || 0x6e3a1a, -q + 0.2, 0.6, -0.0, 0.42, -0.36, -0.22, 'velvet'], [accent || 0xbcaa92, q - 0.22, 0.6, -0.03, 0.44, -0.3, 0.18, 'knit'], [tone, q + 0.22, 0.63, -0.1, 0.52, -0.24, -0.12, 'boucle']].forEach(function (p) { pillow(g, p[0], p[1], p[2], p[3] + B * p[1] * p[1], p[4], p[5], p[6], p[7]); });
+    [[tone, -q - 0.3, 0.63, -0.12, 0.52, -0.24, 0.16, 'boucle'], [accent || 0x6e3a1a, -q + 0.44, 0.6, -0.02, 0.42, -0.36, -0.22, 'velvet'], [accent || 0xbcaa92, q - 0.45, 0.6, -0.03, 0.44, -0.3, 0.18, 'knit'], [tone, q + 0.3, 0.63, -0.12, 0.52, -0.24, -0.12, 'boucle']].forEach(function (p) { pillow(g, p[0], p[1], p[2], p[3] + B * p[1] * p[1], p[4], p[5], p[6], p[7]); });
     sofaThrow(g, accent ? 0xb3a58f : 0xa98f72, 'thrLobe' + L, ['t', -(L / 2 - 0.21), 0.45, 0.06, 0.222, 0.247, 0.19, 0.21], ['b', -(L / 2 - 0.58), 0.484, 0.06, 0.17, 0.016, 0.19, 0.014, 0.03], { bend: B });
     parts(g).seats = [-q, q].map(function (x) { return { x: x, z: 0.22, y: 0.5, face: 0 }; });
     return g;
@@ -306,8 +306,8 @@
     var cwid = mw + 0.25, cxc = -L / 2 + cwid / 2; pr.push(['b', cxc, 0.13, D / 2 + 0.19, cwid / 2, 0.1, 0.19, 0.05, 0]); [-1, 1].forEach(function (k) { pr.push(['b', cxc + k * cwid / 4, 0.32, D / 2 + 0.17, cwid / 4 - 0.002, 0.11, 0.19, 0.075, 0.03]); }); // 贵妃位：总进深 1400
     soft(g, 'sofaTuft3', pr, f, { cell: 0.028, lump: 0.004, lf: 6 });
     var btn = M.fabric(0xb9aa92); for (i = 0; i < n; i++) { var bx = -L / 2 + 0.25 + mw * (i + 0.5); add(g, ell(0.016, 0.006, 0.016), btn, bx, 0.418, 0.118); add(g, ell(0.016, 0.016, 0.006), btn, bx, 0.59, -0.292); }
-    pillow(g, 0xd2ccc3, -1.15, 0.66, -0.2, 0.52, -0.24, 0.14, 'boucle'); pillow(g, 0xb39f86, -0.72, 0.63, -0.13, 0.42, -0.32, -0.2, 'fabric'); pillow(g, 0x6a3819, 0.05, 0.63, -0.15, 0.44, -0.28, 0.12, 'velvet');
-    pillow(g, 0xb39f86, 0.62, 0.63, -0.13, 0.42, -0.3, -0.15, 'knit'); pillow(g, 0xd2ccc3, 1.02, 0.66, -0.2, 0.52, -0.24, -0.1, 'boucle');
+    pillow(g, 0xd2ccc3, -1.15, 0.66, -0.2, 0.52, -0.24, 0.14, 'boucle'); pillow(g, 0xb39f86, -0.55, 0.63, -0.13, 0.42, -0.32, -0.2, 'fabric'); pillow(g, 0x6a3819, 0.55, 0.63, -0.15, 0.44, -0.28, 0.12, 'velvet');
+    pillow(g, 0xd2ccc3, 1.08, 0.66, -0.2, 0.52, -0.24, -0.1, 'boucle');
     sofaThrow(g, 0xa98f72, 'thrTuft', ['t', L / 2 - 0.125, 0.33, 0.12, 0.147, 0.225, 0.2, 0.08], ['b', 1.2, 0.442, 0.12, 0.17, 0.016, 0.2, 0.014, 0.03]);
     parts(g).seats = [-1.1, 0, 1.1].map(function (x) { return { x: x, z: 0.15, y: 0.46, face: 0 }; });
     return g;
@@ -592,7 +592,7 @@
     soft(g, 'sofaTrack3', pr, fb, { cell: 0.028, lump: 0.005, lf: 6 });
     tube(g, M.fabric(0xc4bfb8), [-L / 2 + 0.22, 0.335, D / 2 - 0.006], [L / 2 - 0.22, 0.335, D / 2 - 0.006], 0.006); [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(function (s) { add(g, box(0.06, 0.07, 0.06), M.plain(0x2a2420, 0.5), s[0] * (L / 2 - 0.1), 0, s[1] * (D / 2 - 0.1)); });
     [[-1.0, -0.2, 0.1], [-0.36, -0.17, -0.07], [0.36, -0.17, 0.06], [1.0, -0.2, -0.1]].forEach(function (q) { soft(g, 'pilBig4', [['b', 0, 0.25, 0, 0.31, 0.25, 0.06, 0.07, 0], ['e', 0, 0.25, 0, 0.26, 0.2, 0.135, 0.1]], fb, { cell: 0.022, lump: 0.008, lf: 10 }, q[0], 0.385, q[1], -0.2, q[2]); });
-    pillow(g, 0x8f7a62, -0.72, 0.665, 0.07, 0.42, -0.34, 0.22, 'velvet'); pillow(g, 0x8c8478, 0.42, 0.665, 0.06, 0.42, -0.32, -0.16, 'knit');
+    pillow(g, 0x8f7a62, -0.48, 0.665, 0.07, 0.42, -0.34, 0.22, 'velvet'); pillow(g, 0x8c8478, 0.48, 0.665, 0.06, 0.42, -0.32, -0.16, 'knit');
     sofaThrow(g, 0x9c8f7d, 'thrTrack', ['t', L / 2 - 0.09, 0.39, 0.12, 0.112, 0.235, 0.2, 0.075], ['b', 1.15, 0.5, 0.12, 0.18, 0.016, 0.2, 0.014, 0.03]);
     g.scale.set(1.1 * 3.3 / 3.317, 0.85, 1.02 * 1.02 / 1.033); parts(g).seats = [-0.95, 0, 0.95].map(function (x) { return { x: x, z: 0.2, y: 0.43, face: 0 }; }); return g; // 整体放到 3300 × 1020 × 700
   }
