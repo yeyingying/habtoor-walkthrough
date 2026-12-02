@@ -5,6 +5,7 @@
   const fail = msg => { if (msg) $('failText').textContent = msg; $('fail').classList.add('on'); };
   if (!window.THREE) return fail();
   const T = THREE, PI = Math.PI, U = HBT_UNITS, CAT = HBT_CATALOG, MAT = HBT_MAT;
+  (window.HBT_PERF = window.HBT_PERF || {}).e0 = performance.now();
   MAT.init();
   const canvas = $('view');
   let renderer;
@@ -14,7 +15,7 @@
   renderer.outputEncoding = T.sRGBEncoding;
   renderer.toneMapping = T.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.84;
   renderer.domElement.style.filter = 'contrast(1.1) saturate(1.0)'; // 画面整体偏灰偏平，出图后再提一点对比和饱和
-  renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFSoftShadowMap;
+  renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFSoftShadowMap; renderer.shadowMap.autoUpdate = false;
   const reduced = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   const lin = c => new T.Color(c).convertSRGBToLinear(); // r128 不会自动把十六进制色转成线性
@@ -43,7 +44,7 @@
   sun.shadow.camera.updateProjectionMatrix(); scene.add(sun); scene.add(sun.target);
 
   // ---------- 天空与城市 ----------
-  const worldG = new T.Group(); scene.add(worldG); const CITY = HBT_WORLD.build(T, lin); const bgSky = lin(0xecd8bc), bgStudio = lin(0xd8d0c4); let tableG = null;
+  const worldG = new T.Group(); scene.add(worldG); const cityT0 = performance.now(), CITY = HBT_WORLD.build(T, lin); window.HBT_PERF.city = performance.now() - cityT0; const bgSky = lin(0xecd8bc), bgStudio = lin(0xd8d0c4); let tableG = null;
   // 黄昏天空：按仰角渐变，带太阳和光晕；远处是低于视线的城市
   const skyU = { sunDir: { value: new T.Vector3(0.3, 0.42, 0.85).normalize() }, uDay: { value: 1 }, uFogC: { value: scene.fog.color } }; let dayV = 1; const sunWarm = new T.Color(0xffb06a).convertSRGBToLinear(), sunNoon = new T.Color(0xfff2de).convertSRGBToLinear(), hemiDay = new T.Color(0xffe8cc).convertSRGBToLinear(), hemiNight = new T.Color(0x8ea0c8).convertSRGBToLinear(), fogNight = new T.Color(0x0b0f1a).convertSRGBToLinear(), fogDusk = new T.Color(0xe9c8a4).convertSRGBToLinear(), fogNoon = new T.Color(0xcfdbe6).convertSRGBToLinear();
   (function world() {
@@ -294,6 +295,7 @@
 
   // ---------- 搭建户型 ----------
   function buildUnit(key, fresh) {
+    shKick(90); perf.skip = 120; perf.n = perf.t = 0;
     if (placing) endPlace(false);
     while (unitG.children.length) { const c = unitG.children[0]; unitG.remove(c); disposeTree(c); }
     unit = U[key]; tall = []; path = null; pending = null; dragIt = null; focus[0] = (unit.focus || unit.center)[0]; focus[1] = (unit.focus || unit.center)[1]; topH = Math.min(44, unit.span * 1.3 * Math.max(1, 0.95 / (window.innerWidth / Math.max(1, window.innerHeight)))); liveDist = (unit.camDist || 12) * Math.max(1, 1.25 / (window.innerWidth / Math.max(1, window.innerHeight))); // 竖屏手机视野窄，俯瞰要拉远才能看全整套房
@@ -673,12 +675,15 @@
   // ---------- 真人模型：Microsoft Rocketbox Avatar Library（MIT）的写实人物和动作捕捉动画 ----------
   // 加载成功就接到 fig.inner 下面、把程序化人物藏起来；加载失败（断网、文件缺失）就继续用原来的人物
   const avatar = { ready: false, w: { idle: 1, walk: 0, sit: 0 } };
-  (function loadAvatar() {
-    const AN = window.HBT_AVATAR_ANIM, B64 = window.HBT_AVATAR_FBX; if (!T.FBXLoader || !AN || !B64) return;
+  // 人物模型和它的解析库加起来 1 MB 多，开场是第一人称、看不到人物，所以等第一帧画面出来之后再去取
+  const figOld = fig.inner.children.slice(); figOld.forEach(c => { c.visible = false; }); let avatarAsked = false;
+  function wantAvatar() { if (avatarAsked) return; avatarAsked = true; const s = document.createElement('script'); s.src = 'avatar-pack.js'; s.async = true; s.onload = loadAvatar; s.onerror = () => { figOld.forEach(c => { c.visible = true; }); }; document.head.appendChild(s); }
+  function loadAvatar() {
+    const AN = window.HBT_AVATAR_ANIM, B64 = window.HBT_AVATAR_FBX; if (!T.FBXLoader || !AN || !B64) { figOld.forEach(c => { c.visible = true; }); return; }
     const base = 'models/avatar/', TL = new T.TextureLoader(), tx = u => { const t = TL.load(base + u); t.encoding = T.sRGBEncoding; t.anisotropy = 8; return t; };
     const mgr = new T.LoadingManager(); mgr.onError = () => { }; // FBX 里引用的 tga 贴图不随包发布，这里换成转好的 jpg / png
     const warn = console.warn; console.warn = function (m) { if (!/FBXLoader|TGA/.test(String(m))) warn.apply(console, arguments); };
-    const old = fig.inner.children.slice(); old.forEach(c => { c.visible = false; }); // 新人物解析出来之前先不显示旧人物，免得开场闪一下
+    const old = figOld;
     setTimeout(() => { // 模型以 base64 随脚本一起发布（发布平台不托管 .fbx 文件），页面先出画面再解析
       let o = null; try { const bin = atob(B64), buf = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i); o = new T.FBXLoader(mgr).parse(buf.buffer, base); } catch (err) { o = null; }
       console.warn = warn; if (!o) { old.forEach(c => { c.visible = true; }); return; } const bones = {}; avatar.bones = bones;
@@ -696,7 +701,7 @@
       ['idle', 'walk', 'sit'].forEach(k => { const a = avatar.mixer.clipAction(clip(k)); a.play(); a.setEffectiveWeight(avatar.w[k]); avatar.act[k] = a; });
       fig.inner.add(o); avatar.ready = true;
     }, 400);
-  })();
+  }
   // 坐下时的腿：动作里的椅面高 50 厘米左右，沙发、床沿高低不一。人按座面高度放好以后，用两段骨骼的反解把脚踝拉回原来的高度，脚始终踩在地上
   const ikA = new T.Vector3(), ikB = new T.Vector3(), ikC = new T.Vector3(), ikT = new T.Vector3(), ikN = new T.Vector3(), ikV = new T.Vector3(), ikW = new T.Vector3(), ikQ = new T.Quaternion(), ikP = new T.Quaternion(), ikF = new T.Quaternion(), ikR = new T.Quaternion();
   const ikTurn = (bone, R) => { bone.parent.getWorldQuaternion(ikP); ikQ.copy(ikP).invert().multiply(R).multiply(ikP); bone.quaternion.premultiply(ikQ); bone.updateMatrixWorld(true); };
@@ -857,7 +862,7 @@
     easeFov(Math.min(98, baseFov() + 9 * (1 - Math.max(0, Math.min(1, (camD - 0.7) / 1.5)))), dt);
   }
   function setView(v) {
-    if (v === view) return; const was = orbit(); view = v; const now = orbit();
+    if (v === view) return; shKick(40); if (v !== 'first') wantAvatar(); const was = orbit(); view = v; const now = orbit();
     if (now && !was) camYaw = unit.camYaw; else if (!now && was) { camYaw = player.yaw; camPitch = v === 'first' ? 0.04 : 0.2; }
     camera.fov = now ? 38 : baseFov(); camera.near = now ? 0.6 : 0.08; camera.far = now ? 260 : 17500; camera.updateProjectionMatrix(); setCeil(); updateCut(0, true); hideMenu(); if (LIB && v === 'build') openDock();
     document.querySelectorAll('#viewBtns button').forEach(b => b.setAttribute('aria-pressed', b.dataset.view === v));
@@ -1188,7 +1193,7 @@
       composer.addPass(mkGrade());
     } catch (e) { composer = null; }
   })();
-  let walkC = null, fxaa2 = null, walkHQ = null, fxaa3 = null, hq = true; const perf = { n: 0, t: 0 };
+  let walkC = null, fxaa2 = null, walkHQ = null, fxaa3 = null, hq = true, shN = 0, shBoost = 90, prDirty = false; const perf = { n: 0, t: 0, skip: 120 }, shKick = n => { shBoost = Math.max(shBoost, n || 30); };
   (function cine() {
     try {
       if (coarse || !T.EffectComposer || !T.RenderPass || !T.UnrealBloomPass || !T.ShaderPass) return;
@@ -1215,7 +1220,7 @@
     }
     renderer.render(scene, camera);
   }
-  function resize() { const w = canvas.clientWidth, h = canvas.clientHeight; if (canvas.width !== Math.floor(w * renderer.getPixelRatio()) || canvas.height !== Math.floor(h * renderer.getPixelRatio())) { renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); if (composer) { const pr = renderer.getPixelRatio(); composer.setPixelRatio(pr); composer.setSize(w, h); if (fxaa) fxaa.material.uniforms.resolution.value.set(1 / (w * pr), 1 / (h * pr)); } if (walkC) { const pr = renderer.getPixelRatio(); walkC.setPixelRatio(pr); walkC.setSize(w, h); if (fxaa2) fxaa2.material.uniforms.resolution.value.set(1 / (w * pr), 1 / (h * pr)); } if (walkHQ) { const pr = renderer.getPixelRatio(); walkHQ.setPixelRatio(pr); walkHQ.setSize(w, h); if (fxaa3) fxaa3.material.uniforms.resolution.value.set(1 / (w * pr), 1 / (h * pr)); } grades.forEach(g => { g.uniforms.res.value.set(w * renderer.getPixelRatio(), h * renderer.getPixelRatio()); }); } }
+  function resize() { const w = canvas.clientWidth, h = canvas.clientHeight; if (prDirty || canvas.width !== Math.floor(w * renderer.getPixelRatio()) || canvas.height !== Math.floor(h * renderer.getPixelRatio())) { prDirty = false; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); if (composer) { const pr = renderer.getPixelRatio(); composer.setPixelRatio(pr); composer.setSize(w, h); if (fxaa) fxaa.material.uniforms.resolution.value.set(1 / (w * pr), 1 / (h * pr)); } if (walkC) { const pr = renderer.getPixelRatio(); walkC.setPixelRatio(pr); walkC.setSize(w, h); if (fxaa2) fxaa2.material.uniforms.resolution.value.set(1 / (w * pr), 1 / (h * pr)); } if (walkHQ) { const pr = renderer.getPixelRatio(); walkHQ.setPixelRatio(pr); walkHQ.setSize(w, h); if (fxaa3) fxaa3.material.uniforms.resolution.value.set(1 / (w * pr), 1 / (h * pr)); } grades.forEach(g => { g.uniforms.res.value.set(w * renderer.getPixelRatio(), h * renderer.getPixelRatio()); }); } }
   let last = performance.now();
   // ---------- 左下角的小户型图：人走到哪、看向哪，哪里就亮 ----------
   const MINI = { c: $('miniC'), base: document.createElement('canvas'), key: '', n: 0, room: '' };
@@ -1262,7 +1267,14 @@
     if ($('btnMap')) $('btnMap').addEventListener('click', () => setMini($('mini').classList.contains('off'))); if ($('miniX')) $('miniX').addEventListener('click', () => setMini(false)); }
   function frame(now) {
     const raw = (now - last) / 1000, dt = Math.min(0.05, raw); last = now; resize();
-    if (hq && walkHQ && !orbit() && raw < 0.5) { perf.n++; perf.t += raw; if (perf.n >= 150) { if (perf.t / perf.n > 0.04 && !perf.lock) hq = false; perf.n = perf.t = 0; } } // 连续 150 帧平均低于 25 帧/秒就关掉走动视角的环境光遮蔽
+    // 自动保流畅：走动视角里连续 90 帧平均不到约 42 帧/秒，先把渲染分辨率降一档（最低降到 1 倍）；还不够再关掉环境光遮蔽那一套后期；再不够把分辨率降到 0.8 倍
+    if (!orbit() && raw < 0.5 && !perf.lock) {
+      if (perf.skip > 0) perf.skip--; else { perf.n++; perf.t += raw; }
+      if (perf.n >= 90) { const avg = perf.t / perf.n, pr = renderer.getPixelRatio(); perf.n = perf.t = 0;
+        if (avg > 0.024 && pr > 1.01) { renderer.setPixelRatio(Math.max(1, pr - 0.25)); prDirty = true; perf.skip = 30; }
+        else if (avg > 0.03 && hq && walkHQ) { hq = false; perf.skip = 30; }
+        else if (avg > 0.036 && pr > 0.81) { renderer.setPixelRatio(0.8); prDirty = true; perf.skip = 30; } }
+    }
     let ix = joy.x, iz = joy.y; Object.keys(moveKeys).forEach(k => { if (keys[k]) { ix += moveKeys[k][0]; iz += moveKeys[k][1]; } });
     const mag = Math.hypot(ix, iz); let mx = 0, mz = 0, sp = 0;
     if (mag > 0.12) {
@@ -1286,10 +1298,13 @@
     sliders.forEach(sd => { const tg = Math.hypot(player.x - sd.cx, player.z - sd.cz) < 1.6 ? 1 : 0; if (Math.abs(sd.t - tg) < 0.001) return; sd.t += (tg - sd.t) * k; const p = sd.p0 + (sd.p1 - sd.p0) * sd.t, off = 0.06 * Math.min(1, sd.t * 4); if (sd.ax) { sd.pane.position.z = p; sd.pane.position.x = sd.fx + off; } else { sd.pane.position.x = p; sd.pane.position.z = sd.fx + off; } });
     autoDoors.forEach(a => { const tg = Math.hypot(player.x - a.x, player.z - a.z) < 1.3 ? 1 : 0; if (a.t !== tg) { a.t += (tg - a.t) * Math.min(1, dt * 7); if (Math.abs(a.t - tg) < 0.01) a.t = tg; a.pv.rotation.y = a.base + a.ang * a.t; } });
     poseFigure(dt); findNear(); updateRing(); updateCamera(dt); updateCut(dt); if (dockOn && dockSel !== selected) { if (selected && !selected.cat.fixed && CATS.indexOf(selected.cat.cat) >= 0) dockCat = selected.cat.cat; renderDock(); }
-    render(); if (!firstFrame) { firstFrame = true; const L = $('loading'); if (L) { L.classList.add('done'); setTimeout(() => L.remove(), 700); } setTimeout(() => $('hint').classList.add('gone'), 16000); } if ((frameN = (frameN + 1) % 3) === 0) { try { miniDraw(); } catch (err) { } } requestAnimationFrame(frame);
+    // 影子：屋里的东西基本不动，不必每帧重画两张大阴影图。摆放和俯视、跟随视角里人物在走时每帧画；其余每 8 帧画一次
+    shN = (shN + 1) % 8; renderer.shadowMap.needsUpdate = shBoost > 0 || orbit() || shN === 0 || (view === 'follow' && (sp > 0 || player.moving > 0.02 || shN % 3 === 0)); if (shBoost > 0) shBoost--;
+    render(); if (!firstFrame) { firstFrame = true; (window.HBT_PERF || {}).first = performance.now(); setTimeout(wantAvatar, 1500); const L = $('loading'); if (L) { L.classList.add('done'); setTimeout(() => L.remove(), 700); } setTimeout(() => $('hint').classList.add('gone'), 16000); } if ((frameN = (frameN + 1) % 3) === 0) { try { miniDraw(); } catch (err) { } } requestAnimationFrame(frame);
   }
 
-  buildUnit(location.hash === '#unit-23' ? 'u23' : 'u18');
+  window.addEventListener('pointerup', () => shKick(40)); window.addEventListener('keydown', e => { if (/^(Key[EF]|Enter|Space)$/.test(e.code)) shKick(40); });
+  { const P = window.HBT_PERF = window.HBT_PERF || {}, b0 = performance.now(); buildUnit(location.hash === '#unit-23' ? 'u23' : 'u18'); P.unit = performance.now() - b0; P.built = performance.now(); }
   // models/ 里放了 GLB 就替换程序化外形（清单见 models/manifest.json）
   (function models() {
     if (!T.GLTFLoader || !window.fetch || location.protocol === 'file:') return;
@@ -1310,6 +1325,7 @@
   function sunDirFor(v) { const sx = unit.sun[0], sz = unit.sun[2], hl = Math.hypot(sx, sz) || 1; return new T.Vector3(sx / hl, 0.05 + 0.5 * v, sz / hl).normalize(); } // 太阳压低到 29° 左右：之前 40° 的日光被阳台顶板挡在窗外，一点都照不进屋
   function lampSet(it, on) { const ls = it.parts && it.parts.lights; if (!ls || !ls.length) return; it.lit = on; ls.forEach(l => { l.light.intensity = on ? l.power : 0; l.glow.emissiveIntensity = on ? 1.6 : 0.15; }); }
   function setDaylight(v) {
+    shKick(20);
     v = Math.max(0, Math.min(1, v)); const sm = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); }, wasDark = dayV < 0.4, dark = v < 0.4; dayV = v; skyU.uDay.value = v;
     if (unit) { const d = sunDirFor(v); sun.position.copy(sun.target.position).addScaledVector(d, 40); skyU.sunDir.value.copy(d); }
     sun.intensity = sm(0.04, 0.2, v) * (0.95 + 0.3 * v); sun.color.copy(sunWarm).lerp(sunNoon, sm(0.22, 0.9, v));

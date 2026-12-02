@@ -3,14 +3,15 @@
 (function (root) {
   var PI = Math.PI;
   var T; // THREE，首次 build 时取
-  var texC = {}, matC = {};
+  var texC = {}, matC = {}, PERF = root.HBT_PERF = root.HBT_PERF || {}; PERF.sdf = 0; PERF.sdfN = 0; PERF.tex = 0; PERF.texN = 0;
 
   function rng(seed) { var a = seed >>> 0; return function () { a |= 0; a = a + 0x6D2B79F5 | 0; var t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 
   function canvas(size, draw) { var c = document.createElement('canvas'); c.width = c.height = size; draw(c.getContext('2d'), size); return c; }
   function tex(key, make, rep, srgb) {
     if (texC[key]) return texC[key];
-    var t = new T.CanvasTexture(make());
+    var pt = performance.now(), cvs = make(); PERF.tex += performance.now() - pt; PERF.texN++;
+    var t = new T.CanvasTexture(cvs);
     t.wrapS = t.wrapT = T.RepeatWrapping; if (rep) t.repeat.set(rep, rep);
     if (srgb !== false) t.encoding = T.sRGBEncoding;
     t.anisotropy = 4;
@@ -242,9 +243,14 @@
     if (bend) { var xm = Math.max(Math.abs(mn[0]), Math.abs(mx[0])); if (bend > 0) mx[2] += bend * xm * xm; else mn[2] += bend * xm * xm; }
     var nx = Math.ceil((mx[0] - mn[0]) / cell) + 1, ny = Math.ceil((mx[1] - mn[1]) / cell) + 1, nz = Math.ceil((mx[2] - mn[2]) / cell) + 1, sy = nx, sz = nx * ny; n = nx * ny * nz;
     var val = new Float32Array(n), ks = prims.map(function (p) { return (p[0] === 'e' ? p[7] : p[0] === 'b' || p[0] === 'c' ? p[8] : p[9]) || 0; }), id = 0, x, y, z, d, np = prims.length;
+    var bb = prims.map(function (p) { var pd = p[0] === 'b' && p[9] ? 0.16 : 0.012; var sc = p[0] === 'e' || p[0] === 'c' ? Math.min(p[4], p[5], p[6]) / Math.max(p[4], p[5], p[6]) : 1; return [p[1], p[2], p[3], p[4] + pd, p[5] + pd, p[6] + pd, sc]; }), B, lb, t; // 椭球的距离是近似值，沿长轴会偏小，下限按长短轴比打折
     for (k = 0; k < nz; k++) for (j = 0; j < ny; j++) for (i = 0; i < nx; i++) {
       x = mn[0] + i * cell; y = mn[1] + j * cell; z = mn[2] + k * cell - bend * x * x; d = 1e9;
-      for (var q = 0; q < np; q++) d = smin(d, primD(prims[q], x, y, z), ks[q]);
+      for (var q = 0; q < np; q++) {
+        B = bb[q]; lb = Math.abs(x - B[0]) - B[3]; t = Math.abs(y - B[1]) - B[4]; if (t > lb) lb = t; t = Math.abs(z - B[2]) - B[5]; if (t > lb) lb = t;
+        if (lb * B[6] > d + ks[q] + 0.02) continue;
+        d = smin(d, primD(prims[q], x, y, z), ks[q]);
+      }
       if (lump) d += lump * (Math.sin(x * lf + 1.3) * Math.sin(y * lf * 1.31 + 0.7) * Math.sin(z * lf * 1.17 + 2.1) + 0.5 * Math.sin(x * lf * 2.3 + z * lf * 1.7) * Math.sin(y * lf * 2.1 + x * lf * 0.6));
       val[id++] = d;
     }
@@ -278,7 +284,7 @@
     geo.attributes.uv.needsUpdate = true; return geo;
   }
   function soft(g, key, prims, mat, o, x, y, z, rx, ry) {
-    var d = softC[key] || (softC[key] = sdfMesh(prims, o)), geo = softG[key];
+    var d = softC[key], geo = softG[key]; if (!d) { var pt = performance.now(); d = softC[key] = sdfMesh(prims, o); PERF.sdf += performance.now() - pt; PERF.sdfN++; }
     if (!geo) { geo = softG[key] = new T.BufferGeometry(); geo.setAttribute('position', new T.BufferAttribute(d.pos, 3)); geo.setAttribute('uv', new T.BufferAttribute(d.uv, 2)); geo.setIndex(new T.BufferAttribute(d.idx, 1)); geo.computeVertexNormals(); geo = softG[key] = boxUV(geo.toNonIndexed()); geo.userData.shared = true; }
     return add(g, geo, mat, x, y, z, rx, ry);
   }
@@ -825,11 +831,11 @@
       g.globalAlpha = 1;
     }); });
   }
-  M.calacatta = function () { return std('calacatta', { map: brecciaTex('calacattaC', 5, { n: 36, w: 5, a: 0.5, base: [245, 244, 241], vein: [150, 151, 152], vein2: [150, 134, 116] }), roughness: 0.18 }); }; // BV-TB117 餐桌、BV-DJ2008 玄关台：白底，浅灰的细脉
+  M.calacatta = function () { return std('calacatta', { map: imgTex('tex/stone-calacatta.jpg'), roughness: 0.18 }); }; // BV-TB117 餐桌、BV-DJ2008 玄关台：白底，浅灰的细脉
   M.oakH = function () { var t = woodTex2('oakH', '#cfa56f', '#946a3a', 27); return std('oakH', { map: t, bumpMap: t, bumpScale: 0.001, roughness: 0.5 }); };
   M.champ = function () { return std('champ', { color: 0xdccaa8, roughness: 0.24, metalness: 0.6 }); };
-  M.arabesc = function () { return std('arabesc', { map: brecciaTex('arabescA', 29, { n: 12, w: 13, a: 0.62, blot: 1, base: [244, 242, 238], vein: [146, 147, 150], vein2: [150, 118, 92] }), roughness: 0.18 }); }; // BV-DJ2008 玄关台：白底，灰色大块云纹夹锈褐（按产品图）
-  M.viola = function () { return std('viola', { map: brecciaTex('violaE', 17, { size: 768, n: 30, w: 4.6, a: 0.95, blot: 1, base: [244, 240, 233], vein: [66, 46, 46], vein2: [36, 33, 33] }), roughness: 0.16 }); }; // 效果图里的茶几：白底，黑褐带一点酒红的脉，局部涨成墨块
+  M.arabesc = function () { return std('arabesc', { map: imgTex('tex/stone-arabesc.jpg'), roughness: 0.18 }); }; // BV-DJ2008 玄关台：白底，灰色大块云纹夹锈褐（按产品图）
+  M.viola = function () { return std('viola', { map: imgTex('tex/stone-viola.jpg'), roughness: 0.16 }); }; // 效果图里的茶几：白底，黑褐带一点酒红的脉，局部涨成墨块
   M.panda = function () { return std('panda', { map: stoneTex2('panda', 'panda', 8), roughness: 0.16 }); };
   M.breccia = function () { return std('breccia', { map: stoneTex2('breccia', 'breccia', 13), roughness: 0.16 }); };
   M.crema = function () { return std('crema', { map: stoneTex2('crema', 'crema', 29), roughness: 0.22 }); };
