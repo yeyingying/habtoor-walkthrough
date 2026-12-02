@@ -815,7 +815,17 @@
   function inBalcony(x, z) { const b = unit.balcony; if (!b || z < b.z - 0.05) return false; const u = (x - b.cx) / (b.rx - 0.12), v = (z - b.z) / (b.rz - 0.12); return u * u + v * v <= 1; } // 半圆阳台也算可以走的地面
 
   // ---------- 相机 ----------
-  const ray = new T.Raycaster(), v1 = new T.Vector3(), v2 = new T.Vector3();
+  const ray = new T.Raycaster(), v1 = new T.Vector3(), v2 = new T.Vector3(), vS = new T.Vector3();
+  // 视野：横屏 66°；竖屏按宽度反推，保证左右至少看得到约 88° 的范围（手机竖着拿时原来只有 30° 出头，像从门缝里看）
+  function baseFov() { const a = camera.aspect || 1.6; return a >= 1.25 ? 66 : Math.max(66, Math.min(96, 2 * Math.atan(0.9657 / a) * 180 / PI)); }
+  function easeFov(f, dt) { const nf = camera.fov + (f - camera.fov) * Math.min(1, dt * 6); if (Math.abs(nf - camera.fov) > 0.05) { camera.fov = nf; camera.updateProjectionMatrix(); } }
+  // 人物淡出：镜头被墙顶到人物背后时，人物渐渐变透明，不再挡住半个画面
+  let figA = 1, figMats = null;
+  function figAlpha(a) {
+    a = a > 0.97 ? 1 : a < 0.03 ? 0 : a; if (a === figA && figMats && figMats.n === avatar.ready) return; figA = a;
+    if (!figMats || figMats.n !== avatar.ready) { figMats = []; figMats.n = avatar.ready; fig.root.traverse(o => { if (o.material) [].concat(o.material).forEach(m => { if (figMats.indexOf(m) < 0) { if (m.userData.t0 === undefined) m.userData.t0 = !!m.transparent; figMats.push(m); } }); }); }
+    figMats.forEach(m => { m.transparent = a < 1 || m.userData.t0; m.opacity = a; });
+  }
   function updateCamera(dt) {
     { const F = window.HBT_DEBUG && window.HBT_DEBUG.free; if (F) { camera.up.set(0, 1, 0); camera.position.set(F[0], F[1], F[2]); camera.lookAt(F[3], F[4], F[5]); fig.root.visible = true; return; } }
     const headY = player.state === 'walk' ? 1.52 : player.state === 'sit' ? player.seatY + 0.72 : player.seatY + 0.35;
@@ -823,26 +833,33 @@
     if (orbit()) {
       const k = Math.min(1, dt * 5); camF[0] += (player.x - camF[0]) * k; camF[1] += (player.z - camF[1]) * k;
       const b = view === 'build', f = focus, pt = b ? buildPitch : livePitch, ds = b ? topH : liveDist, bp = Math.cos(pt), bs = Math.sin(pt), ty = b ? 0 : 0.8;
-      camera.up.set(fx, 0.001, fz).normalize(); camera.position.set(f[0] - fx * bp * ds, ty + bs * ds, f[1] - fz * bp * ds); camera.lookAt(f[0], ty, f[1]); fig.root.visible = true; return;
+      camera.up.set(fx, 0.001, fz).normalize(); camera.position.set(f[0] - fx * bp * ds, ty + bs * ds, f[1] - fz * bp * ds); camera.lookAt(f[0], ty, f[1]); fig.root.visible = true; figAlpha(1); return;
     }
     camera.up.set(0, 1, 0);
     const cp = Math.cos(camPitch), sp = Math.sin(camPitch);
     if (view === 'first') {
-      camera.position.set(player.x + fx * 0.08, headY + 0.08, player.z + fz * 0.08); camera.lookAt(player.x + fx * cp * 5, headY + 0.08 - sp * 5, player.z + fz * cp * 5); fig.root.visible = false; return;
+      camera.position.set(player.x + fx * 0.08, headY + 0.03, player.z + fz * 0.08); camera.lookAt(player.x + fx * cp * 5, headY + 0.03 - sp * 5, player.z + fz * cp * 5); fig.root.visible = false; easeFov(baseFov(), dt); return;
     }
-    v1.set(player.x, headY, player.z); v2.set(-fx * cp, sp, -fz * cp).normalize();
+    v1.set(player.x, headY + 0.1, player.z); v2.set(-fx * cp, sp, -fz * cp).normalize();
     ray.set(v1, v2); ray.far = camDist; const hit = ray.intersectObjects(occluders, false)[0];
     let hd = hit ? hit.distance : Infinity;
     for (let i = 0; i < items.length; i++) { const it = items[i]; if (it === player.on || !it.g.parent) continue; const bk = it.g.position.x.toFixed(2) + ',' + it.g.position.z.toFixed(2) + ',' + it.g.rotation.y.toFixed(2); if (it._bk !== bk) { it._bk = bk; it._bb = (it._bb || new T.Box3()).setFromObject(it.g); it._bb.min.x -= 0.2; it._bb.min.z -= 0.2; it._bb.max.x += 0.2; it._bb.max.z += 0.2; }
       const bb = it._bb; if (bb.max.y < 0.3 || bb.containsPoint(v1)) continue; const p = ray.ray.intersectBox(bb, vBox); if (p) { const d = p.distanceTo(v1); if (d < camDist && d < hd) hd = d; } }
     const want = hd < Infinity ? Math.max(0.2, hd - 0.22) : camDist; camD += (want - camD) * Math.min(1, dt * (want < camD ? 30 : 6));
-    camera.position.copy(v1).addScaledVector(v2, camD); if (camera.position.y < 0.2) camera.position.y = 0.2;
-    camera.lookAt(v1.x + fx * 0.3, headY - 0.05, v1.z + fz * 0.3); fig.root.visible = camD > 0.75;
+    camera.position.copy(v1).addScaledVector(v2, camD);
+    // 越肩取景：镜头往右肩外偏一点，人物落在画面左下方，正前方留给房间；贴着侧墙时自动收回来
+    let sh = 0.32 * Math.min(1, camD / 1.6);
+    vS.set(-fz, 0, fx); ray.set(camera.position, vS); ray.far = sh + 0.16; const h2 = ray.intersectObjects(occluders, false)[0]; if (h2) sh = Math.max(0, h2.distance - 0.16);
+    camera.position.addScaledVector(vS, sh); if (camera.position.y < 0.2) camera.position.y = 0.2;
+    camera.lookAt(v1.x + fx * 0.9 + vS.x * sh * 0.75, headY - 0.02, v1.z + fz * 0.9 + vS.z * sh * 0.75);
+    figAlpha(Math.max(0, Math.min(1, (camD - 0.8) / 0.7))); fig.root.visible = camD > 0.8;
+    // 镜头被顶近时把视野放宽一点，房间不会因为镜头贴近而显得更挤
+    easeFov(Math.min(98, baseFov() + 9 * (1 - Math.max(0, Math.min(1, (camD - 0.7) / 1.5)))), dt);
   }
   function setView(v) {
     if (v === view) return; const was = orbit(); view = v; const now = orbit();
     if (now && !was) camYaw = unit.camYaw; else if (!now && was) { camYaw = player.yaw; camPitch = v === 'first' ? 0.04 : 0.2; }
-    camera.fov = now ? 38 : 62; camera.near = now ? 0.6 : 0.08; camera.far = now ? 260 : 17500; camera.updateProjectionMatrix(); setCeil(); updateCut(0, true); hideMenu(); if (LIB && v === 'build') openDock();
+    camera.fov = now ? 38 : baseFov(); camera.near = now ? 0.6 : 0.08; camera.far = now ? 260 : 17500; camera.updateProjectionMatrix(); setCeil(); updateCut(0, true); hideMenu(); if (LIB && v === 'build') openDock();
     document.querySelectorAll('#viewBtns button').forEach(b => b.setAttribute('aria-pressed', b.dataset.view === v));
   }
 
@@ -1149,8 +1166,8 @@
       '  float l = dot(col, vec3(0.2126, 0.7152, 0.0722));',
       '  col += vec3(0.012, 0.005, -0.010) * smoothstep(0.5, 1.0, l) + vec3(-0.006, 0.0, 0.010) * (1.0 - smoothstep(0.0, 0.4, l));',
       '  col = mix(vec3(l), col, 1.05);',
-      '  col *= vec3(1.03, 0.992, 0.968);',
-      '  vec2 d = vUv - 0.5; col *= mix(0.84, 1.0, smoothstep(0.80, 0.18, dot(d, d) * 1.9));',
+      '  col *= vec3(1.02, 0.995, 0.978);',
+      '  vec2 d = vUv - 0.5; col *= mix(0.93, 1.0, smoothstep(0.80, 0.18, dot(d, d) * 1.9));',
       '  col += (h(vUv * res + time * 61.0) - 0.5) * 0.014;',
       '  gl_FragColor = vec4(col, c.a);',
       '}'].join('\n')
@@ -1296,8 +1313,8 @@
     v = Math.max(0, Math.min(1, v)); const sm = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); }, wasDark = dayV < 0.4, dark = v < 0.4; dayV = v; skyU.uDay.value = v;
     if (unit) { const d = sunDirFor(v); sun.position.copy(sun.target.position).addScaledVector(d, 40); skyU.sunDir.value.copy(d); }
     sun.intensity = sm(0.04, 0.2, v) * (0.95 + 0.3 * v); sun.color.copy(sunWarm).lerp(sunNoon, sm(0.22, 0.9, v));
-    hemi.intensity = 0.07 + 0.3 * sm(0, 0.65, v); hemi.color.copy(hemiNight).lerp(hemiDay, sm(0.02, 0.3, v));
-    topL.intensity = 0.12 + 0.78 * sm(0, 0.55, v); renderer.toneMappingExposure = (0.84 + 0.1 * (1 - sm(0, 0.25, v))) * ((unit && unit.expo) || 1); // 23 户型三面落地窗，白天进光多，单独压一点曝光
+    hemi.intensity = 0.07 + 0.37 * sm(0, 0.65, v); hemi.color.copy(hemiNight).lerp(hemiDay, sm(0.02, 0.3, v));
+    topL.intensity = 0.12 + 0.78 * sm(0, 0.55, v); renderer.toneMappingExposure = (0.86 + 0.09 * (1 - sm(0, 0.25, v))) * ((unit && unit.expo) || 1); // 23 户型三面落地窗，白天进光多，单独压一点曝光
     shafts.forEach(m => { m.visible = v > 0.12; }); if (scene.fog) { scene.fog.color.copy(fogNight).lerp(fogDusk, sm(0.02, 0.25, v)).lerp(fogNoon, sm(0.38, 0.9, v)); } CITY.setDay(v);
     if (unitG) unitG.traverse(o => { if (o.isPointLight && o.distance === 9) o.intensity = dark ? 0.3 + (0.4 - v) * 0.9 : 0.12; });
     if (dark !== wasDark || v === 0) items.forEach(it => lampSet(it, dark));

@@ -261,7 +261,7 @@
   }
 
   // ---------- 小摆件 ----------
-  function bedPillow(g, c, x, y, z, w, tilt) { var h = w * 0.3, pm = c === 0xf4efe6 ? M.linen(c) : M.fabric(c); return soft(g, 'bpil' + w, [['b', 0, h, 0, w / 2 - 0.02, h - 0.02, 0.045, 0.06, 0], ['e', 0, h, 0, w * 0.43, h * 0.86, 0.1, 0.09]], pm, { cell: 0.02 }, x, y - w * 0.4, z, tilt || -0.5, 0); }
+  function bedPillow(g, c, x, y, z, w, tilt) { var h = w * 0.3, pm = c === 0xf4efe6 ? M.linen(c) : M.fabric(c); return soft(g, 'bpil2' + w, [['b', 0, h, 0, w / 2 - 0.02, h - 0.02, 0.05, 0.045, 0], ['e', 0, h, 0, w * 0.4, h * 0.8, 0.075, 0.1]], pm, { cell: 0.02, lump: 0.003, lf: 9 }, x, y - w * 0.4, z, tilt || -0.5, 0); }
   function pillow(g, c, x, y, z, w, tilt, ry, kind) { w = w || 0.5; var h = w * 0.46, pm = kind ? M[kind](c) : c === 0xf4efe6 ? M.linen(c) : M.fabric(c); return soft(g, 'pilL' + w, [['b', 0, h, 0, w / 2 - 0.02, h - 0.02, 0.014, 0.02, 0], ['e', 0, h, 0, w * 0.37, h * 0.76, 0.1, 0.12]], pm, { cell: 0.018, lump: 0.003, lf: 11 }, x, y - w * 0.4, z, tilt || -0.25, ry || 0); }
   // 搭在沙发扶手上的针织毯：一条带子裹过扶手，里侧铺到坐垫上一截，外侧垂下去带流苏
   function sofaThrow(g, c, key, band, spill, o) {
@@ -444,7 +444,7 @@
       add(g, rbox(1.8, 0.2, 2.0, 0.12, 0.05), white, 0, 0.3, kind === 'wing' ? 0.02 : 0.05);
       footThrow(g, 0xc6b7a0, 0.555, 0.66);
       tube(g, M.fabric(0xece4d6), [-0.9, 0.565, -0.38], [0.9, 0.565, -0.38], 0.032); tube(g, M.fabric(0xd9d0c2), [-0.86, 0.5, 1.0], [0.86, 0.5, 1.0], 0.006); [-1, 1].forEach(function (s) { tube(g, M.fabric(0xd9d0c2), [s * 0.9, 0.5, -0.3], [s * 0.9, 0.5, 0.96], 0.006); });
-      bedPillow(g, 0x7d4a2e, -0.44, 0.78, -0.7, 0.7, -0.6); bedPillow(g, 0x7d4a2e, 0.44, 0.78, -0.7, 0.7, -0.6); pillow(g, 0xcbb9a0, 0, 0.7, -0.48, 0.48, -0.6);
+      bedPillow(g, 0x7d4a2e, -0.44, 0.78, -0.7, 0.7, -0.42); bedPillow(g, 0x7d4a2e, 0.44, 0.78, -0.7, 0.7, -0.42); pillow(g, 0xcbb9a0, 0, 0.7, -0.48, 0.48, -0.6);
       [-1.46, 1.46].forEach(function (x, i) {
         var ns = grp(g, x, 0, -0.9), lq = M.leather(0xa39384);
         add(ns, cyl(0.24, 0.24, 0.49, 40), lq); [0.165, 0.33].forEach(function (y) { add(ns, cyl(0.242, 0.242, 0.006, 40), M.plain(0x6f6052), 0, y, 0); });
