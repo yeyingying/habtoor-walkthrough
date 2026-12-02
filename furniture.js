@@ -75,7 +75,19 @@
   }
 
   function lin(c) { return new T.Color(c).convertSRGBToLinear(); }
-  function woodTex2(key, base, dark, seed) { // 木纹：色带、随长度起伏的纹理线、山纹、导管孔
+  function hex3(h) { h = h.replace('#', ''); return [parseInt(h.substr(0, 2), 16), parseInt(h.substr(2, 2), 16), parseInt(h.substr(4, 2), 16)]; }
+  function woodTex2(key, base, dark, seed) {
+    if (texC[key]) return texC[key];
+    var t = woodTexP(key, base, dark, seed), cv = t.image, im = new Image();
+    im.onload = function () {
+      var s = cv.width, g = cv.getContext('2d'), tmp = document.createElement('canvas'); tmp.width = tmp.height = s; var tg = tmp.getContext('2d'); tg.drawImage(im, 0, 0, s, s);
+      var src = tg.getImageData(0, 0, s, s).data, dst = g.getImageData(0, 0, s, s), d = dst.data, a = hex3(base), b = hex3(dark), i, v, k;
+      for (i = 0; i < s * s; i++) { v = src[i * 4] / 255; v = v * v * (3 - 2 * v); for (k = 0; k < 3; k++) { var c = b[k] + (a[k] * 1.1 - b[k]) * v; d[i * 4 + k] = Math.min(255, d[i * 4 + k] * 0.3 + c * 0.7); } }
+      g.putImageData(dst, 0, 0); t.needsUpdate = true;
+    };
+    im.src = 'tex/grain-wood.jpg'; return t;
+  }
+  function woodTexP(key, base, dark, seed) { // 木纹：色带、随长度起伏的纹理线、山纹、导管孔
     return tex(key, function () { return canvas(1024, function (g, s) { var r = rng(seed), i, x, k; g.fillStyle = base; g.fillRect(0, 0, s, s);
       for (i = 0; i < 16; i++) { g.fillStyle = r() > 0.5 ? dark : '#fff3df'; g.globalAlpha = 0.04 + r() * 0.07; g.fillRect(0, r() * s, s, 20 + r() * 130); }
       g.strokeStyle = dark;
@@ -98,6 +110,16 @@
   }
   // ---- 照片贴图与织物纹理 ----
   var photoC = {};
+  // 实拍材质贴图：木纹、皮面、织物都是真实材料的照片（灰度），颜色由各件家具自己的色号去染
+  var imgC = {};
+  function imgTex(url, rep, linear) {
+    var k = url + '|' + (rep || 1); if (photoC[k]) return photoC[k];
+    // 图片到之前先垫一个 1×1 的底色（颜色图垫白、法线图垫平），不会闪黑
+    var ph = document.createElement('canvas'); ph.width = ph.height = 1; var pg = ph.getContext('2d'); pg.fillStyle = linear ? 'rgb(128,128,255)' : '#e6e6e6'; pg.fillRect(0, 0, 1, 1);
+    var t = new T.Texture(ph); t.wrapS = t.wrapT = T.RepeatWrapping; t.repeat.set(rep || 1, rep || 1); if (!linear) t.encoding = T.sRGBEncoding; t.anisotropy = 8; t.needsUpdate = true;
+    var e = imgC[url] || (imgC[url] = { im: new Image(), ts: [], ok: 0 }); if (e.ok) { t.image = e.im; } else { e.ts.push(t); if (!e.im.src) { e.im.onload = function () { e.ok = 1; e.ts.forEach(function (x) { x.image = e.im; x.needsUpdate = true; }); e.ts = []; }; e.im.src = url; } }
+    return (photoC[k] = t);
+  }
   function photoTex(url, mirror) { if (photoC[url]) return photoC[url]; var t = new T.TextureLoader().load(url); t.encoding = T.sRGBEncoding; t.anisotropy = 8; if (mirror) { t.wrapS = t.wrapT = T.MirroredRepeatWrapping; } return (photoC[url] = t); }
   var boucleT = null, weaveT = null;
   function boucleTex() { // 圈绒：一粒粒毛圈，缝隙偏暗
@@ -133,10 +155,11 @@
   function std(key, o) { if (matC[key]) return matC[key]; ['color', 'emissive'].forEach(function (k) { if (typeof o[k] === 'number') o[k] = lin(o[k]); }); return (matC[key] = new T.MeshStandardMaterial(o)); }
   var M = {
     boucle: function (c) { return cloth(std('bo' + c, { color: c, roughness: 1, map: boucleTex(), bumpMap: boucleTex(), bumpScale: 0.026 }), 0.42); },
-    velvet: function (c) { return cloth(std('vel' + c, { color: c, roughness: 0.82, bumpMap: weaveTex(), bumpScale: 0.002 }), 1.1); },
-    fabric: function (c) { return cloth(std('fa' + c, { color: c, roughness: 0.95, map: weaveTex(), bumpMap: weaveTex(), bumpScale: 0.005 }), 0.35); },
+    velvet: function (c) { return cloth(std('vel' + c, { color: c, roughness: 0.82, normalMap: imgTex('tex/weave-n.jpg', 7, 1), normalScale: new T.Vector2(0.35, 0.35) }), 1.1); },
+    fabric: function (c) { return cloth(std('fa' + c, { color: c, roughness: 0.95, map: imgTex('tex/grain-weave.jpg', 5), normalMap: imgTex('tex/weave-n.jpg', 5, 1), normalScale: new T.Vector2(0.9, 0.9) }), 0.35); },
+    tweed: function (c) { return cloth(std('tw' + c, { color: c, roughness: 1, map: imgTex('tex/grain-wool.jpg', 4), normalMap: imgTex('tex/wool-n.jpg', 4, 1), normalScale: new T.Vector2(1.2, 1.2) }), 0.45); },
     basket: function (c) { return std('bk' + c, { color: c, roughness: 0.6, map: basketTex(), bumpMap: basketTex(), bumpScale: 0.012, side: T.DoubleSide }); },
-    leather: function (c) { return std('le' + c, { color: c, roughness: 0.55, bumpMap: noiseTex(), bumpScale: 0.0015 }); },
+    leather: function (c) { return std('le' + c, { color: c, roughness: 0.5, map: imgTex('tex/grain-leather.jpg', 2), normalMap: imgTex('tex/leather-n.jpg', 2, 1), normalScale: new T.Vector2(0.55, 0.55) }); },
     lacquer: function (c, r) { return std('la' + c + (r || ''), { color: c, roughness: r || 0.45 }); },
     metal: function (c, r) { return std('me' + c + r, { color: c, roughness: r, metalness: 1 }); },
     chrome: function () { var t = tex('chromeStreak', function () { return canvas(256, function (g, s) { var i, k, v, S = [[0.1, 0.07, 0.78], [0.33, 0.035, 0.45], [0.47, 0.02, 0.3], [0.68, 0.09, 0.85], [0.9, 0.03, 0.4]]; for (i = 0; i < s; i++) { var u = i / s; v = 1; for (k = 0; k < S.length; k++) { var d = Math.abs(u - S[k][0]); if (d > 0.5) d = 1 - d; v -= S[k][2] * Math.exp(-d * d / (2 * S[k][1] * S[k][1])); } v = Math.max(0.1, v); g.fillStyle = 'rgb(' + Math.round(238 * v + 6) + ',' + Math.round(240 * v + 6) + ',' + Math.round(243 * v + 8) + ')'; g.fillRect(i, 0, 1, s); } }); }); t.wrapS = T.RepeatWrapping; return std('chromeMirror2', { map: t, color: 0xffffff, roughness: 0.07, metalness: 1, envMapIntensity: 1.8 }); }, // 镜面不锈钢（MD-T887 餐桌的锥形脚）
@@ -273,7 +296,7 @@
   function books(g, x, y, z, ry) { add(g, box(0.26, 0.03, 0.19), M.plain(0x2e2a26, 0.6), x, y, z, 0, ry || 0.2); add(g, box(0.22, 0.025, 0.16), M.plain(0xd9cdb8, 0.6), x, y + 0.03, z, 0, (ry || 0.2) - 0.25); }
   // ---------- 沙发 ----------
   function sofaArc() { // 18 方案三沙发，按清单产品图：直排，靠背分左右两段、和扶手等高连成一圈圆壳，一条通长的圆胖坐垫探出扶手前沿，底下内收的深色底座
-    var g = grp(), bo = M.boucle(0xcdc8be), L = 3.35, hb = L / 4 - 0.15;
+    var g = grp(), bo = M.tweed(0xd3cec4), L = 3.35, hb = L / 4 - 0.15;
     soft(g, 'sofaShell4', [['p', -(hb + 0.025), 0.39, -0.37, hb, 0.31, 0.14, 0.12, 0.1, 0], ['p', hb + 0.025, 0.39, -0.37, hb, 0.31, 0.14, 0.12, 0.1, 0], ['p', -(L / 2 - 0.15), 0.39, -0.045, 0.15, 0.31, 0.465, 0.15, 0.13, 0.09], ['p', L / 2 - 0.15, 0.39, -0.045, 0.15, 0.31, 0.465, 0.15, 0.13, 0.09]], bo, { cell: 0.028, lump: 0.005, lf: 6 });
     soft(g, 'sofaSeat4', [['p', 0, 0.3, 0.115, L / 2 - 0.17, 0.14, 0.395, 0.22, 0.13, 0]], bo, { cell: 0.028, lump: 0.007, lf: 4.6 });
     add(g, rbox(L - 0.5, 0.1, 0.66, 0.08, 0.01), M.plain(0x2a2623, 0.6), 0, 0, -0.02);
@@ -664,7 +687,7 @@
   }
   M.walnutD = function () { var t = woodTex2('walnut4', '#7c573b', '#3b2315', 9); return std('walnutD', { map: t, bumpMap: t, bumpScale: 0.0012, roughness: 0.5, side: T.DoubleSide }); };
   M.oakL = function () { var t = woodTex2('oakL', '#dcc19a', '#a9824e', 21); return std('oakL', { map: t, bumpMap: t, bumpScale: 0.001, roughness: 0.45 }); };
-  M.leatherD = function (c) { return std('leD' + c, { color: c, roughness: 0.55, bumpMap: noiseTex(), bumpScale: 0.0015, side: T.DoubleSide }); };
+  M.leatherD = function (c) { return std('leD' + c, { color: c, roughness: 0.5, map: imgTex('tex/grain-leather.jpg', 2), normalMap: imgTex('tex/leather-n.jpg', 2, 1), normalScale: new T.Vector2(0.55, 0.55), side: T.DoubleSide }); };
 
   // ---------- 花瓶、枝条、花束 ----------
   function vase(g, x, y, z, c, s, flowers) {
@@ -826,7 +849,7 @@
     for (y = -16; y < s + 16; y += 16) for (x = 0; x < s; x += 16) { [[x + 1, y, x + 7, y + 13, '#f4f1ea'], [x + 15, y, x + 9, y + 13, '#e2ded5']].forEach(function (q) { g.strokeStyle = q[4]; g.lineWidth = 6; g.beginPath(); g.moveTo(q[0], q[1]); g.lineTo(q[2], q[3]); g.stroke(); }); }
   }); }, 14); }
   M.linen = function (c) { return cloth(std('linen' + c, { color: c, roughness: 0.96, map: linenTex(), bumpMap: linenTex(), bumpScale: 0.006 }), 0.3); };
-  M.knit = function (c) { return cloth(std('knit' + c, { color: c, roughness: 1, map: knitTex(), bumpMap: knitTex(), bumpScale: 0.03 }), 0.5); };
+  M.knit = function (c) { return cloth(std('knit' + c, { color: c, roughness: 1, map: imgTex('tex/grain-wool.jpg', 6), normalMap: imgTex('tex/wool-n.jpg', 6, 1), normalScale: new T.Vector2(1.4, 1.4) }), 0.5); };
 
   // ---- 地毯：手工簇绒的感觉，整张一幅图案，高低绒做出浮雕 ----
   function rug(w, d, c, round, design) {
@@ -1185,5 +1208,5 @@
   root.HBT_SDF = { mesh: sdfMesh, cache: softC };
 
   root.HBT_CATALOG = C;
-  root.HBT_MAT = { init: function () { T = root.THREE; }, tile: function () { return tileTex(); }, deck: function () { return deckTex(); }, M: M, box: box, cyl: cyl, rbox: rbox, add: add, noise: function () { return noiseTex(); }, walnut: function () { return M.walnut(); } };
+  root.HBT_MAT = { init: function () { T = root.THREE; ['tex/grain-leather.jpg', 'tex/leather-n.jpg', 'tex/grain-weave.jpg', 'tex/weave-n.jpg', 'tex/grain-wool.jpg', 'tex/wool-n.jpg'].forEach(function (u) { imgTex(u, 1, /-n\./.test(u)); }); }, tile: function () { return tileTex(); }, deck: function () { return deckTex(); }, M: M, box: box, cyl: cyl, rbox: rbox, add: add, noise: function () { return noiseTex(); }, walnut: function () { return M.walnut(); } };
 })(typeof window !== 'undefined' ? window : globalThis);

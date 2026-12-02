@@ -1,0 +1,13 @@
+Material photo textures in this folder
+
+grain-wood.jpg, grain-weave.jpg
+  from "Sheen Chair" (Khronos glTF Sample Assets), CC0 1.0
+  https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/SheenChair
+grain-leather.jpg, leather-n.jpg
+  from "Sheen Wood Leather Sofa" (Khronos glTF Sample Assets), CC-BY 4.0 / CC0 1.0
+  https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/SheenWoodLeatherSofa
+weave-n.jpg
+  "Fabric Pattern 07" by Poly Haven, CC0 1.0 (via godotengine/godot-demo-projects)
+grain-wool.jpg, wool-n.jpg
+  wool material from godotengine/godot-demo-projects (3d/material_testers), MIT
+All were converted to greyscale / resized for use as tintable material maps.
