@@ -51,6 +51,13 @@ button:focus-visible,#view:focus-visible{outline:2px solid var(--accent);outline
 .opts{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .card{display:flex;flex-direction:column;text-align:left;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:rgba(244,237,226,.04)}
 .card:hover{border-color:var(--accent)}
+.chips{display:flex;flex-wrap:wrap;gap:7px}
+.chip{padding:7px 12px;border:1px solid var(--line);border-radius:999px;font:inherit;font-size:12.5px;background:rgba(244,237,226,.04);color:inherit;cursor:pointer}
+.chip:hover{border-color:var(--accent)}
+.chip[aria-pressed="true"]{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent) inset;color:var(--accent)}
+.sw{width:34px;height:34px;border-radius:50%;border:2px solid rgba(244,237,226,.28);padding:0;cursor:pointer}
+.sw[aria-pressed="true"]{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent)}
+.swn{display:block;margin-top:6px;color:var(--mute);font-size:12px}
 .card[aria-pressed="true"]{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent) inset}
 .card img{display:block;width:100%;aspect-ratio:4/3;object-fit:cover;background:#2a231d}
 .card span{padding:6px 8px 7px;font-size:12.5px;line-height:1.35}

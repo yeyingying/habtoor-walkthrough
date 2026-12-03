@@ -643,18 +643,49 @@
   }
 
   // ---------- 家具条目 ----------
+  // ---------- 换款、换面料、换颜色 ----------
+  const FIN = MAT.fin, STYLE_CATS = ['沙发', '茶几', '电视柜', '餐桌椅', '书桌椅', '床', '玄关台'];
+  const dims3 = c => { const m = (c.size || '').match(/(\d{3,4})\D+(\d{3,4})\D+(\d{3,4})/); return m ? [+m[1] / 1000, +m[2] / 1000, +m[3] / 1000] : null; };
+  // 换成别的款式时，把新款按原来那件的长、深、高缩放，占的地方不变（比例最多调 25%～30%，免得变形）
+  function fitScale(c, B) { const a = dims3(c), b = dims3(B), cl = v => Math.max(0.75, Math.min(1.3, v)); return a && b ? [cl(b[0] / a[0]), cl(b[2] / a[2]), cl(b[1] / a[1])] : [cl(B.w / c.w), 1, cl(B.d / c.d)]; }
+  function finScan(it) { // 这件家具上面积最大的面料（或皮）、木、石各认一种，换的就是它
+    const acc = { soft: new Map(), wood: new Map(), stone: new Map() };
+    it.g.traverse(o => { if (!o.isMesh || Array.isArray(o.material)) return; const k = FIN.kind(o.material); if (!k) return; const ge = o.geometry; if (!ge.boundingBox) ge.computeBoundingBox(); const b = ge.boundingBox, x = (b.max.x - b.min.x) * o.scale.x, y = (b.max.y - b.min.y) * o.scale.y, z = (b.max.z - b.min.z) * o.scale.z, e = acc[k].get(o.material) || { a: 0, ms: [] }; e.a += x * y + y * z + x * z; e.ms.push(o); acc[k].set(o.material, e); });
+    it.fin = {}; ['soft', 'wood', 'stone'].forEach(k => { let best = null; acc[k].forEach((e, m) => { if (!best || e.a > best.a) best = { a: e.a, ms: e.ms, m0: m }; }); if (best) it.fin[k] = best; });
+  }
+  function finApply(it) {
+    const d = it.def, F = it.fin || {}, set = (e, m) => { e.ms.forEach(o => { o.material = m; }); };
+    if (F.soft) { const m0 = F.soft.m0; set(F.soft, d.fab || d.col !== undefined ? FIN.make('soft', d.fab || FIN.fabOf(m0), d.col !== undefined ? d.col : m0.userData.hex, m0) : m0); }
+    if (F.wood) set(F.wood, d.wood ? FIN.make('wood', d.wood, 0, F.wood.m0) : F.wood.m0);
+    if (F.stone) set(F.stone, d.stone ? FIN.make('stone', d.stone, 0, F.stone.m0) : F.stone.m0);
+  }
+  function restyle(it, type) { // 换款：位置、朝向、已选的面料和颜色都留着
+    const base = it.def.base || it.def.type, def = { type, x: it.def.x, z: it.def.z, rot: it.def.rot }; if (it.def.slot) def.slot = it.def.slot; if (type !== base) def.base = base;
+    if (it.def.fab) def.fab = it.def.fab; if (it.def.col !== undefined) def.col = it.def.col;
+    removeItem(it); const n = addItem(def); save(); syncScheme(); collide(); shKick(30); return n;
+  }
+  const custom = d => !!(d.base || d.fab || d.col !== undefined || d.wood || d.stone);
+  function custNote(d) { // 清单里的一行说明，各段用全角空格隔开（翻译时逐段翻）
+    const a = [], nm = (list, v) => { const h = list.find(x => x[0] === v); return h ? h[1] : ''; };
+    if (d.base && CAT[d.base]) a.push('同尺寸换款'); if (d.fab) a.push(nm(FIN.fabrics, d.fab)); if (d.col !== undefined) a.push(nm(FIN.colors, d.col)); if (d.wood) a.push(nm(FIN.woods, d.wood)); if (d.stone) a.push(nm(FIN.stones, d.stone));
+    return a.filter(Boolean).join('　');
+  }
   function addItem(def) {
-    const c = CAT[def.type]; if (!c) return null;
+    const c0 = CAT[def.type]; if (!c0) return null; let c = c0;
     const g = c.build(); crisp(g); g.position.set(def.x, 0, def.z); g.rotation.y = def.rot || 0; unitG.add(g);
+    const B = def.base && def.base !== def.type && CAT[def.base];
+    if (B) { const s = fitScale(c0, B); g.scale.set(s[0], s[1], s[2]); c = Object.create(c0); c.w = c0.w * s[0]; c.d = c0.d * s[2]; if (c0.col) c.col = c0.col.map(q => [q[0] * s[0], q[1] * s[2], q[2] * s[0], q[3] * s[2]]); c.size = B.size; }
     const it = { def, cat: c, g, parts: g.userData.parts || { seats: [], doors: [], lights: [] }, open: false, lit: false, tvOn: false, t: 0 };
     if (def.on && it.parts.screen) { it.tvOn = true; it.parts.screen.mesh.material = it.parts.screen.on; }
     lampSet(it, dayV < 0.4); // 天色暗时台灯、落地灯自动点亮
-    if (!c.flat && !c.wall) (c.col || [[0, 0, c.w, c.d]]).forEach(r => g.add(blob(r[2] + 0.2, r[3] + 0.2, r[0], r[1])));
-    g.traverse(o => { o.userData.item = it; }); items.push(it); return it;
+    if (!c0.flat && !c0.wall) (c0.col || [[0, 0, c0.w, c0.d]]).forEach(r => g.add(blob(r[2] + 0.2, r[3] + 0.2, r[0], r[1])));
+    g.traverse(o => { o.userData.item = it; }); items.push(it);
+    if (!c0.fixed) { finScan(it); if (custom(def)) finApply(it); }
+    return it;
   }
   function removeItem(it) { if (player.on === it) standUp(); unitG.remove(it.g); disposeTree(it.g); items.splice(items.indexOf(it), 1); if (selected === it) selected = null; if (near === it) near = null; }
   function save() { store.set(unit.key, items.filter(i => i !== (placing && placing.isNew ? placing.it : null)).map(i => i.def)); }
-  function l2w(it, lx, lz) { const c = Math.cos(it.g.rotation.y), s = Math.sin(it.g.rotation.y); return [it.g.position.x + lx * c + lz * s, it.g.position.z - lx * s + lz * c]; }
+  function l2w(it, lx, lz) { lx *= it.g.scale.x; lz *= it.g.scale.z; const c = Math.cos(it.g.rotation.y), s = Math.sin(it.g.rotation.y); return [it.g.position.x + lx * c + lz * s, it.g.position.z - lx * s + lz * c]; }
   function itemCols(it) {
     if (it.cat.flat || it.cat.wall || (placing && placing.it === it) || (dragIt && dragIt.it === it && dragIt.live)) return [];
     return (it.cat.col || [[0, 0, it.cat.w, it.cat.d]]).map(c => { const p = l2w(it, c[0], c[1]); return { x: p[0], z: p[1], w: c[2], d: c[3], rot: it.g.rotation.y }; });
@@ -679,10 +710,10 @@
     else if (k === 'light') { it.lit = !it.lit; p.lights.forEach(l => { l.light.intensity = it.lit ? l.power : 0; l.glow.emissiveIntensity = it.lit ? 1.6 : 0.15; }); }
     else if (k === 'sit') {
       let best = null, bd = 1e9; p.seats.forEach(s => { const w = l2w(it, s.x, s.z), d = Math.hypot(w[0] - player.x, w[1] - player.z); if (d < bd) { bd = d; best = { s, w }; } });
-      const go = () => { if (!it.g.parent) return; player.state = 'sit'; player.on = it; player.x = best.w[0]; player.z = best.w[1]; player.yaw = it.g.rotation.y + best.s.face; player.seatY = best.s.y; if (view === 'first') camYaw = player.yaw; };
+      const go = () => { if (!it.g.parent) return; player.state = 'sit'; player.on = it; player.x = best.w[0]; player.z = best.w[1]; player.yaw = it.g.rotation.y + best.s.face; player.seatY = best.s.y * it.g.scale.y; if (view === 'first') camYaw = player.yaw; };
       if (player.state !== 'walk') standUp(); if (Math.hypot(best.w[0] - player.x, best.w[1] - player.z) > 1.1) walkTo(best.w[0], best.w[1], go); else go();
     } else if (k === 'lie') {
-      const w = l2w(it, p.lie.x, p.lie.z), go = () => { if (!it.g.parent) return; player.state = 'lie'; player.on = it; player.x = w[0]; player.z = w[1]; player.yaw = it.g.rotation.y; player.seatY = p.lie.y; };
+      const w = l2w(it, p.lie.x, p.lie.z), go = () => { if (!it.g.parent) return; player.state = 'lie'; player.on = it; player.x = w[0]; player.z = w[1]; player.yaw = it.g.rotation.y; player.seatY = p.lie.y * it.g.scale.y; };
       if (player.state !== 'walk') standUp(); if (distToItem(it, player.x, player.z) > 0.9) walkTo(it.g.position.x, it.g.position.z, go); else go();
     }
     if (selected === it && panelMode === 'item') showItem(it);
@@ -1044,6 +1075,7 @@
     const add = (label, fn, cls) => { const b = el('button', 'mi' + (cls ? ' ' + cls : ''), label); b.addEventListener('click', () => { hideMenu(); fn(); }); m.appendChild(b); };
     actionsOf(it).forEach((a, i) => add(a.label, () => doAction(it, a.k), i ? '' : 'pri'));
     if (LIB && !it.cat.fixed && CATS.indexOf(it.cat.cat) >= 0) add('换一款', () => openDock(it.cat.cat));
+    if (!it.cat.fixed && (STYLE_CATS.indexOf(it.cat.cat) >= 0 || (it.fin && (it.fin.soft || it.fin.wood || it.fin.stone)))) add('换款 · 换色', () => showItem(it));
     add('详情', () => showItem(it));
     if (!it.cat.fixed) { add('移动', () => startPlace(it, false)); add('转 90°', () => { it.g.rotation.y += PI / 2; it.def.rot = +it.g.rotation.y.toFixed(4); save(); collide(); showMenu(it); }); if (LIB) add('移除', () => { removeItem(it); save(); syncScheme(); }, 'warn'); }
     m.classList.add('on'); const r = m.getBoundingClientRect();
@@ -1113,13 +1145,13 @@
   function slotItem(k) { return items.find(i => i.def.slot === k); }
   function swapSlot(k, type) {
     const s = unit.slots[k], cur = slotItem(k); let def;
-    if (cur) { if (cur.def.type === type) return cur; def = { type, x: cur.def.x, z: cur.def.z, rot: cur.def.rot, slot: k }; removeItem(cur); }
+    if (cur) { if (cur.def.type === type && !custom(cur.def)) return cur; def = { type, x: cur.def.x, z: cur.def.z, rot: cur.def.rot, slot: k }; removeItem(cur); }
     else def = { type, x: s.pos[0], z: s.pos[1], rot: s.pos[2], slot: k };
     const it = addItem(def); save(); syncScheme(); collide(); return it;
   }
   function replaceItem(it, type) { const def = { type, x: it.def.x, z: it.def.z, rot: it.def.rot }; if (it.def.slot) def.slot = it.def.slot; removeItem(it); const n = addItem(def); save(); syncScheme(); collide(); return n; }
   function syncScheme() {
-    const ks = Object.keys(unit.slots), idx = ks.map(k => { const it = slotItem(k); return it ? unit.slots[k].options.indexOf(it.def.type) : -1; });
+    const ks = Object.keys(unit.slots), idx = ks.map(k => { const it = slotItem(k); return it ? unit.slots[k].options.indexOf(it.def.base || it.def.type) : -1; });
     const maxO = Math.max.apply(null, ks.map(k => unit.slots[k].options.length));
     document.querySelectorAll('#schemeBtns button').forEach(b => { const n = +b.dataset.scheme; b.style.display = n < maxO ? '' : 'none'; b.setAttribute('aria-pressed', ks.every((k, i) => idx[i] === Math.min(n, unit.slots[k].options.length - 1))); });
   }
@@ -1187,18 +1219,48 @@
     const f = [player.x + Math.sin(player.yaw) * 1.4, player.z + Math.cos(player.yaw) * 1.4], it = addItem({ type, x: f[0], z: f[1], rot: player.yaw + PI });
     startPlace(it, true);
   }
-  function listRows() { const m = {}; items.forEach(it => { if (it.cat.fixed || (placing && placing.it === it)) return; const k = it.def.type; (m[k] = m[k] || { c: it.cat, n: 0, k: k }).n++; }); return Object.keys(m).map(k => m[k]).sort((a, b) => a.c.cat.localeCompare(b.c.cat, 'zh')); }
-  function listText() { return [HBT_T('哈布图尔塔 ' + unit.label + ' 软装选配清单')].concat(listRows().map(r => [HBT_T(r.c.cat), HBT_T(r.c.name), HBT_T(r.c.size), '× ' + r.n].join(' | '))).join('\n'); }
+  function listRows() { const m = {}; items.forEach(it => { if (it.cat.fixed || (placing && placing.it === it)) return; const note = custNote(it.def), k = it.def.type + '|' + note; (m[k] = m[k] || { c: it.cat, n: 0, k: it.def.type, note: note }).n++; }); return Object.keys(m).map(k => m[k]).sort((a, b) => a.c.cat.localeCompare(b.c.cat, 'zh')); }
+  function listText() { return [HBT_T('哈布图尔塔 ' + unit.label + ' 软装选配清单')].concat(listRows().map(r => [HBT_T(r.c.cat), HBT_T(r.c.name), HBT_T(r.c.size), '× ' + r.n].concat(r.note ? [HBT_T(r.note)] : []).join(' | '))).join('\n'); }
   function showList() {
     $('panelTitle').textContent = unit.label + ' 选配清单'; const body = $('panelBody'); body.innerHTML = ''; selected = null; const rows = listRows();
     body.appendChild(el('p', 'note', unit.sub + '。下面是现在摆在房间里的全部家具，共 ' + rows.reduce((a, r) => a + r.n, 0) + ' 件（套）。'));
     const ul = el('div'); ul.style.cssText = 'display:flex;flex-direction:column;gap:8px';
     rows.forEach(r => { const li = el('div', 'card'); li.style.cssText = 'flex-direction:row;align-items:stretch;gap:0'; let src = ''; try { src = thumb(r.k); } catch (err) { }
-      li.innerHTML = (src ? `<img src="${src}" alt="${r.c.name}" style="width:104px;flex:0 0 104px;aspect-ratio:4/3;object-fit:cover">` : '') + `<div style="flex:1;min-width:0;padding:8px 10px;display:flex;flex-direction:column;justify-content:center;gap:3px"><div style="display:flex;justify-content:space-between;gap:10px"><b style="font-weight:500">${r.c.name}</b><span style="color:var(--accent);white-space:nowrap">× ${r.n}</span></div><small style="color:var(--mute)">${r.c.cat}　${r.c.size}</small></div>`; ul.appendChild(li); });
+      li.innerHTML = (src ? `<img src="${src}" alt="${r.c.name}" style="width:104px;flex:0 0 104px;aspect-ratio:4/3;object-fit:cover">` : '') + `<div style="flex:1;min-width:0;padding:8px 10px;display:flex;flex-direction:column;justify-content:center;gap:3px"><div style="display:flex;justify-content:space-between;gap:10px"><b style="font-weight:500">${r.c.name}</b><span style="color:var(--accent);white-space:nowrap">× ${r.n}</span></div><small style="color:var(--mute)">${r.c.cat}　${r.c.size}</small>${r.note ? `<small style="color:var(--accent)">${r.note}</small>` : ''}</div>`; ul.appendChild(li); });
     body.appendChild(ul);
     const acts = el('div', 'acts'), cp = el('button', 'btn solid', '复制清单'), ta = el('textarea'); ta.id = 'listText'; ta.readOnly = true; ta.value = listText(); ta.style.cssText = 'width:100%;min-height:120px;background:rgba(244,237,226,.06);color:var(--paper);border:1px solid var(--line);border-radius:8px;padding:8px;font:12px/1.5 var(--body);display:none';
     cp.addEventListener('click', () => { const done = () => toast('清单已复制，可以粘贴给客户或供应商'), fb = () => { ta.style.display = 'block'; ta.focus(); ta.select(); toast('没能自动复制，请手动复制下面的文字'); }; try { navigator.clipboard.writeText(ta.value).then(done, fb); } catch (e) { fb(); } });
     acts.appendChild(cp); body.appendChild(acts); body.appendChild(ta);
+  }
+  const thumbQ = []; let thumbBusy = false;
+  function thumbLater(k, im) { // 缩略图一张张排着画，面板先出来，不卡
+    if (thumbC[k]) { im.src = thumbC[k]; return; } thumbQ.push([k, im]); if (thumbBusy) return; thumbBusy = true;
+    const pump = () => { const q = thumbQ.shift(); if (!q) { thumbBusy = false; return; } try { q[1].src = thumb(q[0]); } catch (e) { } setTimeout(pump, 30); }; setTimeout(pump, 60);
+  }
+  function custUI(it, d) {
+    if (it.cat.fixed) return;
+    const base = CAT[it.def.base || it.def.type], F = it.fin || {}, def = it.def;
+    const grp = title => { const box = el('div', 'group'); box.appendChild(el('h3', '', title)); d.appendChild(box); return box; };
+    const redo = () => { finApply(it); save(); shKick(20); showItem(it); };
+    const chips = (box, list, cur, pick) => { const row = el('div', 'chips'); list.forEach(x => { const b = el('button', 'chip', x[1]); b.setAttribute('aria-pressed', x[0] === cur); b.addEventListener('click', () => { pick(x[0]); redo(); }); row.appendChild(b); }); box.appendChild(row); };
+    if (F.soft) {
+      const m0 = F.soft.m0, curFab = def.fab || FIN.fabOf(m0), curCol = def.col !== undefined ? def.col : m0.userData.hex;
+      chips(grp('面料'), FIN.fabrics, curFab, v => { def.fab = v; });
+      const box = grp('颜色'), row = el('div', 'chips'), hit = FIN.colors.find(x => x[0] === curCol);
+      FIN.colors.forEach(x => { const b = el('button', 'sw'); b.style.background = '#' + ('00000' + x[0].toString(16)).slice(-6); b.setAttribute('aria-label', x[1]); b.setAttribute('title', x[1]); b.setAttribute('aria-pressed', x[0] === curCol); b.addEventListener('click', () => { def.col = x[0]; redo(); }); row.appendChild(b); });
+      box.appendChild(row); if (hit) box.appendChild(el('small', 'swn', hit[1]));
+    }
+    if (F.wood) chips(grp('木色'), FIN.woods, def.wood || FIN.woodOf(F.wood.m0), v => { def.wood = v; });
+    if (F.stone) chips(grp('石材'), FIN.stones, def.stone || FIN.stoneOf(F.stone.m0), v => { def.stone = v; });
+    if (STYLE_CATS.indexOf(base.cat) >= 0) {
+      const ks = Object.keys(CAT).filter(k => CAT[k].cat === base.cat && !CAT[k].fixed && !/^out-/.test(k));
+      if (ks.length > 1) {
+        const box = grp('款式'), row = el('div', 'opts'); box.appendChild(el('p', 'note', '换成别的款式，尺寸不变。'));
+        ks.forEach(k => { const c = CAT[k], b = el('button', 'card'), im = el('img'); b.setAttribute('aria-pressed', k === def.type); im.alt = ''; b.appendChild(im); b.appendChild(el('span', '', c.name)); thumbLater(k, im); b.addEventListener('click', () => { if (k !== def.type) select(restyle(it, k)); }); row.appendChild(b); });
+        box.appendChild(row);
+      }
+    }
+    if (custom(def)) { const a = el('div', 'acts'), b = el('button', 'btn', '恢复原款原色'); b.addEventListener('click', () => { const dd = { type: def.base || def.type, x: def.x, z: def.z, rot: def.rot }; if (def.slot) dd.slot = def.slot; removeItem(it); const n = addItem(dd); save(); syncScheme(); collide(); shKick(30); select(n); }); a.appendChild(b); d.appendChild(a); }
   }
   function showItem(it) {
     panelMode = 'item'; $('panel').classList.add('open'); $('panelTitle').textContent = it.cat.cat === '固定' ? '固定件' : it.cat.cat; const body = $('panelBody'); body.innerHTML = '';
@@ -1209,6 +1271,7 @@
     const a1 = el('div', 'acts');
     actionsOf(it).forEach(a => { const b = el('button', 'btn solid', a.label); b.addEventListener('click', () => doAction(it, a.k)); a1.appendChild(b); });
     if (a1.children.length) d.appendChild(a1);
+    custUI(it, d);
     const s = it.def.slot && unit.slots[it.def.slot];
     if (LIB && s && s.options.length > 1) { const a2 = el('div', 'acts'); s.options.forEach((t, i) => { if (t === it.def.type) return; const b = el('button', 'btn', '换成第 ' + (i + 1) + ' 款：' + CAT[t].name); b.addEventListener('click', () => select(swapSlot(it.def.slot, t))); a2.appendChild(b); }); d.appendChild(a2); }
     if (!it.cat.fixed) {
@@ -1420,6 +1483,6 @@
     const r = document.getElementById('dayRange'); if (r && +r.value !== Math.round(v * 100)) r.value = Math.round(v * 100);
   }
   (function () { const r = document.getElementById('dayRange'); if (r) r.addEventListener('input', e => setDaylight(+e.target.value / 100)); })();
-  window.HBT_DEBUG = { get hq() { return hq; }, set hq(v) { hq = !!v; perf.n = perf.t = 0; perf.lock = true; }, setDaylight, three: { scene, sun, topL, hemi, renderer, camera, get ssao() { return ssao; }, get composer() { return composer; } }, openDock, closeDock, thumb, showMenu, tall: () => tall,walkTo, findPath, primary, state: () => ({ yaw: +camYaw.toFixed(3), pitch: +livePitch.toFixed(3), dist: +liveDist.toFixed(2), view, n: items.length, path: path && path.length, sel: selected && selected.def.type, near: near && (near.cat ? near.cat.name : 'fixture') }), player, setView, buildUnit, select, items: () => items, cam: (y, p, d) => { camYaw = y; camPitch = p; if (d) camDist = d; }, act: doAction, startPlace, endPlace, openPanel };
+  window.HBT_DEBUG = { select: it => select(it), restyle: (it, k) => restyle(it, k), finish: (it, o) => { Object.assign(it.def, o); finApply(it); save(); }, get hq() { return hq; }, set hq(v) { hq = !!v; perf.n = perf.t = 0; perf.lock = true; }, setDaylight, three: { scene, sun, topL, hemi, renderer, camera, get ssao() { return ssao; }, get composer() { return composer; } }, openDock, closeDock, thumb, showMenu, tall: () => tall,walkTo, findPath, primary, state: () => ({ yaw: +camYaw.toFixed(3), pitch: +livePitch.toFixed(3), dist: +liveDist.toFixed(2), view, n: items.length, path: path && path.length, sel: selected && selected.def.type, near: near && (near.cat ? near.cat.name : 'fixture') }), player, setView, buildUnit, select, items: () => items, cam: (y, p, d) => { camYaw = y; camPitch = p; if (d) camDist = d; }, act: doAction, startPlace, endPlace, openPanel };
   requestAnimationFrame(frame);
 })();

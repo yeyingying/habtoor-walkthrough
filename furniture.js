@@ -153,7 +153,7 @@
     m.onBeforeCompile = function (sh) { sh.fragmentShader = sh.fragmentShader.replace('gl_FragColor = vec4( outgoingLight, diffuseColor.a );', 'float hbtFz = pow(1.0 - saturate(dot(normal, normalize(vViewPosition))), 2.4);\n\toutgoingLight += (reflectedLight.indirectDiffuse + reflectedLight.directDiffuse * 0.55) * hbtFz * ' + a.toFixed(2) + ';\n\tgl_FragColor = vec4( outgoingLight, diffuseColor.a );'); };
     m.customProgramCacheKey = function () { return 'cloth' + a; }; return m;
   }
-  function std(key, o) { if (matC[key]) return matC[key]; ['color', 'emissive'].forEach(function (k) { if (typeof o[k] === 'number') o[k] = lin(o[k]); }); return (matC[key] = new T.MeshStandardMaterial(o)); }
+  function std(key, o) { if (matC[key]) return matC[key]; var hex = typeof o.color === 'number' ? o.color : null; ['color', 'emissive'].forEach(function (k) { if (typeof o[k] === 'number') o[k] = lin(o[k]); }); var m = (matC[key] = new T.MeshStandardMaterial(o)); m.userData.mk = key; if (hex !== null) m.userData.hex = hex; return m; }
   var M = {
     boucle: function (c) { return cloth(std('bo' + c, { color: c, roughness: 1, map: boucleTex(), bumpMap: boucleTex(), bumpScale: 0.026 }), 0.42); },
     velvet: function (c) { return cloth(std('vel' + c, { color: c, roughness: 0.82, normalMap: imgTex('tex/weave-n.jpg', 7, 1), normalScale: new T.Vector2(0.35, 0.35) }), 1.1); },
@@ -1214,5 +1214,21 @@
   root.HBT_SDF = { mesh: sdfMesh, cache: softC };
 
   root.HBT_CATALOG = C;
-  root.HBT_MAT = { init: function () { T = root.THREE; ['tex/grain-leather.jpg', 'tex/leather-n.jpg', 'tex/grain-weave.jpg', 'tex/weave-n.jpg', 'tex/grain-wool.jpg', 'tex/wool-n.jpg'].forEach(function (u) { imgTex(u, 1, /-n\./.test(u)); }); }, tile: function () { return tileTex(); }, deck: function () { return deckTex(); }, M: M, box: box, cyl: cyl, rbox: rbox, add: add, noise: function () { return noiseTex(); }, walnut: function () { return M.walnut(); } };
+  // ---------- 选面料、选颜色、选木色、选石材 ----------
+  M.ebony = function () { var t = woodTex2('ebony', '#4b3a30', '#1d1512', 33); return std('ebony', { map: t, bumpMap: t, bumpScale: 0.0012, roughness: 0.48 }); };
+  M.ash = function () { var t = woodTex2('ash', '#e3d3b8', '#b89f78', 41); return std('ash', { map: t, bumpMap: t, bumpScale: 0.001, roughness: 0.5 }); };
+  var FIN = {
+    fabrics: [['boucle', '圈绒'], ['tweed', '粗纺'], ['fabric', '平纹布'], ['velvet', '丝绒'], ['leather', '皮革']],
+    colors: [[0xe9e1d2, '奶白'], [0xcdc8be, '米灰'], [0xd3c4ab, '燕麦'], [0xb08d68, '驼色'], [0x9a6a44, '焦糖'], [0x8a4a30, '锈红'], [0x6a2f33, '酒红'], [0x7d8466, '橄榄绿'], [0x9aa791, '鼠尾草绿'], [0x8497a6, '雾蓝'], [0x35465c, '藏蓝'], [0xb9b9b6, '浅灰'], [0x4a4846, '炭灰']],
+    woods: [['walnut', '胡桃木'], ['oak', '橡木'], ['oakH', '浅橡木'], ['ash', '白蜡木'], ['ebony', '乌木']],
+    stones: [['calacatta', '雅士白'], ['arabesc', '灰云纹'], ['viola', '紫罗红'], ['crema', '米黄'], ['trav', '洞石'], ['emper', '深啡网'], ['nero', '黑金'], ['panda', '熊猫白']],
+    // 一块材质属于哪一类：soft＝面料或皮革，wood＝木，stone＝石
+    kind: function (m) { var k = m && m.userData && m.userData.mk; if (!k) return null; if (/^(bo|tw|fa|vel|le|leD)[0-9]/.test(k)) return 'soft'; if (/^(walnut|oak|ebony|ash)/.test(k)) return 'wood'; if (/^(calacatta|arabesc|viola|crema|tr|emper|nero|panda|breccia)$/.test(k)) return 'stone'; return null; },
+    fabOf: function (m) { var k = (m.userData.mk || ''); return /^bo/.test(k) ? 'boucle' : /^tw/.test(k) ? 'tweed' : /^vel/.test(k) ? 'velvet' : /^le/.test(k) ? 'leather' : 'fabric'; },
+    woodOf: function (m) { var k = m.userData.mk || ''; return /^walnut/.test(k) ? 'walnut' : k === 'oakH' || k === 'oakL' ? 'oakH' : /^oak/.test(k) ? 'oak' : k; },
+    stoneOf: function (m) { var k = m.userData.mk || ''; return k === 'tr' ? 'trav' : k; },
+    make: function (kind, name, hex, like) { // like：被替换的那块材质，双面的照样做成双面
+      var m = kind === 'soft' ? M[name](hex) : M[name](); if (like && like.side !== m.side) { var ck = (m.userData.mk || name) + '|s' + like.side; m = matC[ck] || (matC[ck] = (function () { var c = m.clone(); c.side = like.side; c.userData = { mk: m.userData.mk, hex: m.userData.hex }; if (m.onBeforeCompile) { c.onBeforeCompile = m.onBeforeCompile; c.customProgramCacheKey = m.customProgramCacheKey; } return c; })()); } return m; }
+  };
+  root.HBT_MAT = { fin: FIN, init: function () { T = root.THREE; ['tex/grain-leather.jpg', 'tex/leather-n.jpg', 'tex/grain-weave.jpg', 'tex/weave-n.jpg', 'tex/grain-wool.jpg', 'tex/wool-n.jpg'].forEach(function (u) { imgTex(u, 1, /-n\./.test(u)); }); }, tile: function () { return tileTex(); }, deck: function () { return deckTex(); }, M: M, box: box, cyl: cyl, rbox: rbox, add: add, noise: function () { return noiseTex(); }, walnut: function () { return M.walnut(); } };
 })(typeof window !== 'undefined' ? window : globalThis);
