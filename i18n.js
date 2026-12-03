@@ -77,6 +77,20 @@
     ['胡桃色桌面和细斜脚，桌边马鞍色皮带收纳；黑色软包椅', 'Walnut top on slim angled legs with a saddle-leather strap holder at the edge; black upholstered chair', 'سطح بلون الجوز على أرجل مائلة رفيعة مع حامل بحزام جلدي سرجي عند الحافة؛ كرسي منجّد أسود'],
     ['深灰褐与黄铜色分段台面，深色细框架', 'Segmented top in dark taupe and brass tones on a slim dark frame', 'سطح مقسّم بلوني الرمادي البني الداكن والنحاس الأصفر على إطار داكن رفيع'],
     ['暖木色圆弧竖板，深色错层搁板', 'Curved warm-wood uprights with staggered dark shelves', 'ألواح قائمة منحنية بلون خشبي دافئ مع رفوف داكنة متدرجة'],
+    ['桌面', 'Table top', 'سطح الطاولة'],
+    ['晶微石台面，洞石纹和奢石纹各三种', 'Microcrystalline stone top: three travertine looks and three luxury-stone looks', 'سطح من الحجر البلوري الدقيق: ثلاثة أشكال ترافرتين وثلاثة أشكال من الحجر الفاخر'],
+    ['白洞石', 'White travertine', 'ترافرتين أبيض'],
+    ['红洞石', 'Red travertine', 'ترافرتين أحمر'],
+    ['灰洞石', 'Grey travertine', 'ترافرتين رمادي'],
+    ['白奢石（芬迪白）', 'White luxury stone (Fendi White)', 'حجر فاخر أبيض (فندي وايت)'],
+    ['黑奢石（带纹）', 'Black luxury stone, veined', 'حجر فاخر أسود معرّق'],
+    ['棕奢石', 'Brown luxury stone', 'حجر فاخر بني'],
+    ['桌面白洞石', 'Table top: White travertine', 'سطح الطاولة: ترافرتين أبيض'],
+    ['桌面红洞石', 'Table top: Red travertine', 'سطح الطاولة: ترافرتين أحمر'],
+    ['桌面灰洞石', 'Table top: Grey travertine', 'سطح الطاولة: ترافرتين رمادي'],
+    ['桌面白奢石（芬迪白）', 'Table top: White luxury stone (Fendi White)', 'سطح الطاولة: حجر فاخر أبيض (فندي وايت)'],
+    ['桌面黑奢石（带纹）', 'Table top: Black luxury stone, veined', 'سطح الطاولة: حجر فاخر أسود معرّق'],
+    ['桌面棕奢石', 'Table top: Brown luxury stone', 'سطح الطاولة: حجر فاخر بني'],
     ['躺下', 'Lie down', 'استلقِ'], ['坐下', 'Sit', 'اجلس'], ['起身', 'Stand up', 'انهض'], ['查看', 'View', 'عرض'], ['详情', 'Details', 'التفاصيل'], ['移动', 'Move', 'تحريك'], ['转 90°', 'Rotate 90°', 'تدوير 90°'],
     ['关闭电视', 'TV off', 'أطفئ التلفاز'], ['打开电视', 'TV on', 'شغّل التلفاز'], ['关上柜门', 'Close doors', 'أغلق الأبواب'], ['打开柜门', 'Open doors', 'افتح الأبواب'], ['关灯', 'Light off', 'أطفئ الضوء'], ['开灯', 'Light on', 'أشعل الضوء'],
     ['这里在户型外面，放不下', 'That spot is outside the unit', 'هذا المكان خارج الوحدة'],
@@ -177,7 +191,7 @@
     [/^(\d+) 户型卧室 \d$/, function (m) { return ar() ? 'غرفة نوم ' + U(m[1]) : U(m[1]) + ' bedroom'; }],
     [/^(.+)效果图$/, function (m) { return t(m[1]); }],
     [/^(.+?)　(.+)$/, function (m) { return t(m[1]) + ' · ' + t(m[2]); }],
-    [/^([\x21-\x7e][\x20-\x7e]*?) ([\u4e00-\u9fff].*)$/, function (m) { return m[1] + ' ' + core(m[2]); }]
+    [/^([A-Z][\x20-\x7e]*?) ([\u4e00-\u9fff][^。]*)$/, function (m) { return MAP[lang][m[2]] !== undefined ? m[1] + ' ' + MAP[lang][m[2]] : m[0]; }]
   ];
   var SIZE = {
     en: [['尺寸待确认', 'Size to be confirmed'], ['效果图标注 ', ''], [' 英寸', '″'], ['（顶到天花）', ' (floor to ceiling)'], ['1.8 米床，', '1.8 m bed, '], ['桌约 ', 'Table '], ['床约 ', 'Bed '], ['约 高 ', 'H '], ['约 ', ''], ['大 ', 'Large '], ['，小 ', ', small ']],

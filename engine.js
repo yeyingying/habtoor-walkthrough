@@ -652,22 +652,29 @@
     const acc = { soft: new Map(), wood: new Map(), stone: new Map() };
     it.g.traverse(o => { if (!o.isMesh || Array.isArray(o.material)) return; const k = FIN.kind(o.material); if (!k) return; const ge = o.geometry; if (!ge.boundingBox) ge.computeBoundingBox(); const b = ge.boundingBox, x = (b.max.x - b.min.x) * o.scale.x, y = (b.max.y - b.min.y) * o.scale.y, z = (b.max.z - b.min.z) * o.scale.z, e = acc[k].get(o.material) || { a: 0, ms: [] }; e.a += x * y + y * z + x * z; e.ms.push(o); acc[k].set(o.material, e); });
     it.fin = {}; ['soft', 'wood', 'stone'].forEach(k => { let best = null; acc[k].forEach((e, m) => { if (!best || e.a > best.a) best = { a: e.a, ms: e.ms, m0: m }; }); if (best) it.fin[k] = best; });
+    // 餐桌台面：高度在 0.66～0.84 米之间、又薄又平、占地最大的那一块。台面原本是石材时，同一种石材的桌脚跟着一起换；原本是木面的只换台面
+    if (it.cat.cat === '餐桌椅') {
+      const bx = new T.Box3(), sy = it.g.scale.y; let top = null, ta = 0; it.g.updateMatrixWorld(true);
+      it.g.traverse(o => { if (!o.isMesh || Array.isArray(o.material) || !o.material.userData.mk) return; bx.setFromObject(o); const h = (bx.max.y - bx.min.y) / sy, y = bx.max.y / sy, a = (bx.max.x - bx.min.x) * (bx.max.z - bx.min.z); if (y > 0.66 && y < 0.84 && h < 0.16 && a > ta) { ta = a; top = o; } });
+      if (top) { const m0 = top.material, ms = []; if (FIN.kind(m0) === 'stone') it.g.traverse(o => { if (o.isMesh && o.material === m0) ms.push(o); }); else ms.push(top); it.fin.top = { ms, m0 }; if (it.fin.stone && it.fin.stone.m0 === m0) delete it.fin.stone; }
+    }
   }
   function finApply(it) {
     const d = it.def, F = it.fin || {}, set = (e, m) => { e.ms.forEach(o => { o.material = m; }); };
     if (F.soft) { const m0 = F.soft.m0; set(F.soft, d.fab || d.col !== undefined ? FIN.make('soft', d.fab || FIN.fabOf(m0), d.col !== undefined ? d.col : m0.userData.hex, m0) : m0); }
     if (F.wood) set(F.wood, d.wood ? FIN.make('wood', d.wood, 0, F.wood.m0) : F.wood.m0);
     if (F.stone) set(F.stone, d.stone ? FIN.make('stone', d.stone, 0, F.stone.m0) : F.stone.m0);
+    if (F.top) set(F.top, d.top ? FIN.make('stone', d.top, 0, F.top.m0) : F.top.m0);
   }
   function restyle(it, type) { // 换款：位置、朝向、已选的面料和颜色都留着
     const base = it.def.base || it.def.type, def = { type, x: it.def.x, z: it.def.z, rot: it.def.rot }; if (it.def.slot) def.slot = it.def.slot; if (type !== base) def.base = base;
-    if (it.def.fab) def.fab = it.def.fab; if (it.def.col !== undefined) def.col = it.def.col;
+    if (it.def.fab) def.fab = it.def.fab; if (it.def.col !== undefined) def.col = it.def.col; if (it.def.top) def.top = it.def.top;
     removeItem(it); const n = addItem(def); save(); syncScheme(); collide(); shKick(30); return n;
   }
-  const custom = d => !!(d.base || d.fab || d.col !== undefined || d.wood || d.stone);
+  const custom = d => !!(d.base || d.fab || d.col !== undefined || d.wood || d.stone || d.top);
   function custNote(d) { // 清单里的一行说明，各段用全角空格隔开（翻译时逐段翻）
     const a = [], nm = (list, v) => { const h = list.find(x => x[0] === v); return h ? h[1] : ''; };
-    if (d.base && CAT[d.base]) a.push('同尺寸换款'); if (d.fab) a.push(nm(FIN.fabrics, d.fab)); if (d.col !== undefined) a.push(nm(FIN.colors, d.col)); if (d.wood) a.push(nm(FIN.woods, d.wood)); if (d.stone) a.push(nm(FIN.stones, d.stone));
+    if (d.base && CAT[d.base]) a.push('同尺寸换款'); if (d.fab) a.push(nm(FIN.fabrics, d.fab)); if (d.col !== undefined) a.push(nm(FIN.colors, d.col)); if (d.wood) a.push(nm(FIN.woods, d.wood)); if (d.stone) a.push(nm(FIN.stones, d.stone)); if (d.top) a.push('桌面' + nm(FIN.tops, d.top));
     return a.filter(Boolean).join('　');
   }
   function addItem(def) {
@@ -1075,7 +1082,7 @@
     const add = (label, fn, cls) => { const b = el('button', 'mi' + (cls ? ' ' + cls : ''), label); b.addEventListener('click', () => { hideMenu(); fn(); }); m.appendChild(b); };
     actionsOf(it).forEach((a, i) => add(a.label, () => doAction(it, a.k), i ? '' : 'pri'));
     if (LIB && !it.cat.fixed && CATS.indexOf(it.cat.cat) >= 0) add('换一款', () => openDock(it.cat.cat));
-    if (!it.cat.fixed && (STYLE_CATS.indexOf(it.cat.cat) >= 0 || (it.fin && (it.fin.soft || it.fin.wood || it.fin.stone)))) add('换款 · 换色', () => showItem(it));
+    if (!it.cat.fixed && (STYLE_CATS.indexOf(it.cat.cat) >= 0 || (it.fin && (it.fin.soft || it.fin.wood || it.fin.stone || it.fin.top)))) add('换款 · 换色', () => showItem(it));
     add('详情', () => showItem(it));
     if (!it.cat.fixed) { add('移动', () => startPlace(it, false)); add('转 90°', () => { it.g.rotation.y += PI / 2; it.def.rot = +it.g.rotation.y.toFixed(4); save(); collide(); showMenu(it); }); if (LIB) add('移除', () => { removeItem(it); save(); syncScheme(); }, 'warn'); }
     m.classList.add('on'); const r = m.getBoundingClientRect();
@@ -1243,6 +1250,7 @@
     const grp = title => { const box = el('div', 'group'); box.appendChild(el('h3', '', title)); d.appendChild(box); return box; };
     const redo = () => { finApply(it); save(); shKick(20); showItem(it); };
     const chips = (box, list, cur, pick) => { const row = el('div', 'chips'); list.forEach(x => { const b = el('button', 'chip', x[1]); b.setAttribute('aria-pressed', x[0] === cur); b.addEventListener('click', () => { pick(x[0]); redo(); }); row.appendChild(b); }); box.appendChild(row); };
+    if (F.top) { const box = grp('桌面'); box.appendChild(el('p', 'note', '晶微石台面，洞石纹和奢石纹各三种。')); chips(box, FIN.tops, def.top || '', v => { def.top = v; }); }
     if (F.soft) {
       const m0 = F.soft.m0, curFab = def.fab || FIN.fabOf(m0), curCol = def.col !== undefined ? def.col : m0.userData.hex;
       chips(grp('面料'), FIN.fabrics, curFab, v => { def.fab = v; });
