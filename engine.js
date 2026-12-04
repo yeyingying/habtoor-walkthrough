@@ -11,7 +11,8 @@
   let renderer;
   try { renderer = new T.WebGLRenderer({ canvas, antialias: true }); } catch (e) { return fail('这个浏览器没有开启 WebGL，换用 Chrome、Edge 或 Safari 打开。'); }
   const coarse = window.matchMedia && matchMedia('(pointer: coarse)').matches;
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, coarse ? 1.75 : 2));
+  const dpr0 = window.devicePixelRatio || 1, prAuto = Math.min(dpr0, coarse ? 1.75 : 2), prFloor = Math.min(prAuto, 1.5);
+  renderer.setPixelRatio(prAuto);
   renderer.outputEncoding = T.sRGBEncoding;
   renderer.toneMapping = T.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.84;
   renderer.domElement.style.filter = 'contrast(1.1) saturate(1.0)'; // 画面整体偏灰偏平，出图后再提一点对比和饱和
@@ -34,7 +35,7 @@
     const win = new T.Mesh(new T.PlaneGeometry(50, 24), new T.MeshBasicMaterial({ color: 0xffffff })); win.position.set(0, 6, -40); win.scale.set(0.6, 0.6, 1); s.add(win);
     const pm = new T.PMREMGenerator(renderer); scene.environment = pm.fromScene(s, 0.04).texture; pm.dispose();
   })();
-  const hemi = new T.HemisphereLight(lin(0xffe8cc), lin(0xb89878), 0.3); scene.add(hemi);
+  const hemi = new T.HemisphereLight(lin(0xffe8cc), lin(0xd6c5ae), 0.3); scene.add(hemi);
   // 室内顶光：垂直向下、带柔和阴影，让每件家具都“落地”
   const topL = new T.DirectionalLight(lin(0xffe9d0), 0.95); topL.castShadow = true; topL.shadow.mapSize.set(coarse ? 1024 : 2048, coarse ? 1024 : 2048); topL.shadow.bias = -0.0006; topL.shadow.normalBias = 0.02; topL.shadow.radius = 3;
   Object.assign(topL.shadow.camera, { left: -11, right: 11, top: 11, bottom: -11, near: 0.02, far: 3.4 }); topL.shadow.camera.updateProjectionMatrix(); scene.add(topL); scene.add(topL.target);
@@ -98,11 +99,20 @@
     g.fillStyle = 'rgba(150,147,140,0.65)'; g.fillRect(0, 0, s, 2.5); g.fillRect(0, 0, 1.3, s); });
   const oakGT = flTex(512, (g, s, r) => { g.fillStyle = '#988c7f'; g.fillRect(0, 0, s, s); for (let i = 0; i < 900; i++) { const x = r() * s, w = 0.6 + r() * 1.8, y = r() * s, h = 60 + r() * 380; g.fillStyle = r() > 0.5 ? 'rgba(196,186,173,' + (0.08 + r() * 0.22) + ')' : 'rgba(66,58,50,' + (0.07 + r() * 0.18) + ')'; for (const dy of [-s, 0, s]) g.fillRect(x, y + dy, w, h); } });
   const oakG = new T.MeshStandardMaterial({ map: oakGT, roughness: 0.62 }); // 灰橡木：实景里的房门、门套、浴室柜、衣柜框都是这个木色
+  // 窗光：墙、顶、地这层壳，离落地窗近、朝着窗的面更亮，越往屋里越暗；晚上不起作用。没有这一层时所有墙面一个颜色，画面发平
+  const GI = { uWin: { value: [] }, uGi: { value: new T.Vector3(1, 0, 0.3) } }; for (let i = 0; i < 10; i++) GI.uWin.value.push(new T.Vector4(0, 0, 0, 0));
+  const giMat = m => { m.onBeforeCompile = sh => { sh.uniforms.uWin = GI.uWin; sh.uniforms.uGi = GI.uGi;
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vGiP; varying vec3 vGiN;').replace('#include <project_vertex>', '#include <project_vertex>\nvGiP = (modelMatrix * vec4(transformed, 1.0)).xyz; vGiN = normalize(mat3(modelMatrix) * objectNormal);');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vGiP; varying vec3 vGiN; uniform vec4 uWin[10]; uniform vec3 uGi;').replace('#include <aomap_fragment>', [
+      'float giS = 0.0; vec3 giN = normalize(vGiN);',
+      'for (int i = 0; i < 10; i++) { vec3 gd = vec3(uWin[i].x, 1.3, uWin[i].y) - vGiP; float g2 = dot(gd, gd); giS += uWin[i].z * clamp(dot(giN, gd) * inversesqrt(g2 + 0.0001) * 0.6 + 0.4, 0.0, 1.0) / (1.0 + g2 / 6.0); }',
+      'reflectedLight.indirectDiffuse *= (uGi.x + uGi.y * min(giS, 1.4)) * (1.0 + uGi.z * max(-giN.y, 0.0));',
+      '#include <aomap_fragment>'].join('\n')); }; return m; };
   const WM = {
     wall: std({ color: 0xf4f1ec, roughness: 0.93, bumpMap: MAT.noise(), bumpScale: 0.0005 }), cab: std({ color: 0xb7b8b9, roughness: 0.14, envMapIntensity: 1.25 }), cabw: std({ color: 0xb7b8b9, roughness: 0.14, envMapIntensity: 1.25 }),
     stone: std({ color: 0xf5f4f0, roughness: 0.2 }), skirt: std({ color: 0xbcb7ae, roughness: 0.28 }), mat: std({ color: 0x8c8274, roughness: 0.95 }), plate: std({ color: 0x7d6349, roughness: 0.34, metalness: 0.85 }), plateD: std({ color: 0x5a4733, roughness: 0.3, metalness: 0.85 }), frost: new T.MeshStandardMaterial({ color: 0xf2f6f6, transparent: true, opacity: 0.62, roughness: 0.55, depthWrite: false }), bathf: std({ map: bathT, roughness: 0.6 }), btile: std({ map: btileT, color: 0xe9ecee, roughness: 0.34, envMapIntensity: 0.9 }), wood: std({ map: woodT, roughness: 0.55 }), appl: std({ color: 0x2a2725, roughness: 0.35, metalness: 0.4 }), ceil: std({ color: 0xf7f2ea, roughness: 0.95, emissive: 0xf3e6d2, emissiveIntensity: 0.16 }),
     frame: std({ color: 0xf2efe9, roughness: 0.45, metalness: 0.08 }), railM: std({ color: 0xc9ccce, roughness: 0.3, metalness: 0.9 }), door: oakG, doorE: oakG,
-    tile: std({ map: travT, color: 0xe8ddcd, roughness: 0.12, envMapIntensity: 1.25 }), // 实景和效果图的地面是暖米色抛光砖，不是发白的
+    tile: std({ map: travT, color: 0xc2b49e, roughness: 0.12, envMapIntensity: 0.4 }), // 实景和效果图的地面是暖米色抛光砖，不是发白的
     deck: std({ map: deckT, roughness: 0.85 }),
     glass: std({ color: 0xd5e6ee, transparent: true, opacity: 0.13, roughness: 0.05, depthWrite: false, envMapIntensity: 1.6 }),
     handle: std({ color: 0xb9a47f, roughness: 0.3, metalness: 1 }),
@@ -112,6 +122,7 @@
     steel: std({ color: 0xc8c8c6, roughness: 0.3, metalness: 1 }), steelD: std({ color: 0x8e8e8c, roughness: 0.4, metalness: 1 }),
     ring: new T.MeshBasicMaterial({ color: 0x8a8580 }), ghost: new T.MeshBasicMaterial({ colorWrite: false, depthWrite: false })
   };
+  ['wall', 'ceil', 'tile', 'wood', 'bathf', 'btile', 'skirt', 'frame', 'base', 'cab', 'cabw'].forEach(k => { if (WM[k]) giMat(WM[k]); });
   const mkTex = (size, draw) => { const c = document.createElement('canvas'); c.width = c.height = size; draw(c.getContext('2d'), size); const t = new T.CanvasTexture(c); t.encoding = T.sRGBEncoding; return t; };
   // 家具和人物脚下的柔和接触阴影
   const blobT = mkTex(128, g => { g.shadowColor = 'rgba(38,26,16,0.95)'; g.shadowBlur = 22; g.shadowOffsetX = 300; g.fillStyle = '#000'; g.fillRect(-270, 30, 68, 68); });
@@ -435,6 +446,8 @@
       const sk = mesh(ring(a.r + 0.012, a.r - 0.002, 0.09), oakG, 0, 0.045, 0, false); sk.raycast = () => { }; unitG.add(sk); });
     unit.cyls.forEach(c => { const m = mesh(new T.CylinderGeometry(c[2], c[2], H, 32), WM.wall, c[0], H / 2, c[1]); unitG.add(reg(m, 0, H, { cx: (c[3] || c)[0], cz: (c[3] || c)[1], along: 'b' })); circles.push({ x: c[0], z: c[1], r: c[2] }); occluders.push(m); });
     unit.glass.forEach(g => addGlass(g[0], g[1], g[2], g[3], g[4] || {}, H));
+    { const W = []; unit.glass.forEach(g => { if (g[4] && g[4].rail) return; const dx = g[2] - g[0], dz = g[3] - g[1], len = Math.hypot(dx, dz); if (len < 0.8) return; const n = Math.max(1, Math.round(len / 2.6)); for (let i = 0; i < n; i++) W.push([g[0] + dx * (i + 0.5) / n, g[1] + dz * (i + 0.5) / n, len / n / 2.4]); });
+      W.sort((a, b) => b[2] - a[2]); GI.uWin.value.forEach((v, i) => { const w = W[i]; if (w) v.set(w[0], w[1], w[2], 0); else v.set(0, 0, 0, 0); }); }
     (unit.polys || []).forEach(p => { // 不规则的地面（斜墙里的三角地、折线形阳台）和它上面的天花
       const fg = new T.ShapeGeometry(new T.Shape(p.pts.map(q => new T.Vector2(q[0], -q[1])))); fg.rotateX(-PI / 2); const ps = fg.attributes.position, uv = fg.attributes.uv; for (let i = 0; i < ps.count; i++) uv.setXY(i, ps.getX(i) / 1.2, ps.getZ(i) / 1.2);
       const fm = new T.Mesh(fg, WM[p.mat]); fm.position.y = p.mat === 'deck' ? -0.02 : 0.003; fm.receiveShadow = true; fm.userData.floor = true; unitG.add(fm);
@@ -1311,15 +1324,15 @@
   // ---------- 后期：环境光遮蔽、选中描边、抗锯齿（只在俯瞰视角开启；脚本没加载到就退回普通渲染）----------
   // ---------- 成片调色：锐化、对比曲线、高光偏暖暗部偏冷、暗角、细颗粒。放在所有后期的最后一步 ----------
   const GradeShader = {
-    uniforms: { tDiffuse: { value: null }, res: { value: new T.Vector2(1, 1) }, time: { value: 0 } },
+    uniforms: { tDiffuse: { value: null }, res: { value: new T.Vector2(1, 1) }, time: { value: 0 }, sharp: { value: 0.38 } },
     vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
     fragmentShader: [
-      'uniform sampler2D tDiffuse; uniform vec2 res; uniform float time; varying vec2 vUv;',
+      'uniform sampler2D tDiffuse; uniform vec2 res; uniform float time; uniform float sharp; varying vec2 vUv;',
       'float h(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }',
       'void main() {',
       '  vec2 px = 1.0 / res; vec4 c = texture2D(tDiffuse, vUv);',
       '  vec3 n = (texture2D(tDiffuse, vUv + vec2(px.x, 0.0)).rgb + texture2D(tDiffuse, vUv - vec2(px.x, 0.0)).rgb + texture2D(tDiffuse, vUv + vec2(0.0, px.y)).rgb + texture2D(tDiffuse, vUv - vec2(0.0, px.y)).rgb) * 0.25;',
-      '  vec3 col = clamp(c.rgb + (c.rgb - n) * 0.38, 0.0, 1.0);',
+      '  vec3 col = clamp(c.rgb + (c.rgb - n) * sharp, 0.0, 1.0);',
       '  col = mix(col, col * col * (3.0 - 2.0 * col), 0.26);',
       '  float l = dot(col, vec3(0.2126, 0.7152, 0.0722));',
       '  col += vec3(0.012, 0.005, -0.010) * smoothstep(0.5, 1.0, l) + vec3(-0.006, 0.0, 0.010) * (1.0 - smoothstep(0.0, 0.4, l));',
@@ -1346,34 +1359,41 @@
       composer.addPass(mkGrade());
     } catch (e) { composer = null; }
   })();
-  let walkC = null, fxaa2 = null, walkHQ = null, fxaa3 = null, hq = true, shN = 0, shBoost = 90, prDirty = false; const perf = { n: 0, t: 0, skip: 120 }, shKick = n => { shBoost = Math.max(shBoost, n || 30); };
+  let walkC = null, fxaa2 = null, walkHQ = null, fxaa3 = null, hq = true, shN = 0, shBoost = 90, prDirty = false, hqBeauty = null, hqChk = 0; const perf = { n: 0, t: 0, skip: 120 }, shKick = n => { shBoost = Math.max(shBoost, n || 30); };
+  // 走动视角的画面直接用多重采样渲染（真的抗锯齿，边缘清楚）；以前靠后期抹边，整幅画面会跟着发糊。不支持的浏览器才退回后期抹边
+  const msaa = !!(renderer.capabilities.isWebGL2 && T.WebGLMultisampleRenderTarget), smpN = () => (renderer.getPixelRatio() > 1.6 ? 2 : 4);
+  const mkRT = (ms, extra) => { const o = Object.assign({ minFilter: T.LinearFilter, magFilter: T.LinearFilter, format: T.RGBAFormat }, extra || {}); const r = ms ? new T.WebGLMultisampleRenderTarget(4, 4, o) : new T.WebGLRenderTarget(4, 4, o); if (ms) r.samples = smpN(); r.texture.encoding = T.sRGBEncoding; return r; };
   (function cine() {
     try {
       if (coarse || !T.EffectComposer || !T.RenderPass || !T.UnrealBloomPass || !T.ShaderPass) return;
-      const rt = new T.WebGLRenderTarget(4, 4, { minFilter: T.LinearFilter, magFilter: T.LinearFilter, format: T.RGBAFormat }); rt.texture.encoding = T.sRGBEncoding;
-      walkC = new T.EffectComposer(renderer, rt); walkC.addPass(new T.RenderPass(scene, camera));
+      walkC = new T.EffectComposer(renderer, mkRT(msaa)); walkC.addPass(new T.RenderPass(scene, camera));
       walkC.addPass(new T.UnrealBloomPass(new T.Vector2(4, 4), 0.15, 0.55, 0.98));
-      if (T.FXAAShader) { fxaa2 = new T.ShaderPass(T.FXAAShader); walkC.addPass(fxaa2); }
-      walkC.addPass(mkGrade()); renderer.domElement.style.filter = 'none'; // 对比和调色交给上面的调色通道，不再用整页滤镜
+      if (!msaa && T.FXAAShader) { fxaa2 = new T.ShaderPass(T.FXAAShader); walkC.addPass(fxaa2); }
+      walkC.addPass(mkGrade()); renderer.domElement.style.filter = 'none';
       // 高画质：走动视角也加环境光遮蔽，墙角、家具底下、靠垫之间有接触阴影。机器带不动时自动退回上面那条
       if (T.SSAOPass) {
-        const rt2 = new T.WebGLRenderTarget(4, 4, { minFilter: T.LinearFilter, magFilter: T.LinearFilter, format: T.RGBAFormat }); rt2.texture.encoding = T.sRGBEncoding;
-        walkHQ = new T.EffectComposer(renderer, rt2); const s2 = new T.SSAOPass(scene, camera, 4, 4); s2.kernelRadius = 0.2; s2.minDistance = 0.00012; s2.maxDistance = 0.0014; s2.beautyRenderTarget.texture.encoding = T.sRGBEncoding; aoWrap(s2);
+        walkHQ = new T.EffectComposer(renderer, mkRT(false)); const s2 = new T.SSAOPass(scene, camera, 4, 4); s2.kernelRadius = 0.2; s2.minDistance = 0.00012; s2.maxDistance = 0.0014;
+        if (msaa) { const old = s2.beautyRenderTarget, dt = old.depthTexture; old.depthTexture = null; old.dispose(); hqBeauty = s2.beautyRenderTarget = mkRT(true, { depthTexture: dt, depthBuffer: true }); hqChk = 3; }
+        s2.beautyRenderTarget.texture.encoding = T.sRGBEncoding; aoWrap(s2);
+        // 遮蔽那几张中间图用半幅分辨率算（高分屏）：省下来的显卡时间留给整幅画面的清晰度
+        s2.setSize = function (w, h) { const k = renderer.getPixelRatio() >= 1.5 ? 0.5 : 0.75, hw = Math.max(2, Math.round(w * k)), hh = Math.max(2, Math.round(h * k)); this.width = w; this.height = h; this.beautyRenderTarget.setSize(w, h); this.ssaoRenderTarget.setSize(hw, hh); this.normalRenderTarget.setSize(hw, hh); this.blurRenderTarget.setSize(hw, hh); this.ssaoMaterial.uniforms.resolution.value.set(hw, hh); this.ssaoMaterial.uniforms.cameraProjectionMatrix.value.copy(this.camera.projectionMatrix); this.ssaoMaterial.uniforms.cameraInverseProjectionMatrix.value.copy(this.camera.projectionMatrixInverse); this.blurMaterial.uniforms.resolution.value.set(hw, hh); };
         walkHQ.addPass(s2); walkHQ.addPass(new T.UnrealBloomPass(new T.Vector2(4, 4), 0.2, 0.6, 0.96));
-        if (T.FXAAShader) { fxaa3 = new T.ShaderPass(T.FXAAShader); walkHQ.addPass(fxaa3); } walkHQ.addPass(mkGrade());
+        if (!msaa && T.FXAAShader) { fxaa3 = new T.ShaderPass(T.FXAAShader); walkHQ.addPass(fxaa3); } walkHQ.addPass(mkGrade());
       }
+      if (msaa) grades.forEach(g => { g.uniforms.sharp.value = 0.2; });
     } catch (e) { walkC = null; walkHQ = null; }
   })();
+  const setSmp = () => { if (!msaa) return; const n = smpN(), L = []; if (walkC) L.push(walkC.renderTarget1, walkC.renderTarget2); if (hqBeauty) L.push(hqBeauty); L.forEach(r => { if (r.samples !== n) { r.samples = n; r.dispose(); } }); };
   function render() {
     const tm = (performance.now() % 4000) / 4000; grades.forEach(g => { g.uniforms.time.value = tm; });
-    if (walkHQ && hq && !orbit()) { try { walkHQ.render(); return; } catch (e) { walkHQ = null; } }
+    if (walkHQ && hq && !orbit()) { try { const gl = hqChk > 0 ? renderer.getContext() : null; if (gl && hqChk === 3) gl.getError(); walkHQ.render(); if (gl && --hqChk === 0 && gl.getError()) { walkHQ = null; hqBeauty = null; } return; } catch (e) { walkHQ = null; } }
     if (walkC && !orbit()) { try { walkC.render(); return; } catch (e) { walkC = null; } }
     if (composer && orbit()) {
       try { if (outline) { const it = placing ? placing.it : selected; outline.selectedObjects = it && it.g.parent && it.g.visible ? [it.g] : []; outline.enabled = outline.selectedObjects.length > 0; } composer.render(); return; } catch (e) { composer = null; }
     }
     renderer.render(scene, camera);
   }
-  function resize() { const w = canvas.clientWidth, h = canvas.clientHeight; if (prDirty || canvas.width !== Math.floor(w * renderer.getPixelRatio()) || canvas.height !== Math.floor(h * renderer.getPixelRatio())) { prDirty = false; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); if (composer) { const pr = renderer.getPixelRatio(); composer.setPixelRatio(pr); composer.setSize(w, h); if (fxaa) fxaa.material.uniforms.resolution.value.set(1 / (w * pr), 1 / (h * pr)); } if (walkC) { const pr = renderer.getPixelRatio(); walkC.setPixelRatio(pr); walkC.setSize(w, h); if (fxaa2) fxaa2.material.uniforms.resolution.value.set(1 / (w * pr), 1 / (h * pr)); } if (walkHQ) { const pr = renderer.getPixelRatio(); walkHQ.setPixelRatio(pr); walkHQ.setSize(w, h); if (fxaa3) fxaa3.material.uniforms.resolution.value.set(1 / (w * pr), 1 / (h * pr)); } grades.forEach(g => { g.uniforms.res.value.set(w * renderer.getPixelRatio(), h * renderer.getPixelRatio()); }); } }
+  function resize() { const w = canvas.clientWidth, h = canvas.clientHeight; if (prDirty || canvas.width !== Math.floor(w * renderer.getPixelRatio()) || canvas.height !== Math.floor(h * renderer.getPixelRatio())) { prDirty = false; setSmp(); renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); if (composer) { const pr = renderer.getPixelRatio(); composer.setPixelRatio(pr); composer.setSize(w, h); if (fxaa) fxaa.material.uniforms.resolution.value.set(1 / (w * pr), 1 / (h * pr)); } if (walkC) { const pr = renderer.getPixelRatio(); walkC.setPixelRatio(pr); walkC.setSize(w, h); if (fxaa2) fxaa2.material.uniforms.resolution.value.set(1 / (w * pr), 1 / (h * pr)); } if (walkHQ) { const pr = renderer.getPixelRatio(); walkHQ.setPixelRatio(pr); walkHQ.setSize(w, h); if (fxaa3) fxaa3.material.uniforms.resolution.value.set(1 / (w * pr), 1 / (h * pr)); } grades.forEach(g => { g.uniforms.res.value.set(w * renderer.getPixelRatio(), h * renderer.getPixelRatio()); }); } }
   let last = performance.now();
   // ---------- 左下角的小户型图：人走到哪、看向哪，哪里就亮 ----------
   const MINI = { c: $('miniC'), base: document.createElement('canvas'), key: '', n: 0, room: '' };
@@ -1418,15 +1438,26 @@
   { const setMini = on => { $('mini').classList.toggle('off', !on); if ($('btnMap')) $('btnMap').setAttribute('aria-pressed', on ? 'true' : 'false'); try { localStorage.setItem('hbt-mini', on ? '1' : '0'); } catch (err) { } };
     let on = true; try { on = localStorage.getItem('hbt-mini') !== '0'; } catch (err) { } setMini(on);
     if ($('btnMap')) $('btnMap').addEventListener('click', () => setMini($('mini').classList.contains('off'))); if ($('miniX')) $('miniX').addEventListener('click', () => setMini(false)); }
+  // 画质档：自动（掉帧才让步）、高清（锁最高，不自动降）、流畅（锁最省）
+  const QN = { auto: '画质 自动', high: '画质 高清', fast: '画质 流畅' }; let qMode = 'auto';
+  function setQ(m, quiet) {
+    qMode = QN[m] ? m : 'auto'; const pr = qMode === 'high' ? Math.max(1.5, Math.min(dpr0, 2)) : qMode === 'fast' ? Math.min(dpr0, 1.25) : prAuto;
+    renderer.setPixelRatio(pr); prDirty = true; hq = qMode !== 'fast'; perf.lock = qMode !== 'auto'; perf.n = perf.t = 0; perf.skip = 60; shKick(30);
+    const b = $('btnQ'); if (b) b.textContent = QN[qMode];
+    if (!quiet) { try { localStorage.setItem('hbt-q', qMode); } catch (err) { } }
+  }
+  { let m = 'auto'; try { m = localStorage.getItem('hbt-q') || 'auto'; } catch (err) { } setQ(m, true);
+    if ($('btnQ')) $('btnQ').addEventListener('click', () => setQ(qMode === 'auto' ? 'high' : qMode === 'high' ? 'fast' : 'auto')); }
   function frame(now) {
     const raw = (now - last) / 1000, dt = Math.min(0.05, raw); last = now; resize();
-    // 自动保流畅：走动视角里连续 90 帧平均不到约 42 帧/秒，先把渲染分辨率降一档（最低降到 1 倍）；还不够再关掉环境光遮蔽那一套后期；再不够把分辨率降到 0.8 倍
+    // 自动保流畅，但清晰度优先：连续 90 帧平均不到约 34 帧/秒才动手，先把渲染分辨率降一小档（高分屏最低只降到 1.5 倍）；还不够关掉环境光遮蔽；跌到 22 帧/秒以下才继续降分辨率
     if (!orbit() && raw < 0.5 && !perf.lock) {
       if (perf.skip > 0) perf.skip--; else { perf.n++; perf.t += raw; }
-      if (perf.n >= 90) { const avg = perf.t / perf.n, pr = renderer.getPixelRatio(); perf.n = perf.t = 0;
-        if (avg > 0.024 && pr > 1.01) { renderer.setPixelRatio(Math.max(1, pr - 0.25)); prDirty = true; perf.skip = 30; }
-        else if (avg > 0.03 && hq && walkHQ) { hq = false; perf.skip = 30; }
-        else if (avg > 0.036 && pr > 0.81) { renderer.setPixelRatio(0.8); prDirty = true; perf.skip = 30; } }
+      if (perf.n >= 90) { const avg = perf.t / perf.n, pr = renderer.getPixelRatio(), down = v => { renderer.setPixelRatio(v); prDirty = true; perf.skip = 30; }; perf.n = perf.t = 0;
+        if (avg > 0.029 && pr > prFloor + 0.01) down(Math.max(prFloor, pr - 0.25));
+        else if (avg > 0.033 && hq && walkHQ) { hq = false; perf.skip = 30; }
+        else if (avg > 0.045 && pr > 1.01) down(Math.max(1, pr - 0.25));
+        else if (avg > 0.062 && pr > 0.81) down(0.8); }
     }
     let ix = joy.x, iz = joy.y; Object.keys(moveKeys).forEach(k => { if (keys[k]) { ix += moveKeys[k][0]; iz += moveKeys[k][1]; } });
     const mag = Math.hypot(ix, iz); let mx = 0, mz = 0, sp = 0;
@@ -1483,14 +1514,15 @@
     v = Math.max(0, Math.min(1, v)); const sm = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); }, wasDark = dayV < 0.4, dark = v < 0.4; dayV = v; skyU.uDay.value = v;
     if (unit) { const d = sunDirFor(v); sun.position.copy(sun.target.position).addScaledVector(d, 40); skyU.sunDir.value.copy(d); }
     sun.intensity = sm(0.04, 0.2, v) * (0.95 + 0.3 * v); sun.color.copy(sunWarm).lerp(sunNoon, sm(0.22, 0.9, v));
+    { const gd = sm(0.1, 0.6, v); GI.uGi.value.set(1 - 0.2 * gd, 0.2 * gd, 0.3); }
     hemi.intensity = 0.07 + 0.37 * sm(0, 0.65, v); hemi.color.copy(hemiNight).lerp(hemiDay, sm(0.02, 0.3, v));
-    topL.intensity = 0.12 + 0.78 * sm(0, 0.55, v); renderer.toneMappingExposure = (0.86 + 0.09 * (1 - sm(0, 0.25, v))) * ((unit && unit.expo) || 1); // 23 户型三面落地窗，白天进光多，单独压一点曝光
+    topL.intensity = 0.12 + 0.68 * sm(0, 0.55, v); renderer.toneMappingExposure = (0.86 + 0.09 * (1 - sm(0, 0.25, v))) * ((unit && unit.expo) || 1); // 23 户型三面落地窗，白天进光多，单独压一点曝光
     shafts.forEach(m => { m.visible = v > 0.12; }); if (scene.fog) { scene.fog.color.copy(fogNight).lerp(fogDusk, sm(0.02, 0.25, v)).lerp(fogNoon, sm(0.38, 0.9, v)); } CITY.setDay(v);
     if (unitG) unitG.traverse(o => { if (o.isPointLight && o.distance === 9) o.intensity = dark ? 0.3 + (0.4 - v) * 0.9 : 0.12; });
     if (dark !== wasDark || v === 0) items.forEach(it => lampSet(it, dark));
     const r = document.getElementById('dayRange'); if (r && +r.value !== Math.round(v * 100)) r.value = Math.round(v * 100);
   }
   (function () { const r = document.getElementById('dayRange'); if (r) r.addEventListener('input', e => setDaylight(+e.target.value / 100)); })();
-  window.HBT_DEBUG = { select: it => select(it), restyle: (it, k) => restyle(it, k), finish: (it, o) => { Object.assign(it.def, o); finApply(it); save(); }, get hq() { return hq; }, set hq(v) { hq = !!v; perf.n = perf.t = 0; perf.lock = true; }, setDaylight, three: { scene, sun, topL, hemi, renderer, camera, get ssao() { return ssao; }, get composer() { return composer; } }, openDock, closeDock, thumb, showMenu, tall: () => tall,walkTo, findPath, primary, state: () => ({ yaw: +camYaw.toFixed(3), pitch: +livePitch.toFixed(3), dist: +liveDist.toFixed(2), view, n: items.length, path: path && path.length, sel: selected && selected.def.type, near: near && (near.cat ? near.cat.name : 'fixture') }), player, setView, buildUnit, select, items: () => items, cam: (y, p, d) => { camYaw = y; camPitch = p; if (d) camDist = d; }, act: doAction, startPlace, endPlace, openPanel };
+  window.HBT_DEBUG = { select: it => select(it), restyle: (it, k) => restyle(it, k), finish: (it, o) => { Object.assign(it.def, o); finApply(it); save(); }, get hq() { return hq; }, set hq(v) { hq = !!v; perf.n = perf.t = 0; perf.lock = true; }, setQ, q: () => ({ mode: qMode, pr: renderer.getPixelRatio(), hq: hq && !!walkHQ, msaa, smp: msaa ? smpN() : 0, lock: !!perf.lock }), setDaylight, three: { scene, sun, topL, hemi, renderer, camera, get ssao() { return ssao; }, get composer() { return composer; } }, openDock, closeDock, thumb, showMenu, tall: () => tall,walkTo, findPath, primary, state: () => ({ yaw: +camYaw.toFixed(3), pitch: +livePitch.toFixed(3), dist: +liveDist.toFixed(2), view, n: items.length, path: path && path.length, sel: selected && selected.def.type, near: near && (near.cat ? near.cat.name : 'fixture') }), player, setView, buildUnit, select, items: () => items, cam: (y, p, d) => { camYaw = y; camPitch = p; if (d) camDist = d; }, act: doAction, startPlace, endPlace, openPanel };
   requestAnimationFrame(frame);
 })();
