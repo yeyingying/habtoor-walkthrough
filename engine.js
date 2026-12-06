@@ -1218,7 +1218,7 @@
     const row = $('dockRow'); row.innerHTML = '';
     Object.keys(CAT).filter(k => CAT[k].cat === dockCat && !CAT[k].fixed).forEach(k => {
       const c = CAT[k], b = el('button', 'card dk'); b.setAttribute('aria-pressed', !!tgt && tgt.def.type === k);
-      b.innerHTML = `<img src="${thumb(k)}" alt="${c.name}"><span>${c.name}<small>${c.code ? '业主供货册' : c.ref ? '效果图款' : '配件'}</small></span>`;
+      b.innerHTML = `<img src="${thumb(k)}" alt="${c.name}"><span>${c.name}<small>${c.swap ? '可替换产品' : c.code ? '业主供货册' : c.ref ? '效果图款' : '配件'}</small></span>`;
       b.addEventListener('click', () => { if (tgt && items.indexOf(tgt) >= 0) { if (tgt.def.type !== k) { selected = replaceItem(tgt, k); toast('已换成 ' + c.name); } renderDock(); } else addFromLib(k); });
       row.appendChild(b);
     });
@@ -1274,10 +1274,10 @@
     if (F.wood) chips(grp('木色'), FIN.woods, def.wood || FIN.woodOf(F.wood.m0), v => { def.wood = v; });
     if (F.stone) chips(grp('石材'), FIN.stones, def.stone || FIN.stoneOf(F.stone.m0), v => { def.stone = v; });
     if (STYLE_CATS.indexOf(base.cat) >= 0) {
-      const ks = Object.keys(CAT).filter(k => CAT[k].cat === base.cat && !CAT[k].fixed && !/^out-/.test(k));
+      const ks = Object.keys(CAT).filter(k => CAT[k].cat === base.cat && !CAT[k].fixed && !/^out-/.test(k)); ks.sort((x, y) => (CAT[y].swap || 0) - (CAT[x].swap || 0));
       if (ks.length > 1) {
-        const box = grp('款式'), row = el('div', 'opts'); box.appendChild(el('p', 'note', '换成别的款式，尺寸不变。'));
-        ks.forEach(k => { const c = CAT[k], b = el('button', 'card'), im = el('img'); b.setAttribute('aria-pressed', k === def.type); im.alt = ''; b.appendChild(im); b.appendChild(el('span', '', c.name)); thumbLater(k, im); b.addEventListener('click', () => { if (k !== def.type) select(restyle(it, k)); }); row.appendChild(b); });
+        const box = grp('款式'), row = el('div', 'opts'); box.appendChild(el('p', 'note', '换成别的款式，尺寸不变。带实物照片的是可替换产品。'));
+        ks.forEach(k => { const c = CAT[k], b = el('button', 'card'), im = el('img'); b.setAttribute('aria-pressed', k === def.type); im.alt = ''; b.appendChild(im); b.appendChild(el('span', '', c.name)); if (c.swap) { im.src = refSrc(c.ref); im.loading = 'lazy'; } else thumbLater(k, im); b.addEventListener('click', () => { if (k !== def.type) select(restyle(it, k)); }); row.appendChild(b); });
         box.appendChild(row);
       }
     }
