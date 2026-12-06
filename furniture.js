@@ -1430,7 +1430,7 @@
   // 可替换产品：ref 指向实物照片（ref/sw-*.jpg），换款菜单里直接显示照片
   var R = function (id, name, cat, w, d, size, build, extra) { var e = { name: name, cat: cat, w: w, d: d, size: size, desc: '可替换产品，按实物照片建模。', ref: 'sw-' + id, swap: 1, build: build }; if (extra) for (var k in extra) e[k] = extra[k]; C['sw-' + id] = e; };
   [[1, '绗缝矮背沙发', 1.0, 760], [2, '平直扶手沙发', 1.07, 720], [3, '竖纹包边沙发', 1.0, 800], [4, '云朵拉扣沙发', 1.05, 680], [5, '厚垫圆角沙发', 1.02, 770], [6, '圈绒圆扶手沙发', 1.02, 770]].forEach(function (p) { R('sofa' + p[0], p[1], '沙发', 3.2, p[2], S(3200, Math.round(p[2] * 1000), p[3]), function () { return swSofa(p[0]); }); });
-  [[1, '双靠包皮床', 910], [2, '方格拉扣高背床', 1060], [3, '弧形翼背皮床', 1000], [4, '横纹靠背悬浮床', 900], [5, '方正布艺床', 980], [6, '圆角靠背圈绒床', 1040], [8, '蝶翼靠背床', 1160], [9, '高低靠包皮床', 1050]].forEach(function (p) { R('bed' + p[0], p[1] + ' + 床头柜', '床', 3.44, 2.5, '床' + S(2100, 2300, p[2]), function () { return swBed(p[0]); }, { col: [[0, -0.05, 2.3, 2.3], [-1.46, -0.9, 0.5, 0.5], [1.46, -0.9, 0.5, 0.5]] }); });
+  [[1, '双靠包软床', 910], [2, '方格拉扣高背床', 1060], [3, '弧形翼背软床', 1000], [4, '横纹靠背悬浮床', 900], [5, '方正布艺床', 980], [6, '圆角靠背圈绒床', 1040], [8, '蝶翼靠背床', 1160], [9, '高低靠包软床', 1050]].forEach(function (p) { R('bed' + p[0], p[1] + ' + 床头柜', '床', 3.44, 2.5, '床' + S(2100, 2300, p[2]), function () { return swBed(p[0]); }, { col: [[0, -0.05, 2.3, 2.3], [-1.46, -0.9, 0.5, 0.5], [1.46, -0.9, 0.5, 0.5]] }); });
   [[1, '白石纹餐桌（黑漆板脚）'], [2, '黑白纹石餐桌（U 形脚）'], [3, '黑石餐桌（弧形钢脚）'], [4, '白晶石餐桌（镜面钢脚）'], [5, '椭圆花纹石餐桌']].forEach(function (p) { R('dt' + p[0], p[1] + ' + 4 椅', '餐桌椅', 1.8, 2.1, '桌' + S(1800, 900, 750), function () { return swDin(p[0]); }, { col: [[0, 0, 1.8, 0.9]] }); });
   [[1, '翼脚圆石几一组', 1.45, 0.9, '大 Ø800，小 Ø600 mm'], [2, '黑漆藤面几一组', 1.3, 0.85, '大 830 × 330，小 520 × 430 mm'], [3, '紫纹石圆几一组', 1.45, 1.0, '大 Ø900，小 Ø600 mm'], [4, '异形岩板几', 1.45, 0.9, S(1400, 800, 310)], [5, '胡桃蘑菇几一组', 1.3, 0.95, '大 Ø920，小 Ø500 mm'], [6, '圆石几配皮凳边几', 1.75, 0.95, '主几 Ø900 mm'], [7, '椭圆岩板几（C 形脚）', 1.3, 0.7, S(1300, 700, 380)], [8, '云朵形石几一组', 1.95, 0.95, '大 1200 × 850，小 700 × 600 mm'], [9, '方圆石几配红漆边几', 1.55, 0.95, '主几 950 × 950 mm'], [10, '黑框长几配皮凳边几', 1.7, 1.05, '主几 1250 × 620 mm']].forEach(function (p) { R('ct' + p[0], p[1], '茶几', p[2], p[3], p[4], function () { return swCt(p[0]); }); });
   [[1, '原木铜挡板书桌', 1.4, 0.6], [2, '原木椭圆书桌', 1.6, 0.7], [3, '胡桃椭圆书桌（细钢脚）', 1.3, 0.65], [4, '黑檀大班台', 1.6, 0.6]].forEach(function (p) { R('desk' + p[0], p[1] + ' + 椅', '书桌椅', p[2], 1.25, '桌' + S(p[2] * 1000, p[3] * 1000, 750), function () { return swDesk(p[0]); }, { col: [[0, 0, p[2], p[3]], [0, 0.62, 0.5, 0.5]] }); });
@@ -1445,15 +1445,49 @@
   M.fendi = function () { return std('fendi', { map: imgTex('tex/top-fendi.jpg'), roughness: 0.14 }); };
   M.luxBlack = function () { return std('luxBlack', { map: imgTex('tex/top-luxBlack.jpg'), roughness: 0.12 }); };
   M.luxBrown = function () { return std('luxBrown', { map: imgTex('tex/top-luxBrown.jpg'), roughness: 0.12 }); };
+  // ---------- 业主面料册（新嘉辉布艺、龙强纺织）：除了已有的圈绒、棉麻、绒布、科技皮，再补四类 ----------
+  function hexCss(c) { return '#' + ('00000' + c.toString(16)).slice(-6); }
+  function slubTex() { // 竹节麻：细平纹，横向夹着一段段粗细不匀的竹节纱
+    return tex('slub', function () { return canvas(256, function (g, s) { var r = rng(52), i, v, x, y, L; g.fillStyle = '#ebe8e2'; g.fillRect(0, 0, s, s);
+      for (i = 0; i < s; i += 3) { v = 214 + Math.floor(r() * 34); g.fillStyle = 'rgba(' + v + ',' + v + ',' + (v - 4) + ',0.8)'; g.fillRect(0, i, s, 2); g.fillStyle = 'rgba(150,142,130,0.3)'; g.fillRect(0, i + 2, s, 1); }
+      for (i = 0; i < s; i += 3) { g.fillStyle = 'rgba(120,112,100,0.14)'; g.fillRect(i + 2, 0, 1, s); }
+      for (i = 0; i < 150; i++) { x = r() * s; y = Math.floor(r() * s / 3) * 3; L = 18 + r() * 80; g.fillStyle = r() < 0.6 ? 'rgba(255,253,248,0.75)' : 'rgba(168,158,142,0.5)'; g.fillRect(x, y, L, 2 + (r() < 0.3 ? 1 : 0)); if (x + L > s) g.fillRect(x - s, y, L, 2); } }); }, 6);
+  }
+  function houndTex(c) { // 千鸟格雪尼尔：米白纱和一种彩色纱织成的小方格，每格约 9 毫米
+    return tex('hound' + c, function () { return canvas(64, function (g, s) { var r = rng(c % 977 + 3), i, j; for (i = 0; i < 8; i++) for (j = 0; j < 8; j++) { g.fillStyle = (i + j) % 2 ? hexCss(c) : '#eeeae0'; g.fillRect(i * 8, j * 8, 8, 8); g.fillStyle = 'rgba(0,0,0,' + (0.04 + r() * 0.1).toFixed(2) + ')'; g.fillRect(i * 8, j * 8, 8, 8); g.fillStyle = 'rgba(40,34,28,0.28)'; g.fillRect(i * 8, j * 8 + 7, 8, 1); g.fillRect(i * 8 + 7, j * 8, 1, 8); } }); }, 36);
+  }
+  function stripeTex(c) { // 条纹圈纱：奶白圈纱底，每隔约 5 厘米一道彩色圈纱
+    return tex('stripe' + c, function () { return canvas(128, function (g, s) { var r = rng(c % 911 + 5), i, y, v; g.fillStyle = '#ece7db'; g.fillRect(0, 0, s, s);
+      for (i = 0; i < 520; i++) { v = 226 + Math.floor(r() * 24); g.fillStyle = 'rgba(' + v + ',' + (v - 3) + ',' + (v - 10) + ',0.8)'; g.beginPath(); g.arc(r() * s, r() * s, 2 + r() * 2.5, 0, 6.3); g.fill(); }
+      g.fillStyle = hexCss(c); for (y = 10; y < s; y += 32) for (i = 0; i < 46; i++) { g.globalAlpha = 0.7 + r() * 0.3; g.beginPath(); g.ellipse((i / 46) * s + r() * 3, y + r() * 9, 2.6 + r() * 2, 2 + r() * 1.6, 0, 0, 6.3); g.fill(); } g.globalAlpha = 1; }); }, 9);
+  }
+  M.milk = function (c) { return cloth(std('mv' + c, { color: c, roughness: 1 }), 0.6); };
+  M.slub = function (c) { var t = slubTex(); return cloth(std('sb' + c, { color: c, roughness: 0.95, map: t, bumpMap: t, bumpScale: 0.002 }), 0.3); };
+  M.hound = function (c) { var m = cloth(std('hd' + c, { color: 0xffffff, roughness: 1, map: houndTex(c), bumpMap: boucleTex(), bumpScale: 0.014 }), 0.4); m.userData.hex = c; return m; };
+  M.stripe = function (c) { var m = cloth(std('sp' + c, { color: 0xffffff, roughness: 1, map: stripeTex(c), bumpMap: boucleTex(), bumpScale: 0.02 }), 0.4); m.userData.hex = c; return m; };
+  // 颜色名 → 色值（从面料视频里按色系取的，不是精确色号）；每类面料各有一组
+  var CN = { '象牙白': 0xf1ece2, '奶白': 0xe9e1d2, '米白': 0xe6dccb, '燕麦': 0xd3c4ab, '奶油黄': 0xe0cfa6, '卡其': 0xb9a37e, '驼色': 0xb08d68, '焦糖': 0x9a6a44, '咖啡': 0x6b4a35, '深咖': 0x4a372c, '浅灰': 0xb9b9b6, '米灰': 0xcdc8be, '中灰': 0x9a9894, '灰褐': 0x8d8478, '炭灰': 0x4a4846, '黑色': 0x1f1f21, '浅蓝灰': 0xb9c6cc, '雾蓝': 0x8497a6, '蓝灰': 0x6f8296, '藏蓝': 0x35465c, '湖蓝': 0x5fa3a8, '青绿': 0x3f8f8a, '孔雀蓝': 0x1f5f66, '鼠尾草绿': 0x9aa791, '橄榄绿': 0x7d8466, '草绿': 0x7f9a4e, '墨绿': 0x2f4a3c, '柠檬黄': 0xe3c84a, '芥末黄': 0xc9a13a, '橘色': 0xd07a34, '砖红': 0xa8482e, '锈红': 0x8a4a30, '酒红': 0x6a2f33, '正红': 0xb3262e, '玫红': 0xc23a5a, '珊瑚粉': 0xe08a7a, '浅粉': 0xe6b9b4, '藕粉': 0xc9a09a };
+  var PAL = {
+    tweed: ['象牙白', '奶白', '奶油黄', '燕麦', '浅灰', '灰褐', '咖啡', '深咖', '墨绿', '孔雀蓝', '芥末黄', '橘色', '炭灰'],
+    slub: ['象牙白', '奶白', '米白', '燕麦', '奶油黄', '柠檬黄', '芥末黄', '浅粉', '珊瑚粉', '玫红', '正红', '酒红', '浅灰', '中灰', '雾蓝', '鼠尾草绿'],
+    fabric: ['象牙白', '奶白', '米白', '燕麦', '浅灰', '米灰', '灰褐', '蓝灰', '芥末黄', '驼色', '咖啡', '炭灰'],
+    hound: ['黑色', '中灰', '草绿', '蓝灰', '藏蓝', '橘色', '正红', '咖啡', '墨绿'],
+    stripe: ['芥末黄', '中灰', '咖啡', '驼色'],
+    boucle: ['奶白', '燕麦', '驼色', '米灰', '浅灰', '中灰', '蓝灰', '藏蓝', '炭灰', '黑色', '酒红', '砖红', '橘色', '芥末黄', '鼠尾草绿', '草绿', '墨绿', '咖啡'],
+    velvet: ['浅灰', '灰褐', '咖啡', '卡其', '湖蓝', '青绿', '鼠尾草绿', '橄榄绿', '墨绿', '玫红', '藕粉', '浅粉'],
+    milk: ['象牙白', '米白', '浅灰', '中灰', '柠檬黄', '橘色', '浅粉', '珊瑚粉', '玫红', '正红', '草绿', '青绿', '湖蓝', '雾蓝', '藏蓝', '卡其'],
+    leather: ['象牙白', '奶白', '米灰', '灰褐', '浅蓝灰', '卡其']
+  };
   var FIN = {
     tops: [['travW', '白洞石'], ['travR', '红洞石'], ['travG', '灰洞石'], ['fendi', '白奢石（芬迪白）'], ['luxBlack', '黑奢石（带纹）'], ['luxBrown', '棕奢石']],
-    fabrics: [['boucle', '圈绒'], ['tweed', '粗纺'], ['fabric', '平纹布'], ['velvet', '丝绒'], ['leather', '皮革']],
-    colors: [[0xe9e1d2, '奶白'], [0xcdc8be, '米灰'], [0xd3c4ab, '燕麦'], [0xb08d68, '驼色'], [0x9a6a44, '焦糖'], [0x8a4a30, '锈红'], [0x6a2f33, '酒红'], [0x7d8466, '橄榄绿'], [0x9aa791, '鼠尾草绿'], [0x8497a6, '雾蓝'], [0x35465c, '藏蓝'], [0xb9b9b6, '浅灰'], [0x4a4846, '炭灰']],
+    fabrics: [['tweed', '混色雪尼尔'], ['slub', '竹节麻'], ['fabric', '棉麻'], ['hound', '千鸟格雪尼尔'], ['stripe', '条纹圈纱'], ['boucle', '圈绒'], ['velvet', '绒布'], ['milk', '牛奶绒'], ['leather', '科技皮']],
+    colors: Object.keys(CN).map(function (n) { return [CN[n], n]; }),
+    palette: function (fab) { return (PAL[fab] || PAL.fabric).map(function (n) { return [CN[n], n]; }); },
     woods: [['walnut', '胡桃木'], ['oak', '橡木'], ['oakH', '浅橡木'], ['ash', '白蜡木'], ['ebony', '乌木']],
     stones: [['calacatta', '雅士白'], ['arabesc', '灰云纹'], ['viola', '紫罗红'], ['crema', '米黄'], ['trav', '洞石'], ['emper', '深啡网'], ['nero', '黑金'], ['panda', '熊猫白']],
     // 一块材质属于哪一类：soft＝面料或皮革，wood＝木，stone＝石
-    kind: function (m) { var k = m && m.userData && m.userData.mk; if (!k) return null; if (/^(bo|tw|fa|vel|le|leD)[0-9]/.test(k)) return 'soft'; if (/^(walnut|oak|ebony|ash)/.test(k)) return 'wood'; if (/^(calacatta|arabesc|viola|crema|tr|emper|nero|panda|breccia|travW|travR|travG|fendi|luxBlack|luxBrown)$/.test(k)) return 'stone'; return null; },
-    fabOf: function (m) { var k = (m.userData.mk || ''); return /^bo/.test(k) ? 'boucle' : /^tw/.test(k) ? 'tweed' : /^vel/.test(k) ? 'velvet' : /^le/.test(k) ? 'leather' : 'fabric'; },
+    kind: function (m) { var k = m && m.userData && m.userData.mk; if (!k) return null; if (/^(bo|tw|fa|vel|le|leD|mv|sb|hd|sp)[0-9]/.test(k)) return 'soft'; if (/^(walnut|oak|ebony|ash)/.test(k)) return 'wood'; if (/^(calacatta|arabesc|viola|crema|tr|emper|nero|panda|breccia|travW|travR|travG|fendi|luxBlack|luxBrown)$/.test(k)) return 'stone'; return null; },
+    fabOf: function (m) { var k = (m.userData.mk || ''); return /^bo/.test(k) ? 'boucle' : /^tw/.test(k) ? 'tweed' : /^vel/.test(k) ? 'velvet' : /^le/.test(k) ? 'leather' : /^mv/.test(k) ? 'milk' : /^sb/.test(k) ? 'slub' : /^hd/.test(k) ? 'hound' : /^sp/.test(k) ? 'stripe' : 'fabric'; },
     woodOf: function (m) { var k = m.userData.mk || ''; return /^walnut/.test(k) ? 'walnut' : k === 'oakH' || k === 'oakL' ? 'oakH' : /^oak/.test(k) ? 'oak' : k; },
     stoneOf: function (m) { var k = m.userData.mk || ''; return k === 'tr' ? 'trav' : k; },
     make: function (kind, name, hex, like) { // like：被替换的那块材质，双面的照样做成双面

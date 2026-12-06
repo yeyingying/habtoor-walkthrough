@@ -1264,11 +1264,12 @@
     const redo = () => { finApply(it); save(); shKick(20); showItem(it); };
     const chips = (box, list, cur, pick) => { const row = el('div', 'chips'); list.forEach(x => { const b = el('button', 'chip', x[1]); b.setAttribute('aria-pressed', x[0] === cur); b.addEventListener('click', () => { pick(x[0]); redo(); }); row.appendChild(b); }); box.appendChild(row); };
     if (F.top) { const box = grp('桌面'); box.appendChild(el('p', 'note', '晶微石台面，洞石纹和奢石纹各三种。')); chips(box, FIN.tops, def.top || '', v => { def.top = v; }); }
-    if (F.soft) {
-      const m0 = F.soft.m0, curFab = def.fab || FIN.fabOf(m0), curCol = def.col !== undefined ? def.col : m0.userData.hex;
-      chips(grp('面料'), FIN.fabrics, curFab, v => { def.fab = v; });
-      const box = grp('颜色'), row = el('div', 'chips'), hit = FIN.colors.find(x => x[0] === curCol);
-      FIN.colors.forEach(x => { const b = el('button', 'sw'); b.style.background = '#' + ('00000' + x[0].toString(16)).slice(-6); b.setAttribute('aria-label', x[1]); b.setAttribute('title', x[1]); b.setAttribute('aria-pressed', x[0] === curCol); b.addEventListener('click', () => { def.col = x[0]; redo(); }); row.appendChild(b); });
+    if (F.soft && (base.cat === '沙发' || base.cat === '床')) {
+      const m0 = F.soft.m0, curFab = def.fab || FIN.fabOf(m0), curCol = def.col !== undefined ? def.col : m0.userData.hex, pal = FIN.palette(curFab);
+      const near = (list, c) => { let b = list[0][0], bd = 1e9; if (typeof c !== 'number') return b; list.forEach(x => { const q = Math.pow((x[0] >> 16) - (c >> 16), 2) + Math.pow(((x[0] >> 8) & 255) - ((c >> 8) & 255), 2) + Math.pow((x[0] & 255) - (c & 255), 2); if (q < bd) { bd = q; b = x[0]; } }); return b; };
+      const fb = grp('面料'); fb.appendChild(el('p', 'note', '九类面料同价，每类有自己的一组颜色。')); chips(fb, FIN.fabrics, curFab, v => { def.fab = v; def.col = near(FIN.palette(v), curCol); });
+      const box = grp('颜色'), row = el('div', 'chips'), hit = pal.find(x => x[0] === curCol);
+      pal.forEach(x => { const b = el('button', 'sw'); b.style.background = '#' + ('00000' + x[0].toString(16)).slice(-6); b.setAttribute('aria-label', x[1]); b.setAttribute('title', x[1]); b.setAttribute('aria-pressed', x[0] === curCol); b.addEventListener('click', () => { def.col = x[0]; redo(); }); row.appendChild(b); });
       box.appendChild(row); if (hit) box.appendChild(el('small', 'swn', hit[1]));
     }
     if (F.wood) chips(grp('木色'), FIN.woods, def.wood || FIN.woodOf(F.wood.m0), v => { def.wood = v; });
