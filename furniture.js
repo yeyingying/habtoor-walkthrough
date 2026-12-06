@@ -1180,7 +1180,7 @@
       add(g, rbox(L - 0.16, 0.05, 0.86, 0.02, 0.005), BLK(), 0, 0, 0); add(g, rbox(L, 0.2, 1.0, 0.1, 0.05), f2, 0, 0.05, 0);
       add(g, repeatGeo(rbox(0.366, 0.15, 0.74, 0.04, 0.05), row(8, function (i) { return [-1.295 + i * 0.37, 0, 0]; })), f, 0, 0.24, 0.1);
       add(g, rbox(L - 0.1, 0.33, 0.17, 0.06, 0.05), f, 0, 0.24, -0.4);
-      [-1, 1].forEach(function (s) { add(g, rbox(0.5, 0.13, 0.82, 0.06, 0.05), f2, s * 1.33, 0.385, 0.04); });
+      [-1, 1].forEach(function (s) { add(g, rbox(0.52, 0.16, 0.84, 0.07, 0.06), f2, s * 1.33, 0.385, 0.04, 0, 0, -s * 0.1); add(g, rbox(0.6, 0.2, 0.2, 0.07, 0.06), f, s * 1.0, 0.55, -0.4); });
       pillow(g, 0xb9b7b2, -0.72, 0.64, -0.2, 0.62, -0.2); pillow(g, 0xb9b7b2, 0.42, 0.64, -0.2, 0.62, -0.2); pillow(g, 0x8a8884, 1.02, 0.59, -0.24, 0.5, -0.18, -0.2);
       sofaSeats(g, [-0.8, 0, 0.8], 0.51); return g;
     }
@@ -1196,7 +1196,13 @@
       sofaSeats(g, [-0.9, 0, 0.9], 0.56); return g;
     }
     // k === 4：两节矮胖的云朵，没有扶手，前沿圆鼓
-    soft(g, 'swCloud', [['p', 0, 0.08, 0.02, 1.57, 0.08, 0.47, 0.2, 0.06, 0.02], ['p', -0.8, 0.24, 0.1, 0.79, 0.17, 0.44, 0.3, 0.15, 0.03], ['p', 0.8, 0.24, 0.1, 0.79, 0.17, 0.44, 0.3, 0.15, 0.03], ['b', -0.8, 0.48, -0.36, 0.77, 0.2, 0.17, 0.15, 0.05, -0.3], ['b', 0.8, 0.48, -0.36, 0.77, 0.2, 0.17, 0.15, 0.05, -0.3]], M.leather(0xefe9dc), { cell: 0.03, lump: 0.012, lf: 6 });
+    var pr = [['p', 0, 0.08, 0.02, 1.57, 0.08, 0.47, 0.2, 0.06, 0.02]];
+    [-0.8, 0.8].forEach(function (x) { // 每节：实心的坐垫和靠背上，各鼓起一排排软包，软包之间的浅沟就是拉扣线
+      pr.push(['p', x, 0.24, 0.1, 0.78, 0.15, 0.44, 0.3, 0.13, 0.03], ['b', x, 0.47, -0.36, 0.76, 0.19, 0.16, 0.14, 0.05, -0.25]);
+      [-0.5, 0, 0.5].forEach(function (u) { pr.push(['e', x + u, 0.365, 0.3, 0.3, 0.07, 0.25, 0.06], ['e', x + u, 0.37, -0.04, 0.3, 0.07, 0.24, 0.06], ['e', x + u, 0.57, -0.33, 0.3, 0.14, 0.13, 0.06]); });
+    });
+    soft(g, 'swCloud3', pr, M.leather(0xefe9dc), { cell: 0.03, lump: 0.006, lf: 8 });
+    [-0.8, 0.8].forEach(function (x) { [-0.25, 0.25].forEach(function (u) { [0.12, -0.2].forEach(function (z, i) { add(g, ell(0.014, 0.008, 0.014), M.leather(0xd9d1c0), x + u, i ? 0.415 : 0.405, z); }); }); });
     sofaSeats(g, [-0.8, 0.8], 0.52); return g;
   }
 
@@ -1226,7 +1232,7 @@
     }
     if (k === 3) { // 一整块向两边张开的弧形皮床头，圆鼓的床围
       f = M.leather(0xb3a28c); feet(0.05, 0.05, 0.85, -0.95, 1.0, M.plain(0x2a2422, 0.5)); soft(g, 'swBed3', [['p', 0, 0.2, 0.02, 1.1, 0.15, 1.16, 0.25, 0.13, 0]], f, { cell: 0.03 });
-      add(g, panelGeo([[-1.0, 0], [1.0, 0], [1.3, 0.8, 1.08, 0.42], [-1.3, 0.8, 0, 0.62], [-1.0, 0, -1.08, 0.42]], 0.11, 0.045), f, 0, 0.2, -1.24, -0.1);
+      [-1, 1].forEach(function (s) { add(g, panelGeo([[0, 0], [s * 0.95, 0], [s * 1.2, 0.82, s * 1.0, 0.42], [0, 0.66, s * 0.58, 0.66]], 0.12, 0.05), f, 0, 0.2, -1.26, -0.1, -s * 0.1); });
       return bedDress(g, 0.26, { ns: 'dark', throwC: 0x2a2826, duvet: 0xf0ece4 });
     }
     if (k === 4) { // 横向一道道的靠背，床架悬在内缩的底座上，底下一圈灯带
@@ -1247,7 +1253,7 @@
     }
     if (k === 8) { // 蝶翼床头：中间一道缺口，两片向外上方张开，圈绒
       f = M.boucle(0xe6e3dc); feet(0.04, 0.05, 0.9, -1.0, 1.05, M.plain(0x2a2422, 0.5)); soft(g, 'swBed8', [['p', 0, 0.17, 0.05, 1.12, 0.13, 1.2, 0.3, 0.1, 0]], f, { cell: 0.03 });
-      [-1, 1].forEach(function (s) { add(g, panelGeo([[s * 0.02, 0], [s * 1.1, 0], [s * 1.38, 0.96, s * 1.2, 0.45], [s * 1.2, 1.04, s * 1.36, 1.06], [s * 0.02, 0.74, s * 0.55, 0.98]], 0.15, 0.06), f, 0, 0.12, -1.26, -0.06, -s * 0.07); });
+      [-1, 1].forEach(function (s) { add(g, panelGeo([[s * 0.02, 0], [s * 0.98, 0], [s * 1.2, 0.96, s * 1.06, 0.45], [s * 1.06, 1.04, s * 1.19, 1.06], [s * 0.02, 0.74, s * 0.5, 0.98]], 0.15, 0.06), f, 0, 0.12, -1.26, -0.06, -s * 0.07); });
       return bedDress(g, 0.22, { ns: 'cyl', throwC: 0xd6d0c6, duvet: 0xf0eee9 });
     }
     // k === 9：圆鼓的皮床围 + 一高一低两只大靠包
@@ -1256,6 +1262,12 @@
     return bedDress(g, 0.24, { throwC: 0xcdbfa6, accent: 0xcdbfa6, duvet: 0xf2efe8 });
   }
 
+  function patagoniaTex() { // 棕白花岗纹：米白底上大大小小的棕、黑、驼色碎块，夹几道白筋
+    return tex('patagonia', function () { return canvas(512, function (g, s) { var r = rng(88), i, k, cols = ['#3a2d26', '#6b4f3a', '#9a7a5a', '#c9b79c', '#1f1a18', '#d8cdbd', '#8a6a4a', '#f4f0e8'];
+      g.fillStyle = '#efe9df'; g.fillRect(0, 0, s, s);
+      for (i = 0; i < 300; i++) { var x = r() * s, y = r() * s, R = 5 + Math.pow(r(), 2.2) * 44, n = 7 + Math.floor(r() * 4), a0 = r() * 6.3; g.fillStyle = cols[Math.floor(r() * cols.length)]; g.globalAlpha = 0.75 + r() * 0.25; g.beginPath(); for (k = 0; k < n; k++) { var a = a0 + k / n * 6.283, rr = R * (0.55 + r() * 0.6); if (k) g.lineTo(x + Math.cos(a) * rr * 1.3, y + Math.sin(a) * rr); else g.moveTo(x + Math.cos(a) * rr * 1.3, y + Math.sin(a) * rr); } g.closePath(); g.fill(); }
+      g.globalAlpha = 0.8; g.strokeStyle = '#f6f2ea'; for (i = 0; i < 9; i++) { g.lineWidth = 1.5 + r() * 4; g.beginPath(); g.moveTo(r() * s, 0); g.bezierCurveTo(r() * s, s * 0.3, r() * s, s * 0.7, r() * s, s); g.stroke(); } g.globalAlpha = 1; }); }, 1);
+  }
   // 餐桌（都按 1800 × 900 × 750）：只换台面和桌脚，四把椅子和桌上的花瓶是一套
   function swDin(k) {
     var g = grp(), L = 1.8, W = 0.9, chair = 0x8b8378, bl = M.lacquer(0x141415, 0.15), mt;
@@ -1263,7 +1275,7 @@
     else if (k === 2) { add(g, rbox(L, 0.04, W, 0.1, 0.012), M.luxBlack(), 0, 0.71, 0); [-1, 1].forEach(function (s) { add(g, rbox(0.085, 0.71, 0.56, 0.035, 0.01), M.ebony(), s * 0.72, 0, 0); add(g, rbox(0.05, 0.71, 0.56, 0.02, 0.006), M.chrome(), s * 0.36, 0, 0); add(g, rbox(0.42, 0.075, 0.56, 0.035, 0.01), M.ebony(), s * 0.545, 0, 0); }); chair = 0x6b5a4a; }
     else if (k === 3) { add(g, rbox(L, 0.03, W, 0.02, 0.01), M.nero(), 0, 0.72, 0); mt = DS('swGun', { color: 0x4a4744, metalness: 1, roughness: 0.42 }); [-1, 1].forEach(function (s) { [-1, 1].forEach(function (d) { var c = new T.CylinderGeometry(0.34, 0.34, 0.72, 28, 1, true, (d > 0 ? -PI / 2 : PI / 2) - 0.62, 1.24); c.translate(0, 0.36, 0); add(g, c, mt, s * 0.5 + d * 0.34, 0, 0); }); }); chair = 0x2c2c2e; }
     else if (k === 4) { add(g, rbox(L, 0.07, W, 0.03, 0.02), M.crema(), 0, 0.68, 0); [-1, 1].forEach(function (s) { add(g, rbox(0.14, 0.68, 0.6, 0.01, 0.004), M.chrome(), s * 0.6, 0, 0); }); chair = 0x1f1f21; }
-    else { add(g, rbox(L, 0.04, W, 0.44, 0.012), M.breccia(), 0, 0.71, 0); mt = M.metal(0x2a2a2c, 0.3); [-1, 1].forEach(function (s) { add(g, rbox(0.09, 0.71, 0.5, 0.04, 0.01), mt, s * 0.5, 0, 0); }); add(g, box(1.0, 0.05, 0.08), mt, 0, 0.12, 0); chair = 0xcfc3ae; }
+    else { add(g, rbox(L, 0.04, W, 0.44, 0.012), std('patagonia', { map: patagoniaTex(), roughness: 0.16, envMapIntensity: 0.9 }), 0, 0.71, 0); mt = M.metal(0x2a2a2c, 0.3); [-1, 1].forEach(function (s) { add(g, rbox(0.09, 0.71, 0.5, 0.04, 0.01), mt, s * 0.5, 0, 0); }); add(g, box(1.0, 0.05, 0.08), mt, 0, 0.12, 0); chair = 0xcfc3ae; }
     var zc = W / 2 + 0.32; [[-L / 4, zc, PI], [L / 4, zc, PI], [-L / 4, -zc, 0], [L / 4, -zc, 0]].forEach(function (p) { var c = chairSide(chair); c.position.set(p[0], 0, p[1]); c.rotation.y = p[2]; g.add(c); parts(g).seats.push({ x: p[0], z: p[1], y: 0.5, face: p[2] }); });
     vase(g, 0, 0.75, 0, 0xe9e4da, 0.9, 'branch'); return g;
   }
@@ -1283,7 +1295,7 @@
       a = M.viola(); [[0.16, 0.06, 0.9, 0.345, 0.15], [-0.52, -0.22, 0.6, 0.465, 0.1]].forEach(function (p) { add(g, oval(p[2], p[2], 0.035, 0.012), a, p[0], p[3], p[1]); add(g, cyl(p[4], p[4], p[3], 32), M.walnutD(), p[0] - p[4] * 0.85, 0, p[1]); add(g, cyl(p[4], p[4], p[3], 32), M.bronze(), p[0] + p[4] * 0.85, 0, p[1]); });
       vase(g, 0.16, 0.38, 0.06, 0xe9e4da, 0.7, true);
     } else if (k === 4) { // 一块不规则的薄岩板，搭在两只斜放的深色楔形脚上
-      add(g, slab(blobShape(function (t) { return [0.66 * Math.cos(t) + 0.07 * Math.cos(2 * t), (0.39 + 0.09 * Math.cos(t)) * Math.sin(t)]; }, 72), 0.03, 0.01), M.arabesc(), 0, 0.28, 0);
+      add(g, slab(blobShape(function (t) { return [0.68 * Math.cos(t) + 0.1 * Math.cos(2 * t), (0.33 + 0.17 * Math.cos(t)) * Math.sin(t) + 0.05 * Math.sin(2 * t)]; }, 72), 0.03, 0.01), M.arabesc(), 0, 0.28, 0);
       [-1, 1].forEach(function (s) { add(g, rbox(0.46, 0.28, 0.09, 0.02, 0.01), BLK(), s * 0.3, 0, 0, 0, s * 0.5); }); books(g, -0.2, 0.31, 0.06); vase(g, 0.25, 0.31, -0.05, 0x8a8378, 0.7, 'branch');
     } else if (k === 5) { // 胡桃厚边圆几，台面中间嵌一块浅木，竖纹浅木柱；旁边一只高的小圆几
       a = M.walnutD(); b = M.ash();

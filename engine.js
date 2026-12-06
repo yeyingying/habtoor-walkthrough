@@ -690,11 +690,28 @@
     if (d.base && CAT[d.base]) a.push('同尺寸换款'); if (d.fab) a.push(nm(FIN.fabrics, d.fab)); if (d.col !== undefined) a.push(nm(FIN.colors, d.col)); if (d.wood) a.push(nm(FIN.woods, d.wood)); if (d.stone) a.push(nm(FIN.stones, d.stone)); if (d.top) a.push('桌面' + nm(FIN.tops, d.top));
     return a.filter(Boolean).join('　');
   }
+  // 可替换产品换上去以后，主体的长、深、高要和方案里原来那件完全一样：量出新模型主体的实际外框，三个方向分别缩放到原尺寸。
+  // 主体不算床头柜和台灯、餐椅和书椅、桌面上的摆件；沙发的高按款式自己的标称高度换算（靠包会高出靠背）
+  function exactScale(g, c0, B) {
+    const cat = c0.cat, bx = new T.Box3(), box = new T.Box3(), col = c0.col && c0.col[0]; let any = false; g.updateMatrixWorld(true);
+    g.traverse(o => { if (!o.isMesh || o.isInstancedMesh) return; bx.setFromObject(o); const cx = (bx.min.x + bx.max.x) / 2, cz = (bx.min.z + bx.max.z) / 2;
+      if (cat === '床' && Math.abs(cx) > 1.25) return;
+      if ((cat === '餐桌椅' || cat === '书桌椅') && (bx.min.y > 0.74 || bx.max.y > 0.8 || (col && (Math.abs(cx - col[0]) > col[2] / 2 || Math.abs(cz - col[1]) > col[3] / 2)))) return;
+      box.union(bx); any = true; });
+    if (!any) return fitScale(c0, B);
+    const t = dims3(B), n = dims3(c0), bc = B.col && B.col[0], cl = v => Math.max(0.6, Math.min(1.7, v));
+    let tx = t ? t[0] : bc ? bc[2] : B.w, tz = t ? t[1] : bc ? bc[3] : B.d; const my = cat === '沙发' && n ? n[2] : box.max.y;
+    if (cat === '沙发' && bc) { tx = bc[2]; tz = bc[3]; } // 带贵妃位的原款：清单上的深度含贵妃位，直排沙发按主体那一段的深度
+    // 茶几多是一大一小的组合，和原来那件形状不同，没法三个方向都对上：整体等比缩到原来占的那块地方里，不压扁
+    if (cat === '茶几') { const u = Math.max(0.6, Math.min(1.25, Math.min((bc ? bc[2] : B.w) / (box.max.x - box.min.x), (bc ? bc[3] : B.d) / (box.max.z - box.min.z)))); return [u, u, u]; }
+    return [cl(tx / (box.max.x - box.min.x)), t && my > 0.05 ? cl(t[2] / my) : 1, cl(tz / (box.max.z - box.min.z))];
+  }
   function addItem(def) {
     const c0 = CAT[def.type]; if (!c0) return null; let c = c0;
-    const g = c.build(); crisp(g); g.position.set(def.x, 0, def.z); g.rotation.y = def.rot || 0; unitG.add(g);
-    const B = def.base && def.base !== def.type && CAT[def.base];
-    if (B) { const s = fitScale(c0, B); g.scale.set(s[0], s[1], s[2]); c = Object.create(c0); c.w = c0.w * s[0]; c.d = c0.d * s[2]; if (c0.col) c.col = c0.col.map(q => [q[0] * s[0], q[1] * s[2], q[2] * s[0], q[3] * s[2]]); c.size = B.size; }
+    const g = c.build(); crisp(g);
+    const B = def.base && def.base !== def.type && CAT[def.base], sEx = B && c0.swap ? exactScale(g, c0, B) : null;
+    g.position.set(def.x, 0, def.z); g.rotation.y = def.rot || 0; unitG.add(g);
+    if (B) { const s = sEx || fitScale(c0, B); g.scale.set(s[0], s[1], s[2]); c = Object.create(c0); c.w = c0.w * s[0]; c.d = c0.d * s[2]; if (c0.col) c.col = c0.col.map(q => [q[0] * s[0], q[1] * s[2], q[2] * s[0], q[3] * s[2]]); c.size = B.size; }
     const it = { def, cat: c, g, parts: g.userData.parts || { seats: [], doors: [], lights: [] }, open: false, lit: false, tvOn: false, t: 0 };
     if (def.on && it.parts.screen) { it.tvOn = true; it.parts.screen.mesh.material = it.parts.screen.on; }
     lampSet(it, dayV < 0.4); // 天色暗时台灯、落地灯自动点亮
@@ -1281,7 +1298,7 @@
       { const sw = ks.filter(k => CAT[k].swap), b0 = def.base || def.type; if (sw.length) ks = (CAT[b0] && !CAT[b0].swap ? [b0] : []).concat(sw); }
       if (ks.length > 1) {
         const box = grp('款式'), row = el('div', 'opts');
-        ks.forEach(k => { const c = CAT[k], b = el('button', 'card'), im = el('img'); b.setAttribute('aria-pressed', k === def.type); im.alt = ''; b.appendChild(im); b.appendChild(el('span', '', c.name)); if (c.swap) { im.src = refSrc(c.ref); im.loading = 'lazy'; } else thumbLater(k, im); b.addEventListener('click', () => { if (k !== def.type) select(restyle(it, k)); }); row.appendChild(b); });
+        ks.forEach(k => { const c = CAT[k], b = el('button', 'card'), im = el('img'); b.setAttribute('aria-pressed', k === def.type); im.alt = ''; b.appendChild(im); b.appendChild(el('span', '', c.name)); if (c.swap) { im.src = refSrc(c.ref); im.loading = 'lazy'; const z = el('span', 'zoom', '⤢'); z.setAttribute('data-noi18n', ''); z.addEventListener('click', e => { e.stopPropagation(); $('lightbox').firstElementChild.src = im.src; $('lightbox').classList.add('on'); }); b.appendChild(z); } else thumbLater(k, im); b.addEventListener('click', () => { if (k !== def.type) select(restyle(it, k)); }); row.appendChild(b); });
         box.appendChild(row);
       }
     }
