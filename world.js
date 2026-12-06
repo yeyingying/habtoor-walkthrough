@@ -34,6 +34,9 @@
   }
 
   // ---------- 地面：同一套画法画两张，一张铺到天边，一张只画脚下，近处才不糊 ----------
+  // 一张灰度噪点，压在地面贴图上：大片平涂的沙地、草地、水面有了深浅，不再像一块块色卡
+  var NZ = null;
+  function noiseCv() { if (NZ) return NZ; NZ = document.createElement('canvas'); NZ.width = NZ.height = 256; var g = NZ.getContext('2d'), d = g.createImageData(256, 256), r = rng(4242), i, v; for (i = 0; i < 65536; i++) { v = 196 + Math.floor(r() * 60); d.data[i * 4] = v; d.data[i * 4 + 1] = v - 2; d.data[i * 4 + 2] = v - 5; d.data[i * 4 + 3] = 255; } g.putImageData(d, 0, 0); return NZ; }
   function paint(size, metres, mode, fade) {
     var cv = document.createElement('canvas'); cv.width = cv.height = size; var g = cv.getContext('2d'), s = size / metres, half = metres / 2, R = half * 1.45, em = mode === 'emis', fine = s > 0.45, coarse = s < 0.03;
     var C = function (day, night) { return em ? night : day; }, rect = function (c, t, n, w, h) { g.fillStyle = c; g.fillRect(t, n, w, h); };
@@ -82,7 +85,7 @@
     [[1250, 26], [2085, 22], [-900, 30], [-2300, 56]].forEach(function (q) { road(true, q[0], q[1], -R, R); }); [-2500, -1190, 1000, 1900, 2900].forEach(function (t) { road(false, t, 22, -2300, COAST - 60); }); road(false, -70, 26, -1500, SZR);
     g.strokeStyle = C('#6f6c68', '#b87434'); g.lineWidth = 11; [[-150, SZR - 95], [10, SZR - 95]].forEach(function (c) { g.beginPath(); g.arc(c[0], c[1], 42, 0, 6.3); g.stroke(); }); // 立交匝道
     // 运河：两岸是还空着的沙地，然后是步道和水面
-    canalPath(); g.strokeStyle = C('#e3d8c0', '#000'); g.lineWidth = 360; g.stroke(); g.strokeStyle = C('#e6dcc6', '#5a3c1a'); g.lineWidth = 122; g.stroke(); g.strokeStyle = C('#2f7f8c', '#03101a'); g.lineWidth = 94; g.stroke(); if (!em) { g.strokeStyle = 'rgba(96,176,184,0.4)'; g.lineWidth = 40; g.stroke(); }
+    canalPath(); g.strokeStyle = C('#e3d8c0', '#000'); g.lineWidth = 360; g.stroke(); g.strokeStyle = C('#e6dcc6', '#5a3c1a'); g.lineWidth = 122; g.stroke(); g.strokeStyle = C('#34707c', '#03101a'); g.lineWidth = 94; g.stroke(); if (!em) { g.strokeStyle = 'rgba(120,168,180,0.32)'; g.lineWidth = 40; g.stroke(); }
     [[-385, 1250, 26], [-303, 2085, 22]].forEach(function (b) { rect(C('#b9b3a8', '#b87434'), b[0] - 70, b[1] - b[2] / 2, 140, b[2]); }); if (!em) { g.strokeStyle = '#f2efe8'; g.lineWidth = 4; [[-470, 820], [-330, 1560]].forEach(function (b) { g.beginPath(); g.moveTo(b[0] - 60, b[1] - 14); g.quadraticCurveTo(b[0], b[1] + 16, b[0] + 60, b[1] - 14); g.stroke(); }); }
     // Al Habtoor City 地块：铺装、花园、泳池、网球场
     rect(C('#d6cbb8', '#2a1c0e'), -100, SZR + 52, 500, 216);
@@ -102,7 +105,8 @@
     if (em) rect('#000', -R, COAST, 2 * R, R); else { var sg = g.createLinearGradient(0, COAST, 0, COAST + 1300); sg.addColorStop(0, '#93d2d2'); sg.addColorStop(0.08, '#5aa9c4'); sg.addColorStop(1, '#2f74a6'); g.fillStyle = sg; g.fillRect(-R, COAST, 2 * R, R); g.fillStyle = 'rgba(255,255,255,0.5)'; g.fillRect(-R, COAST - 1.5, 2 * R, 3); }
     LAND.forEach(function (l) { poly(l, C('#e9dcbc', '#1c150c')); }); g.fillStyle = C('#e9dcbc', '#1c150c'); g.beginPath(); g.ellipse(900, 3080, 380, 120, 0.25, 0, 6.3); g.fill();
     if (!em) { poly([[-150, 2330], [-110, 2500], [40, 2610], [260, 2640], [430, 2560], [500, 2420], [480, 2330]], '#d8caa6'); g.fillStyle = '#93a274'; g.beginPath(); g.ellipse(900, 3080, 300, 70, 0.25, 0, 6.3); g.fill(); r = rng(41); for (k = 0; k < 40; k++) rect(roofJ[Math.floor(r() * 5)], -80 + r() * 480, 2350 + r() * 230, 16, 12); g.fillStyle = 'rgba(233,220,188,0.75)'; g.fillRect(-1900, 4050, 1500, 26); g.fillRect(300, 4250, 1700, 22); }
-    canalPath(); g.strokeStyle = C('#2f7f8c', '#03101a'); g.lineWidth = 94; g.stroke();
+    canalPath(); g.strokeStyle = C('#34707c', '#03101a'); g.lineWidth = 94; g.stroke(); if (!em) { g.strokeStyle = 'rgba(120,168,180,0.32)'; g.lineWidth = 40; g.stroke(); }
+    if (mode === 'day') { g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'multiply'; [[1.6, 0.4], [9, 0.5], [41, 0.42]].forEach(function (q) { g.save(); g.scale(q[0], q[0]); g.globalAlpha = q[1]; g.fillStyle = g.createPattern(noiseCv(), 'repeat'); g.fillRect(0, 0, size / q[0] + 1, size / q[0] + 1); g.restore(); }); g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1; }
     if (fade) { g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'destination-in'; var rg = g.createRadialGradient(size / 2, size / 2, size * 0.34, size / 2, size / 2, size * 0.5); rg.addColorStop(0, 'rgba(0,0,0,1)'); rg.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = rg; g.fillRect(0, 0, size, size); }
     return cv;
   }
@@ -204,11 +208,21 @@
       var m = new T.Mesh(g, new T.MeshLambertMaterial({ color: lin(0xf4f6f8), emissive: lin(0x9fc0ff), emissiveIntensity: 0 })); at(m, -3400, COAST + 60, 0, Math.PI / 2); litBK.push(m.material);
     })();
 
+    // 窗外按“室外曝光”压暗：屋里的曝光是按室内定的，直接照到阳光下的城市会整片发白、像积木；白天把城市整体压一档，晚上不动（灯光要亮）
+    var expU = { value: 1 };
+    city.traverse(function (o) {
+      var ms = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : [];
+      ms.forEach(function (m) {
+        if (m.userData.cx) return; m.userData.cx = 1; var prev = m.onBeforeCompile, pk = m.customProgramCacheKey ? m.customProgramCacheKey() : '';
+        m.onBeforeCompile = function (sh, r) { if (prev) prev(sh, r); sh.uniforms.cityExp = expU; sh.fragmentShader = 'uniform float cityExp;\n' + sh.fragmentShader.replace('#include <tonemapping_fragment>', 'gl_FragColor.rgb *= cityExp;\n#include <tonemapping_fragment>'); };
+        m.customProgramCacheKey = function () { return 'cx|' + pk + '|' + (prev ? String(prev) : ''); };
+      });
+    });
     return {
       group: group,
       // 现场照片对出来的朝向：两个户型的大窗（游戏里的 +z）都朝西北看海，23 户型的阳台（-x）朝东北看 SZR
       face: function (extra) { city.rotation.y = Math.PI * 0.75 + (extra || 0); },
-      setDay: function (v) { var k = 1 - Math.max(0, Math.min(1, (v - 0.1) / 0.24)); k = k * k * (3 - 2 * k); night.forEach(function (p) { p[0].emissiveIntensity = k * p[1]; }); litBK.forEach(function (m) { m.emissiveIntensity = k * 0.55; }); var d = Math.max(0, Math.min(1, (v - 0.03) / 0.27)); ambU.value = 0.05 + 0.3 * d * d * (3 - 2 * d); }
+      setDay: function (v) { var k = 1 - Math.max(0, Math.min(1, (v - 0.1) / 0.24)); k = k * k * (3 - 2 * k); night.forEach(function (p) { p[0].emissiveIntensity = k * p[1]; }); litBK.forEach(function (m) { m.emissiveIntensity = k * 0.55; }); var d = Math.max(0, Math.min(1, (v - 0.03) / 0.27)); d = d * d * (3 - 2 * d); ambU.value = 0.05 + 0.3 * d; expU.value = 1 - 0.34 * d; }
     };
   }
   root.HBT_WORLD = { build: build };

@@ -396,14 +396,31 @@
     }
     return exact(g, 1, 0.55 / 0.57, 0.42 / 0.43);
   }
-  function tvArt() {
-    return tex('tvart', function () {
-      var c = document.createElement('canvas'); c.width = 512; c.height = 288; var g = c.getContext('2d');
-      var sky = g.createLinearGradient(0, 0, 0, 288); sky.addColorStop(0, '#3b4a78'); sky.addColorStop(0.45, '#d9825a'); sky.addColorStop(0.62, '#f6c57a'); sky.addColorStop(1, '#2a2233');
-      g.fillStyle = sky; g.fillRect(0, 0, 512, 288);
-      g.fillStyle = 'rgba(255,236,190,0.9)'; g.beginPath(); g.arc(330, 170, 22, 0, 6.3); g.fill();
-      var r = rng(4), cols = ['#5b3a4a', '#3d2a3c', '#241a2a'];
-      for (var k = 0; k < 3; k++) { g.fillStyle = cols[k]; g.beginPath(); g.moveTo(0, 288); for (var x = 0; x <= 512; x += 16) g.lineTo(x, 180 + k * 28 - Math.sin(x / (60 + k * 25) + k * 2) * (26 - k * 6) - r() * 6); g.lineTo(512, 288); g.fill(); }
+  function tvArt() { // 电视画面：湖上日落。天空渐变、太阳的光晕、被夕阳照亮底面的条状云、三层远山、水面倒影和波光
+    return tex('tvart2', function () {
+      var c = document.createElement('canvas'); c.width = 1024; c.height = 576; var g = c.getContext('2d'), W = 1024, H = 576, hz = 372, r = rng(4), k, x;
+      var sky = g.createLinearGradient(0, 0, 0, hz); sky.addColorStop(0, '#27365f'); sky.addColorStop(0.38, '#6a5a86'); sky.addColorStop(0.66, '#d98a6a'); sky.addColorStop(0.86, '#f7b96b'); sky.addColorStop(1, '#fbd58f');
+      g.fillStyle = sky; g.fillRect(0, 0, W, hz);
+      var sx = 640, sy = hz - 24, gl = g.createRadialGradient(sx, sy, 0, sx, sy, 320); gl.addColorStop(0, 'rgba(255,246,220,1)'); gl.addColorStop(0.055, 'rgba(255,228,164,0.96)'); gl.addColorStop(0.28, 'rgba(255,172,98,0.42)'); gl.addColorStop(1, 'rgba(255,150,90,0)'); g.fillStyle = gl; g.fillRect(0, 0, W, hz);
+      for (k = 0; k < 52; k++) {
+        var cy = 30 + r() * 270, cw = 80 + r() * 260, ch = (4 + r() * 13) * (1 - cy / 420), cx = r() * W, lit = cy / 300, cg = g.createLinearGradient(0, cy - ch, 0, cy + ch);
+        cg.addColorStop(0, 'rgba(58,52,90,' + (0.22 + 0.2 * r()).toFixed(2) + ')'); cg.addColorStop(1, 'rgba(255,' + Math.round(148 + 62 * lit) + ',' + Math.round(108 + 34 * lit) + ',' + (0.3 + 0.32 * r()).toFixed(2) + ')');
+        g.fillStyle = cg; g.beginPath(); g.ellipse(cx, cy, cw, ch, 0, 0, 6.3); g.fill();
+      }
+      [['#8f6f88', 30, 96], ['#5f4868', 42, 61], ['#32283e', 27, 43]].forEach(function (m, i) {
+        g.fillStyle = m[0]; g.beginPath(); g.moveTo(0, hz + 2);
+        for (x = 0; x <= W; x += 6) g.lineTo(x, hz - m[1] * (0.3 + 0.7 * Math.abs(Math.sin(x / (m[2] * 2.3) + i * 1.7) * Math.cos(x / (m[2] * 0.9) + i))) * (0.55 + 0.45 * Math.min(1, Math.abs(x - sx) / 260)) - r() * 2.5);
+        g.lineTo(W, hz + 2); g.fill();
+      });
+      g.save(); g.translate(0, hz); g.scale(1, -1); g.drawImage(c, 0, hz - (H - hz), W, H - hz, 0, -(H - hz), W, H - hz); g.restore();
+      var wd = g.createLinearGradient(0, hz, 0, H); wd.addColorStop(0, 'rgba(26,24,52,0.18)'); wd.addColorStop(1, 'rgba(14,16,40,0.62)'); g.fillStyle = wd; g.fillRect(0, hz, W, H - hz);
+      for (k = 0; k < 420; k++) {
+        var wy = hz + 3 + Math.pow(r(), 1.4) * (H - hz - 4), dp = (wy - hz) / (H - hz), wl = (10 + r() * 60) * (0.4 + dp), wx = r() * W, near = Math.max(0, 1 - Math.abs(wx - sx) / (40 + 150 * dp));
+        g.fillStyle = near > 0.25 && r() < 0.8 ? 'rgba(255,' + Math.round(206 + 30 * r()) + ',150,' + (0.2 + 0.55 * near * r()).toFixed(2) + ')' : (r() < 0.5 ? 'rgba(18,18,44,' + (0.1 + 0.2 * r()).toFixed(2) + ')' : 'rgba(255,190,150,' + (0.04 + 0.1 * r()).toFixed(2) + ')');
+        g.fillRect(wx - wl / 2, wy, wl, 1 + dp * 1.6);
+      }
+      g.fillStyle = 'rgba(40,30,52,0.55)'; g.fillRect(0, hz - 1, W, 2.5);
+      var vg = g.createRadialGradient(W / 2, H / 2, H * 0.45, W / 2, H / 2, W * 0.62); vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,0.28)'); g.fillStyle = vg; g.fillRect(0, 0, W, H);
       return c;
     }, 0);
   }
@@ -735,11 +752,11 @@
     [[[0.02, 0.37, 0], [-0.03, 0.72, 0.03], [0.04, 1.05, -0.02], [0.0, 1.36, 0.03]], [[-0.03, 0.37, 0.02], [0.05, 0.66, -0.04], [-0.07, 0.98, 0.05], [-0.15, 1.28, 0.1]]].forEach(function (p, i) { sc.push(taper(acc, p, i ? 0.02 : 0.027, 0.011, 16, 8)); });
     function leaf(P, d) { var q = new T.Quaternion().setFromUnitVectors(Y, new T.Vector3(d[0] + (r() - 0.5) * 1.4, d[1] + (r() - 0.5) * 1.2 - 0.1, d[2] + (r() - 0.5) * 1.4).normalize()); q.multiply(new T.Quaternion().setFromAxisAngle(Y, r() * 6.3)); var L = 0.05 + r() * 0.03; leaves.push({ p: [P.x, P.y, P.z], q: q, s: [L * 0.85, L, L * 0.85], c: LC[Math.floor(r() * LC.length)] }); }
     function branch(o, d, len, rad, depth) {
-      var mid = [o[0] + d[0] * len * 0.5 + (r() - 0.5) * len * 0.3, o[1] + d[1] * len * 0.5 + (r() - 0.3) * len * 0.2, o[2] + d[2] * len * 0.5 + (r() - 0.5) * len * 0.3], c = taper(acc, [o, mid, [o[0] + d[0] * len, o[1] + d[1] * len, o[2] + d[2] * len]], rad, rad * 0.4, 5, 5), i, P, n = depth ? 3 : 4, nl = depth === 2 ? 12 : 6;
+      var mid = [o[0] + d[0] * len * 0.5 + (r() - 0.5) * len * 0.3, o[1] + d[1] * len * 0.5 + (r() - 0.3) * len * 0.2, o[2] + d[2] * len * 0.5 + (r() - 0.5) * len * 0.3], c = taper(acc, [o, mid, [o[0] + d[0] * len, o[1] + d[1] * len, o[2] + d[2] * len]], rad, rad * 0.4, 5, 5), i, P, n = depth ? 3 : 4, nl = depth === 2 ? 16 : 8;
       if (depth < 2) for (i = 0; i < n; i++) { P = c.getPointAt(Math.min(1, 0.3 + 0.7 * (i + r()) / n)); var nd = new T.Vector3(d[0] + (r() - 0.5) * 1.6, d[1] + (r() - 0.4) * 1.1, d[2] + (r() - 0.5) * 1.6).normalize(); branch([P.x, P.y, P.z], [nd.x, nd.y, nd.z], len * (0.48 + r() * 0.25), rad * 0.5, depth + 1); }
       if (depth) for (i = 0; i < nl; i++) leaf(c.getPointAt(Math.min(1, 0.12 + 0.88 * (i + r()) / nl)), d);
     }
-    for (b = 0; b < 8; b++) { var P0 = sc[b % 2].getPointAt(0.55 + 0.45 * ((b >> 1) + r()) / 4), a = b * 2.4 + r(), dv = new T.Vector3(Math.cos(a) * 0.8, 0.45 + r() * 0.5, Math.sin(a) * 0.8).normalize(); branch([P0.x, P0.y, P0.z], [dv.x, dv.y, dv.z], 0.3 + r() * 0.18, 0.009, 0); }
+    for (b = 0; b < 12; b++) { var P0 = sc[b % 2].getPointAt(0.5 + 0.5 * ((b >> 1) + r()) / 6), a = b * 2.4 + r(), dv = new T.Vector3(Math.cos(a) * 0.8, 0.45 + r() * 0.5, Math.sin(a) * 0.8).normalize(); branch([P0.x, P0.y, P0.z], [dv.x, dv.y, dv.z], 0.3 + r() * 0.18, 0.009, 0); }
     tubesMesh(g, acc, M.plain(0x6e5a46, 0.95)); instMesh(g, leafGeo(), instM(), leaves); return g;
   }
 

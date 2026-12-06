@@ -22,7 +22,7 @@
   const lin = c => new T.Color(c).convertSRGBToLinear(); // r128 不会自动把十六进制色转成线性
   const scene = new T.Scene();
   scene.background = lin(0xecd8bc);
-  scene.fog = new T.FogExp2(lin(0xe9c8a4), 0.00022);
+  scene.fog = new T.FogExp2(lin(0xe9c8a4), 0.0003);
   const camera = new T.PerspectiveCamera(62, 1, 0.08, 17500);
 
   // ---------- 环境光照 ----------
@@ -572,7 +572,7 @@
           void main(){ vec2 uv = vUv.xy / vUv.w; float dist = length(cameraPosition - vW), k = 0.0016 + 0.0009 * min(dist, 8.0);
             vec3 c = texture2D(tDiffuse, uv).rgb * 0.36 + (texture2D(tDiffuse, uv + vec2(k, 0.0)).rgb + texture2D(tDiffuse, uv - vec2(k, 0.0)).rgb + texture2D(tDiffuse, uv + vec2(0.0, k)).rgb + texture2D(tDiffuse, uv - vec2(0.0, k)).rgb) * 0.16;
             vec3 V = normalize(cameraPosition - vW); float f = pow(1.0 - clamp(V.y, 0.0, 1.0), 2.2);
-            gl_FragColor = vec4(c, mix(0.07, 0.6, f));
+            gl_FragColor = vec4(c, mix(0.09, 0.66, f));
             #include <encodings_fragment>
           }` } });
       refl.material.transparent = true; refl.material.depthWrite = false; refl.rotation.x = -PI / 2; refl.position.y = 0.003; refl.renderOrder = 0; refl.raycast = () => { }; refl.userData.glass = true;
@@ -1373,6 +1373,7 @@
       // 高画质：走动视角也加环境光遮蔽，墙角、家具底下、靠垫之间有接触阴影。机器带不动时自动退回上面那条
       if (T.SSAOPass) {
         walkHQ = new T.EffectComposer(renderer, mkRT(false)); const s2 = new T.SSAOPass(scene, camera, 4, 4); s2.kernelRadius = 0.2; s2.minDistance = 0.00012; s2.maxDistance = 0.0014;
+        s2.ssaoMaterial.fragmentShader = s2.ssaoMaterial.fragmentShader.replace('vec3( 1.0 - occlusion )', 'vec3( 1.0 - occlusion * 0.78 )'); s2.ssaoMaterial.needsUpdate = true;
         if (msaa) { const old = s2.beautyRenderTarget, dt = old.depthTexture; old.depthTexture = null; old.dispose(); hqBeauty = s2.beautyRenderTarget = mkRT(true, { depthTexture: dt, depthBuffer: true }); hqChk = 3; }
         s2.beautyRenderTarget.texture.encoding = T.sRGBEncoding; aoWrap(s2);
         // 遮蔽那几张中间图用半幅分辨率算（高分屏）：省下来的显卡时间留给整幅画面的清晰度
