@@ -58,6 +58,11 @@ button:focus-visible,#view:focus-visible{outline:2px solid var(--accent);outline
 .sw{width:34px;height:34px;border-radius:50%;border:2px solid rgba(244,237,226,.28);padding:0;cursor:pointer}
 .sw[aria-pressed="true"]{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent)}
 .swn{display:block;margin-top:6px;color:var(--mute);font-size:12px}
+.tabs{display:flex;gap:4px;padding:3px;border-radius:10px;background:rgba(244,237,226,.08)}
+.tab{flex:1;display:flex;gap:6px;justify-content:center;align-items:center;padding:9px 6px;border:0;border-radius:8px;background:none;color:var(--mute);font:inherit;font-size:13.5px;cursor:pointer;white-space:nowrap}
+.tab i{font-style:normal;font-size:11px;width:17px;height:17px;line-height:17px;border-radius:50%;background:rgba(244,237,226,.14);text-align:center}
+.tab[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink);font-weight:600}.tab[aria-pressed="true"] i{background:rgba(0,0,0,.16)}
+.xtra{display:none!important}.tools.more .xtra{display:inline-flex!important}
 .card[aria-pressed="true"]{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent) inset}
 .card img{display:block;width:100%;aspect-ratio:4/3;object-fit:cover;background:#2a231d}
 .card span{padding:6px 8px 7px;font-size:12.5px;line-height:1.35}
@@ -163,11 +168,12 @@ body.dock #prompt,body.dock #placeBar{bottom:214px}body.dock #joy{bottom:222px}#
       <button data-view="build" aria-pressed="false">摆位</button>
       <button data-view="follow" aria-pressed="false">跟随</button>
     </div>
-    <label class="btn" id="dayBox" style="display:inline-flex;align-items:center;gap:6px;cursor:default" title="自然光线：左边夜晚，右边正午">光线<input type="range" id="dayRange" min="0" max="100" value="100" style="width:54px;accent-color:#d9b98a" aria-label="自然光线，从夜晚到正午"></label>
-    <button class="btn" id="btnMap" aria-pressed="true">户型图</button>
-    <button class="btn" id="btnQ" title="画质：自动会在掉帧时让一步；高清锁定最高画质；流畅最省电">画质 自动</button>
+    <label class="btn xtra" id="dayBox" style="align-items:center;gap:6px;cursor:default" title="自然光线：左边夜晚，右边正午">光线<input type="range" id="dayRange" min="0" max="100" value="100" style="width:54px;accent-color:#d9b98a" aria-label="自然光线，从夜晚到正午"></label>
+    <button class="btn xtra" id="btnMap" aria-pressed="true">户型图</button>
+    <button class="btn xtra" id="btnQ" title="画质：自动会在掉帧时让一步；高清锁定最高画质；流畅最省电">画质 自动</button>
     <button class="btn solid" id="btnList">选配清单</button>
     <div class="seg" id="langBtns" role="group" aria-label="Language" data-noi18n><button data-lang="en" aria-pressed="true">EN</button><button data-lang="ar" aria-pressed="false" lang="ar">عربي</button></div>
+    <button class="btn" id="btnMore" aria-expanded="false">更多</button>
     <button class="btn" id="btnHelp" aria-label="Help" data-noi18n style="padding-inline:8px">?</button>
   </div>
 </div>

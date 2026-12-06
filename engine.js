@@ -1257,10 +1257,11 @@
     if (thumbC[k]) { im.src = thumbC[k]; return; } thumbQ.push([k, im]); if (thumbBusy) return; thumbBusy = true;
     const pump = () => { const q = thumbQ.shift(); if (!q) { thumbBusy = false; return; } try { q[1].src = thumb(q[0]); } catch (e) { } setTimeout(pump, 30); }; setTimeout(pump, 60);
   }
+  let custTab = '款式';
   function custUI(it, d) {
     if (it.cat.fixed) return;
     const base = CAT[it.def.base || it.def.type], F = it.fin || {}, def = it.def;
-    const grp = title => { const box = el('div', 'group'); box.appendChild(el('h3', '', title)); d.appendChild(box); return box; };
+    const grp = title => { const box = el('div', 'group'); box.dataset.t = title; box.appendChild(el('h3', '', title)); d.appendChild(box); return box; };
     const redo = () => { finApply(it); save(); shKick(20); showItem(it); };
     const chips = (box, list, cur, pick) => { const row = el('div', 'chips'); list.forEach(x => { const b = el('button', 'chip', x[1]); b.setAttribute('aria-pressed', x[0] === cur); b.addEventListener('click', () => { pick(x[0]); redo(); }); row.appendChild(b); }); box.appendChild(row); };
     if (F.top) { const box = grp('桌面'); box.appendChild(el('p', 'note', '晶微石台面，洞石纹和奢石纹各三种。')); chips(box, FIN.tops, def.top || '', v => { def.top = v; }); }
@@ -1275,25 +1276,39 @@
     if (F.wood) chips(grp('木色'), FIN.woods, def.wood || FIN.woodOf(F.wood.m0), v => { def.wood = v; });
     if (F.stone) chips(grp('石材'), FIN.stones, def.stone || FIN.stoneOf(F.stone.m0), v => { def.stone = v; });
     if (STYLE_CATS.indexOf(base.cat) >= 0) {
-      const ks = Object.keys(CAT).filter(k => CAT[k].cat === base.cat && !CAT[k].fixed && !/^out-/.test(k)); ks.sort((x, y) => (CAT[y].swap || 0) - (CAT[x].swap || 0));
+      let ks = Object.keys(CAT).filter(k => CAT[k].cat === base.cat && !CAT[k].fixed && !/^out-/.test(k));
+      // 有业主给的可替换产品时，只列这些（带实物照片），最前面留一张方案原款；没有的品类照旧列同类家具
+      { const sw = ks.filter(k => CAT[k].swap), b0 = def.base || def.type; if (sw.length) ks = (CAT[b0] && !CAT[b0].swap ? [b0] : []).concat(sw); }
       if (ks.length > 1) {
-        const box = grp('款式'), row = el('div', 'opts'); box.appendChild(el('p', 'note', '换成别的款式，尺寸不变。带实物照片的是可替换产品。'));
+        const box = grp('款式'), row = el('div', 'opts');
         ks.forEach(k => { const c = CAT[k], b = el('button', 'card'), im = el('img'); b.setAttribute('aria-pressed', k === def.type); im.alt = ''; b.appendChild(im); b.appendChild(el('span', '', c.name)); if (c.swap) { im.src = refSrc(c.ref); im.loading = 'lazy'; } else thumbLater(k, im); b.addEventListener('click', () => { if (k !== def.type) select(restyle(it, k)); }); row.appendChild(b); });
         box.appendChild(row);
       }
     }
+    // 一次只看一步：款式、面料、颜色各占一页，上面一排页签
+    { const gs = [].slice.call(d.children).filter(x => x.classList && x.classList.contains('group'));
+      if (gs.length > 1) {
+        const ord = ['款式', '桌面', '面料', '颜色', '木色', '石材'], bar = el('div', 'tabs'); gs.sort((a, b) => ord.indexOf(a.dataset.t) - ord.indexOf(b.dataset.t));
+        if (!gs.some(g => g.dataset.t === custTab)) custTab = gs[0].dataset.t;
+        gs.forEach(g => d.removeChild(g)); d.appendChild(bar);
+        gs.forEach((g, i) => { const b = el('button', 'tab'); b.appendChild(el('i', '', String(i + 1))); b.appendChild(el('span', '', g.dataset.t)); b.setAttribute('aria-pressed', g.dataset.t === custTab); g.style.display = g.dataset.t === custTab ? '' : 'none'; if (g.firstElementChild && g.firstElementChild.tagName === 'H3') g.firstElementChild.style.display = 'none';
+          b.addEventListener('click', () => { custTab = g.dataset.t; gs.forEach(x => { x.style.display = x === g ? '' : 'none'; }); [].forEach.call(bar.children, x => x.setAttribute('aria-pressed', x === b)); }); bar.appendChild(b); d.appendChild(g); });
+      } }
     if (custom(def)) { const a = el('div', 'acts'), b = el('button', 'btn', '恢复原款原色'); b.addEventListener('click', () => { const dd = { type: def.base || def.type, x: def.x, z: def.z, rot: def.rot }; if (def.slot) dd.slot = def.slot; removeItem(it); const n = addItem(dd); save(); syncScheme(); collide(); shKick(30); select(n); }); a.appendChild(b); d.appendChild(a); }
   }
   function showItem(it) {
     panelMode = 'item'; $('panel').classList.add('open'); $('panelTitle').textContent = it.cat.cat === '固定' ? '固定件' : it.cat.cat; const body = $('panelBody'); body.innerHTML = '';
     const d = el('div', 'detail'); d.style.cssText = 'display:flex;flex-direction:column;gap:10px';
+    // 能换款换面料的家具，面板只留名字和尺寸，下面直接是页签；说明文字和大图省掉，款式卡片上就有照片
+    const cz = !it.cat.fixed && STYLE_CATS.indexOf(it.cat.cat) >= 0;
     d.appendChild(el('h3', '', it.cat.name)); d.appendChild(el('div', 'meta', it.cat.size));
-    d.appendChild(el('p', '', it.cat.desc));
-    if (it.cat.ref) { const im = el('img'); im.src = refSrc(it.cat.ref); im.alt = it.cat.name + '所在的效果图'; im.addEventListener('click', () => { $('lightbox').firstElementChild.src = im.src; $('lightbox').classList.add('on'); }); d.appendChild(im); d.appendChild(el('p', 'note', '你选的效果图，点图放大。')); }
+    if (!cz) d.appendChild(el('p', '', it.cat.desc));
+    if (it.cat.ref && !cz) { const im = el('img'); im.src = refSrc(it.cat.ref); im.alt = it.cat.name + '所在的效果图'; im.addEventListener('click', () => { $('lightbox').firstElementChild.src = im.src; $('lightbox').classList.add('on'); }); d.appendChild(im); if (!it.cat.swap) d.appendChild(el('p', 'note', '你选的效果图，点图放大。')); }
     const a1 = el('div', 'acts');
     actionsOf(it).forEach(a => { const b = el('button', 'btn solid', a.label); b.addEventListener('click', () => doAction(it, a.k)); a1.appendChild(b); });
-    if (a1.children.length) d.appendChild(a1);
+    if (a1.children.length && !cz) d.appendChild(a1);
     custUI(it, d);
+    if (a1.children.length && cz) d.appendChild(a1);
     const s = it.def.slot && unit.slots[it.def.slot];
     if (LIB && s && s.options.length > 1) { const a2 = el('div', 'acts'); s.options.forEach((t, i) => { if (t === it.def.type) return; const b = el('button', 'btn', '换成第 ' + (i + 1) + ' 款：' + CAT[t].name); b.addEventListener('click', () => select(swapSlot(it.def.slot, t))); a2.appendChild(b); }); d.appendChild(a2); }
     if (!it.cat.fixed) {
@@ -1448,6 +1463,7 @@
     const b = $('btnQ'); if (b) b.textContent = QN[qMode];
     if (!quiet) { try { localStorage.setItem('hbt-q', qMode); } catch (err) { } }
   }
+  if ($('btnMore')) $('btnMore').addEventListener('click', () => { const t = $('btnMore').parentNode, on = !t.classList.contains('more'); t.classList.toggle('more', on); $('btnMore').setAttribute('aria-expanded', on); });
   { let m = 'auto'; try { m = localStorage.getItem('hbt-q') || 'auto'; } catch (err) { } setQ(m, true);
     if ($('btnQ')) $('btnQ').addEventListener('click', () => setQ(qMode === 'auto' ? 'high' : qMode === 'high' ? 'fast' : 'auto')); }
   function frame(now) {
