@@ -1480,7 +1480,7 @@
   };
   var FIN = {
     tops: [['travW', '白洞石'], ['travR', '红洞石'], ['travG', '灰洞石'], ['fendi', '白奢石（芬迪白）'], ['luxBlack', '黑奢石（带纹）'], ['luxBrown', '棕奢石']],
-    fabrics: [['tweed', '混色雪尼尔'], ['slub', '竹节麻'], ['fabric', '棉麻'], ['hound', '千鸟格雪尼尔'], ['stripe', '条纹圈纱'], ['boucle', '圈绒'], ['velvet', '绒布'], ['milk', '牛奶绒'], ['leather', '科技皮']],
+    fabrics: [['tweed', '混色雪尼尔'], ['slub', '竹节麻'], ['fabric', '棉麻'], ['hound', '千鸟格雪尼尔'], ['stripe', '条纹圈纱'], ['boucle', '圈绒'], ['velvet', '绒布'], ['milk', '牛奶绒'], ['leather', '皮革']],
     colors: Object.keys(CN).map(function (n) { return [CN[n], n]; }),
     palette: function (fab) { return (PAL[fab] || PAL.fabric).map(function (n) { return [CN[n], n]; }); },
     woods: [['walnut', '胡桃木'], ['oak', '橡木'], ['oakH', '浅橡木'], ['ash', '白蜡木'], ['ebony', '乌木']],
