@@ -191,6 +191,7 @@
     [/^(\d+) 户型卧室 \d$/, function (m) { return ar() ? 'غرفة نوم ' + U(m[1]) : U(m[1]) + ' bedroom'; }],
     [/^(.+)效果图$/, function (m) { return t(m[1]); }],
     [/^(.+?)　(.+)$/, function (m) { return t(m[1]) + ' · ' + t(m[2]); }],
+    [/^(.+?) \+ 4 把(.+)$/, function (m) { var ch = MAP[lang][m[2]], k, t; if (ch === undefined) return m[0]; for (k in MAP[lang]) if (k.indexOf(m[1] + ' + 4') === 0) { t = MAP[lang][k]; break; } if (!t) return m[0]; return t.split(' + 4')[0] + ' + 4 × ' + ch; }],
     [/^([A-Z][\x20-\x7e]*?) ([\u4e00-\u9fff][^。]*)$/, function (m) { return MAP[lang][m[2]] !== undefined ? m[1] + ' ' + MAP[lang][m[2]] : m[0]; }]
   ];
   var SIZE = {

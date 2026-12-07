@@ -715,6 +715,7 @@
     const B = def.base && def.base !== def.type && CAT[def.base], sEx = B && c0.swap ? exactScale(g, c0, B) : null;
     g.position.set(def.x, 0, def.z); g.rotation.y = def.rot || 0; unitG.add(g);
     if (B) { const s = sEx || fitScale(c0, B); g.scale.set(s[0], s[1], s[2]); c = Object.create(c0); c.w = c0.w * s[0]; c.d = c0.d * s[2]; if (c0.col) c.col = c0.col.map(q => [q[0] * s[0], q[1] * s[2], q[2] * s[0], q[3] * s[2]]); c.size = B.size; }
+    if (def.chair && c0.cat === '餐桌椅') { const nm = CHAIRS.find(x => x[0] === def.chair); if (nm) { if (c === c0) c = Object.create(c0); c.name = c0.name.split(' + 4')[0] + ' + 4 把' + nm[1]; } }
     const it = { def, cat: c, g, parts: g.userData.parts || { seats: [], doors: [], lights: [] }, open: false, lit: false, tvOn: false, t: 0 };
     if (def.on && it.parts.screen) { it.tvOn = true; it.parts.screen.mesh.material = it.parts.screen.on; }
     lampSet(it, dayV < 0.4); // 天色暗时台灯、落地灯自动点亮
@@ -1307,7 +1308,7 @@
     }
     if (base.cat === '餐桌椅') { // 餐椅：报价清单里的 5 款，带实物照片
       const box = grp('餐椅'), row = el('div', 'opts');
-      CHAIRS.forEach(x => { const b = el('button', 'card'), im = document.createElement('img'); im.alt = ''; im.loading = 'lazy'; im.src = refSrc('sw-chair' + x[0]); b.appendChild(im); b.appendChild(el('span', '', x[1])); b.setAttribute('aria-pressed', def.chair === x[0]);
+      CHAIRS.forEach(x => { const b = el('button', 'card'), im = document.createElement('img'); im.alt = ''; im.loading = 'lazy'; im.src = refSrc('sw-chair' + x[0]); b.appendChild(im); b.appendChild(el('span', '', x[1])); b.setAttribute('aria-pressed', def.chair === x[0]); { const z = el('span', 'zoom', '⤢'); z.addEventListener('click', e => { e.stopPropagation(); $('lightbox').firstElementChild.src = im.src; $('lightbox').classList.add('on'); }); b.appendChild(z); }
         b.addEventListener('click', () => { if (def.chair === x[0]) return; const dd = Object.assign({}, def, { chair: x[0] }); removeItem(it); const n = addItem(dd); save(); syncScheme(); collide(); shKick(30); select(n); }); row.appendChild(b); });
       box.appendChild(row);
     }
