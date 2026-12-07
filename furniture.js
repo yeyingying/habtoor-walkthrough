@@ -1172,7 +1172,7 @@
       g = sofaBox({ L: L, D: 1.02, H: 0.72, arm: 0.15, n: 1, nb: 3, c: 0xe7e5e0, r: 0.03, leg: 0.06, p1: 0x1f1f21, p2: 0xf2f0ea });
       add(g, rbox(L - 0.2, 0.06, 0.84, 0.02, 0.005), BLK(), 0, 0, 0); add(g, rbox(L + 0.05, 0.03, 1.07, 0.03, 0.01), M.leather(0xd9cfbf), 0, 0.045, 0); pillow(g, 0xf2f0ea, 0.2, 0.55, 0, 0.46, -0.25, 0.2); return g;
     }
-    if (k === 5) return swChunk('swOx', 3, M.fabric(0xe8e0d2), 0.3, 0.12);
+    if (k === 5) return swChunk('swOx', 3, M.fabric(0xdccfc2), 0.3, 0.12);
     if (k === 6) { g = swChunk('swOrig', 2, M.boucle(0x4a4846), 0.36, 0.17); pillow(g, 0x4a4846, -0.5, 0.66, 0.02, 0.48, -0.25, 0.15, 'boucle'); pillow(g, 0x4a4846, 0.75, 0.66, 0.02, 0.48, -0.25, -0.2, 'boucle'); return g; }
     g = grp();
     if (k === 1) { // 矮平台 + 绗缝坐垫 + 矮靠背，两端是平躺的扶手垫，两只大靠包
@@ -1252,7 +1252,7 @@
       return bedDress(g, 0.26, { ns: 'cyl', throwC: 0xc9bca6, duvet: 0xeceaf0 });
     }
     if (k === 8) { // 蝶翼床头：中间一道缺口，两片向外上方张开，圈绒
-      f = M.boucle(0xe6e3dc); feet(0.04, 0.05, 0.9, -1.0, 1.05, M.plain(0x2a2422, 0.5)); soft(g, 'swBed8', [['p', 0, 0.17, 0.05, 1.12, 0.13, 1.2, 0.3, 0.1, 0]], f, { cell: 0.03 });
+      f = M.boucle(0xd3cfc8); feet(0.04, 0.05, 0.9, -1.0, 1.05, M.plain(0x2a2422, 0.5)); soft(g, 'swBed8', [['p', 0, 0.17, 0.05, 1.12, 0.13, 1.2, 0.3, 0.1, 0]], f, { cell: 0.03 });
       [-1, 1].forEach(function (s) { add(g, panelGeo([[s * 0.02, 0], [s * 0.98, 0], [s * 1.2, 0.96, s * 1.06, 0.45], [s * 1.06, 1.04, s * 1.19, 1.06], [s * 0.02, 0.74, s * 0.5, 0.98]], 0.15, 0.06), f, 0, 0.12, -1.26, -0.06, -s * 0.07); });
       return bedDress(g, 0.22, { ns: 'cyl', throwC: 0xd6d0c6, duvet: 0xf0eee9 });
     }
@@ -1268,11 +1268,16 @@
       for (i = 0; i < 300; i++) { var x = r() * s, y = r() * s, R = 5 + Math.pow(r(), 2.2) * 44, n = 7 + Math.floor(r() * 4), a0 = r() * 6.3; g.fillStyle = cols[Math.floor(r() * cols.length)]; g.globalAlpha = 0.75 + r() * 0.25; g.beginPath(); for (k = 0; k < n; k++) { var a = a0 + k / n * 6.283, rr = R * (0.55 + r() * 0.6); if (k) g.lineTo(x + Math.cos(a) * rr * 1.3, y + Math.sin(a) * rr); else g.moveTo(x + Math.cos(a) * rr * 1.3, y + Math.sin(a) * rr); } g.closePath(); g.fill(); }
       g.globalAlpha = 0.8; g.strokeStyle = '#f6f2ea'; for (i = 0; i < 9; i++) { g.lineWidth = 1.5 + r() * 4; g.beginPath(); g.moveTo(r() * s, 0); g.bezierCurveTo(r() * s, s * 0.3, r() * s, s * 0.7, r() * s, s); g.stroke(); } g.globalAlpha = 1; }); }, 1);
   }
+  function printTex() { // 餐椅1 的面料：白底上黑色的枝叶印花
+    return tex('swPrint', function () { return canvas(256, function (g, s) { var r = rng(61), i, k, x, y, a, L; g.fillStyle = '#f1efea'; g.fillRect(0, 0, s, s); g.strokeStyle = '#161616'; g.fillStyle = '#161616'; g.lineCap = 'round';
+      for (i = 0; i < 26; i++) { x = r() * s; y = r() * s; a = r() * 6.3; g.lineWidth = 1.5 + r() * 3; g.beginPath(); g.moveTo(x, y); for (k = 0; k < 5; k++) { a += (r() - 0.5) * 1.1; L = 10 + r() * 22; x += Math.cos(a) * L; y += Math.sin(a) * L; g.lineTo(x, y); if (r() < 0.7) { g.save(); g.translate(x, y); g.rotate(a + (r() - 0.5) * 2); g.beginPath(); g.ellipse(6, 0, 5 + r() * 9, 2 + r() * 4, 0, 0, 6.3); g.fill(); g.restore(); g.beginPath(); g.moveTo(x, y); } } g.stroke(); }
+      for (i = 0; i < 260; i++) { g.globalAlpha = 0.5 + r() * 0.5; g.beginPath(); g.arc(r() * s, r() * s, 0.6 + r() * 2.2, 0, 6.3); g.fill(); } g.globalAlpha = 1; }); }, 3);
+  }
   // 报价清单里的 5 款餐椅（椅面朝 +z，靠背在 -z）
   function swChair(k) {
     var g = grp(), w, f, c;
     if (k === 1) { // 胡桃木架，靠背是两片分开的竖板托着一只圆枕，方圆坐垫
-      w = M.walnut(); f = M.boucle(0xe6e1d8);
+      w = M.walnut(); f = std('swPrint', { map: printTex(), roughness: 0.95 });
       [-1, 1].forEach(function (s) { add(g, box(0.034, 0.7, 0.11), w, s * 0.042, 0, -0.2); add(g, box(0.034, 0.4, 0.1), w, s * 0.19, 0, 0.16); });
       add(g, box(0.42, 0.034, 0.1), w, 0, 0.366, 0.16); add(g, box(0.12, 0.034, 0.4), w, 0, 0.366, -0.03);
       add(g, rbox(0.46, 0.09, 0.44, 0.09, 0.035), f, 0, 0.4, 0); c = new T.CylinderGeometry(0.085, 0.085, 0.44, 24); c.rotateZ(PI / 2); add(g, c, f, 0, 0.72, -0.2);
@@ -1301,9 +1306,9 @@
   function swDin(k) {
     var g = grp(), L = 1.8, W = 0.9, chair = 0x8b8378, bl = M.lacquer(0x141415, 0.15), mt;
     if (k === 1) { add(g, rbox(L, 0.05, W, 0.07, 0.02), M.marbleW(), 0, 0.7, 0); [-1, 1].forEach(function (s) { add(g, rbox(0.075, 0.7, 0.62, 0.02, 0.01), bl, s * 0.52, 0, 0, 0, s * 0.3); }); chair = 0x3a3a3c; }
-    else if (k === 2) { add(g, rbox(L, 0.04, W, 0.1, 0.012), M.luxBlack(), 0, 0.71, 0); [-1, 1].forEach(function (s) { add(g, rbox(0.085, 0.71, 0.56, 0.035, 0.01), M.ebony(), s * 0.72, 0, 0); add(g, rbox(0.05, 0.71, 0.56, 0.02, 0.006), M.chrome(), s * 0.36, 0, 0); add(g, rbox(0.42, 0.075, 0.56, 0.035, 0.01), M.ebony(), s * 0.545, 0, 0); }); chair = 0x6b5a4a; }
-    else if (k === 3) { add(g, rbox(L, 0.03, W, 0.02, 0.01), M.nero(), 0, 0.72, 0); mt = DS('swGun', { color: 0x4a4744, metalness: 1, roughness: 0.42 }); [-1, 1].forEach(function (s) { [-1, 1].forEach(function (d) { var c = new T.CylinderGeometry(0.34, 0.34, 0.72, 28, 1, true, (d > 0 ? -PI / 2 : PI / 2) - 0.8, 1.6); c.translate(0, 0.36, 0); add(g, c, mt, s * 0.5 + d * 0.34, 0, 0); }); }); chair = 0x2c2c2e; }
-    else if (k === 4) { add(g, rbox(L, 0.07, W, 0.03, 0.02), M.crema(), 0, 0.68, 0); [-1, 1].forEach(function (s) { add(g, rbox(0.14, 0.68, 0.6, 0.01, 0.004), M.chrome(), s * 0.6, 0, 0); }); chair = 0x1f1f21; }
+    else if (k === 2) { add(g, rbox(L, 0.04, W, 0.1, 0.012), M.luxBlack(), 0, 0.71, 0); [-1, 1].forEach(function (s) { add(g, rbox(0.085, 0.71, 0.56, 0.035, 0.01), bl, s * 0.72, 0, 0); add(g, rbox(0.05, 0.71, 0.56, 0.02, 0.006), M.chrome(), s * 0.36, 0, 0); add(g, rbox(0.42, 0.075, 0.56, 0.035, 0.01), bl, s * 0.545, 0, 0); }); chair = 0x6b5a4a; }
+    else if (k === 3) { add(g, rbox(L, 0.03, W, 0.02, 0.01), M.nero(), 0, 0.72, 0); mt = DS('swGun2', { color: 0x6a5d52, metalness: 1, roughness: 0.4 }); [-1, 1].forEach(function (s) { [-1, 1].forEach(function (d) { var c = new T.CylinderGeometry(0.34, 0.34, 0.72, 28, 1, true, (d > 0 ? -PI / 2 : PI / 2) - 0.8, 1.6); c.translate(0, 0.36, 0); add(g, c, mt, s * 0.5 + d * 0.34, 0, 0); }); }); chair = 0x2c2c2e; }
+    else if (k === 4) { add(g, rbox(L, 0.07, W, 0.03, 0.02), M.marbleW(), 0, 0.68, 0); [-1, 1].forEach(function (s) { add(g, rbox(0.14, 0.68, 0.6, 0.01, 0.004), M.chrome(), s * 0.6, 0, 0); }); chair = 0x1f1f21; }
     else { add(g, rbox(L, 0.04, W, 0.44, 0.012), std('patagonia', { map: patagoniaTex(), roughness: 0.16, envMapIntensity: 0.9 }), 0, 0.71, 0); mt = M.metal(0x2a2a2c, 0.3); [-1, 1].forEach(function (s) { add(g, rbox(0.09, 0.71, 0.5, 0.04, 0.01), mt, s * 0.5, 0, 0); }); add(g, box(1.0, 0.05, 0.08), mt, 0, 0.12, 0); chair = 0xcfc3ae; }
     var zc = W / 2 + 0.32; [[-L / 4, zc, PI], [L / 4, zc, PI], [-L / 4, -zc, 0], [L / 4, -zc, 0]].forEach(function (p) { var c = chairSide(chair); c.position.set(p[0], 0, p[1]); c.rotation.y = p[2]; g.add(c); parts(g).seats.push({ x: p[0], z: p[1], y: 0.5, face: p[2] }); });
     vase(g, 0, 0.75, 0, 0xe9e4da, 0.9, 'branch'); return g;
@@ -1313,7 +1318,7 @@
   function swCt(k) {
     var g = grp(), a, b, c, i;
     if (k === 1) { // 一大一小两只圆石几，底下是几片交叉的金属翼板
-      a = M.metal(0x8f8d8a, 0.35); add(g, oval(0.8, 0.8, 0.024, 0.005), M.luxBlack(), -0.2, 0.336, 0.04); add(g, oval(0.6, 0.6, 0.024, 0.005), M.emper(), 0.42, 0.426, -0.08);
+      a = M.metal(0x8f8d8a, 0.35); add(g, oval(0.8, 0.8, 0.024, 0.005), M.luxBlack(), -0.2, 0.336, 0.04); add(g, oval(0.6, 0.6, 0.024, 0.005), M.luxBlack(), 0.42, 0.426, -0.08);
       [0, 1, 2].forEach(function (i) { add(g, box(0.6, 0.336, 0.014), a, -0.2, 0, 0.04, 0, i * PI / 3 + 0.2); add(g, box(0.44, 0.426, 0.012), a, 0.42, 0, -0.08, 0, i * PI / 3 + 0.7); });
       candleSet(g, -0.2, 0.36, 0.04, 0.8);
     } else if (k === 2) { // 黑漆圆角几，台面嵌一块藤编，一高一矮
