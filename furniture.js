@@ -1198,11 +1198,11 @@
     // k === 4：两节矮胖的云朵，没有扶手，前沿圆鼓
     var pr = [['p', 0, 0.08, 0.02, 1.57, 0.08, 0.47, 0.2, 0.06, 0.02]];
     [-0.8, 0.8].forEach(function (x) { // 每节：实心的坐垫和靠背上，各鼓起一排排软包，软包之间的浅沟就是拉扣线
-      pr.push(['p', x, 0.24, 0.1, 0.78, 0.15, 0.44, 0.3, 0.13, 0.03], ['b', x, 0.47, -0.36, 0.76, 0.19, 0.16, 0.14, 0.05, -0.25]);
-      [-0.5, 0, 0.5].forEach(function (u) { pr.push(['e', x + u, 0.365, 0.3, 0.3, 0.07, 0.25, 0.06], ['e', x + u, 0.37, -0.04, 0.3, 0.07, 0.24, 0.06], ['e', x + u, 0.57, -0.33, 0.3, 0.14, 0.13, 0.06]); });
+      pr.push(['p', x, 0.23, 0.1, 0.78, 0.13, 0.44, 0.3, 0.12, 0.03], ['b', x, 0.46, -0.37, 0.76, 0.17, 0.15, 0.13, 0.05, -0.25]);
+      [-0.5, 0, 0.5].forEach(function (u) { pr.push(['e', x + u, 0.36, 0.3, 0.29, 0.1, 0.25, 0.045], ['e', x + u, 0.365, -0.04, 0.29, 0.1, 0.24, 0.045], ['e', x + u, 0.57, -0.33, 0.29, 0.17, 0.14, 0.045]); });
     });
-    soft(g, 'swCloud3', pr, M.leather(0xefe9dc), { cell: 0.03, lump: 0.006, lf: 8 });
-    [-0.8, 0.8].forEach(function (x) { [-0.25, 0.25].forEach(function (u) { [0.12, -0.2].forEach(function (z, i) { add(g, ell(0.014, 0.008, 0.014), M.leather(0xd9d1c0), x + u, i ? 0.415 : 0.405, z); }); }); });
+    soft(g, 'swCloud4', pr, M.leather(0xefe9dc), { cell: 0.026, lump: 0.011, lf: 10 });
+    [-0.8, 0.8].forEach(function (x) { [-0.25, 0.25].forEach(function (u) { var bt = M.leather(0xcfc6b4); add(g, ell(0.016, 0.01, 0.016), bt, x + u, 0.395, 0.3); add(g, ell(0.016, 0.01, 0.016), bt, x + u, 0.4, -0.04); add(g, ell(0.016, 0.01, 0.016), bt, x + u, 0.395, 0.13); add(g, ell(0.016, 0.016, 0.01), bt, x + u, 0.6, -0.2); }); });
     sofaSeats(g, [-0.8, 0.8], 0.52); return g;
   }
 
@@ -1447,8 +1447,8 @@
   X('t-dy503', 'BV-DY503', '烟棕木纹电视柜', '电视柜', 2.4, 0.45, 0.5, 's-18C-tv', '烟棕色木纹面，细金属脚。', function () { return tvcBox({ L: 2.4, d: 0.45, H: 0.5, shell: M.walnut(), door: M.walnut(), nd: 4 }); });
   X('t-d1168', 'BV-D1168', '暖褐分段门电视柜', '电视柜', 2.2, 0.435, 0.588, 's-18D-living', '暖褐色分段门板，深色台面，细脚。', function () { return tvcBox({ L: 2.2, d: 0.435, H: 0.588, shell: M.walnut(), door: M.leather(0xb58a66), top: M.marbleD(), nd: 4, leg: 0.16 }); });
   X('t-dmb211', 'BV-DMB211', '弧形深色电视柜', '电视柜', 2.2, 0.45, 0.55, 's-23C-living', '暗色弧形柜身，浅纹石色顶。', function () { return tvcBox({ L: 2.2, d: 0.45, H: 0.55, shell: M.plain(0x2e2620, 0.5), door: M.plain(0x3a2e26, 0.45), top: M.trav(), nd: 4, r: 0.2, leg: 0.08 }); });
-  X('d-m007', 'M007 + 2702#', '胡桃餐桌 + 4 椅', '餐桌椅', 1.6, 2.0, 0.75, 's-18B-dining', '白蜡木胡桃色桌面和板脚，灰色科技皮餐椅。', function () { return diningRect({ L: 1.6, W: 0.8, top: M.walnut(), leg: M.walnut(), legs: 'slab', chair: 0x8f8377 }); }, { col: [[0, 0, 1.6, 0.8]], pd: 0.8 });
-  X('d-m009', 'M009 + 2706#', '圆角胡桃餐桌 + 4 椅', '餐桌椅', 1.6, 2.0, 0.75, 's-18D-dining', '白蜡木胡桃色，圆角台面，米灰科技皮餐椅。', function () { return diningRect({ L: 1.6, W: 0.8, top: M.walnut(), leg: M.walnut(), r: 0.12, chair: 0xe6dccb }); }, { col: [[0, 0, 1.6, 0.8]], pd: 0.8 });
+  X('d-m007', 'M007 + 2702#', '胡桃餐桌 + 4 椅', '餐桌椅', 1.6, 2.0, 0.75, 's-18B-dining', '白蜡木胡桃色桌面和板脚，灰色皮餐椅。', function () { return diningRect({ L: 1.6, W: 0.8, top: M.walnut(), leg: M.walnut(), legs: 'slab', chair: 0x8f8377 }); }, { col: [[0, 0, 1.6, 0.8]], pd: 0.8 });
+  X('d-m009', 'M009 + 2706#', '圆角胡桃餐桌 + 4 椅', '餐桌椅', 1.6, 2.0, 0.75, 's-18D-dining', '白蜡木胡桃色，圆角台面，米灰皮餐椅。', function () { return diningRect({ L: 1.6, W: 0.8, top: M.walnut(), leg: M.walnut(), r: 0.12, chair: 0xe6dccb }); }, { col: [[0, 0, 1.6, 0.8]], pd: 0.8 });
   X('d-6886', '6886 + 2711#', '浅灰石纹餐桌 + 4 椅', '餐桌椅', 1.8, 2.1, 0.75, 's-23B-dining', '雪山飞狐哑光浅灰纹面，灰钛脚，黑色餐椅。', function () { return diningRect({ L: 1.8, W: 0.9, top: M.marbleW(), leg: M.metal(0x8f8a84, 0.4), legs: 'slab', r: 0.2, chair: 0x1e1b19 }); }, { col: [[0, 0, 1.8, 0.9]], pd: 0.9 });
   var BC = function (w, l) { return [[0, 0, w, l], [-(w / 2 + 0.32), -l / 2 + 0.26, 0.5, 0.45], [w / 2 + 0.32, -l / 2 + 0.26, 0.5, 0.45]]; };
   X('b-a2132', 'BV-A2132 + BV-G44', '烟草褐软床 + 床头柜', '床', 3.0, 2.26, 1.0, 's-18B-bed', '深烟草褐双片软包床头，深色细框；两屉床头柜配浅石纹顶。', function () { return bedBox({ W: 1.83, L: 2.26, H: 1.0, c: 0x6a6259, pad: 0x5a2f22, leg: 0.16, baseH: 0.12, frame: M.plain(0x3a2e28, 0.5), ns: function (g, x, z) { nsBox(g, x, z, M.plain(0x3a2e28, 0.5), M.marbleW()); } }); }, { col: BC(1.83, 2.26), pw: 1.83 });
