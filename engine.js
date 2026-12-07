@@ -681,13 +681,16 @@
   }
   function restyle(it, type) { // 换款：位置、朝向、已选的面料和颜色都留着
     const base = it.def.base || it.def.type, def = { type, x: it.def.x, z: it.def.z, rot: it.def.rot }; if (it.def.slot) def.slot = it.def.slot; if (type !== base) def.base = base;
-    if (it.def.fab) def.fab = it.def.fab; if (it.def.col !== undefined) def.col = it.def.col; if (it.def.top) def.top = it.def.top;
+    if (it.def.fab) def.fab = it.def.fab; if (it.def.col !== undefined) def.col = it.def.col; if (it.def.top) def.top = it.def.top; if (it.def.chair) def.chair = it.def.chair;
     removeItem(it); const n = addItem(def); save(); syncScheme(); collide(); shKick(30); return n;
   }
-  const custom = d => !!(d.base || d.fab || d.col !== undefined || d.wood || d.stone || d.top);
+  const custom = d => !!(d.base || d.fab || d.col !== undefined || d.wood || d.stone || d.top || d.chair);
+  const CHAIRS = [[1, '圆枕靠背木椅'], [2, '皮面实木椅'], [3, '圆环靠背木椅'], [4, '钢管圆座椅'], [5, '全包皮椅']];
+  // 换餐椅：餐桌这一件里，每个座位上的椅子换成选定的那款，位置和朝向不动
+  function swapChairs(g, k) { const P = g.userData.parts; if (!P || !P.seats || !window.HBT_SWCHAIR) return; P.seats.forEach(s => { const old = g.children.find(o => !o.isMesh && Math.abs(o.position.x - s.x) < 0.02 && Math.abs(o.position.z - s.z) < 0.02); if (!old) return; const c = window.HBT_SWCHAIR(k); c.position.copy(old.position); c.rotation.y = old.rotation.y; g.remove(old); g.add(c); }); }
   function custNote(d) { // 清单里的一行说明，各段用全角空格隔开（翻译时逐段翻）
     const a = [], nm = (list, v) => { const h = list.find(x => x[0] === v); return h ? h[1] : ''; };
-    if (d.base && CAT[d.base]) a.push('同尺寸换款'); if (d.fab) a.push(nm(FIN.fabrics, d.fab)); if (d.col !== undefined) a.push(nm(FIN.colors, d.col)); if (d.wood) a.push(nm(FIN.woods, d.wood)); if (d.stone) a.push(nm(FIN.stones, d.stone)); if (d.top) a.push('桌面' + nm(FIN.tops, d.top));
+    if (d.base && CAT[d.base]) a.push('同尺寸换款'); if (d.fab) a.push(nm(FIN.fabrics, d.fab)); if (d.col !== undefined) a.push(nm(FIN.colors, d.col)); if (d.wood) a.push(nm(FIN.woods, d.wood)); if (d.stone) a.push(nm(FIN.stones, d.stone)); if (d.top) a.push('桌面' + nm(FIN.tops, d.top)); if (d.chair) a.push(nm(CHAIRS, d.chair));
     return a.filter(Boolean).join('　');
   }
   // 可替换产品换上去以后，主体的长、深、高要和方案里原来那件完全一样：量出新模型主体的实际外框，三个方向分别缩放到原尺寸。
@@ -708,7 +711,7 @@
   }
   function addItem(def) {
     const c0 = CAT[def.type]; if (!c0) return null; let c = c0;
-    const g = c.build(); crisp(g);
+    const g = c.build(); if (def.chair && c0.cat === '餐桌椅') swapChairs(g, def.chair); crisp(g);
     const B = def.base && def.base !== def.type && CAT[def.base], sEx = B && c0.swap ? exactScale(g, c0, B) : null;
     g.position.set(def.x, 0, def.z); g.rotation.y = def.rot || 0; unitG.add(g);
     if (B) { const s = sEx || fitScale(c0, B); g.scale.set(s[0], s[1], s[2]); c = Object.create(c0); c.w = c0.w * s[0]; c.d = c0.d * s[2]; if (c0.col) c.col = c0.col.map(q => [q[0] * s[0], q[1] * s[2], q[2] * s[0], q[3] * s[2]]); c.size = B.size; }
@@ -1302,10 +1305,16 @@
         box.appendChild(row);
       }
     }
+    if (base.cat === '餐桌椅') { // 餐椅：报价清单里的 5 款，带实物照片
+      const box = grp('餐椅'), row = el('div', 'opts');
+      CHAIRS.forEach(x => { const b = el('button', 'card'), im = document.createElement('img'); im.alt = ''; im.loading = 'lazy'; im.src = refSrc('sw-chair' + x[0]); b.appendChild(im); b.appendChild(el('span', '', x[1])); b.setAttribute('aria-pressed', def.chair === x[0]);
+        b.addEventListener('click', () => { if (def.chair === x[0]) return; const dd = Object.assign({}, def, { chair: x[0] }); removeItem(it); const n = addItem(dd); save(); syncScheme(); collide(); shKick(30); select(n); }); row.appendChild(b); });
+      box.appendChild(row);
+    }
     // 一次只看一步：款式、面料、颜色各占一页，上面一排页签
     { const gs = [].slice.call(d.children).filter(x => x.classList && x.classList.contains('group'));
       if (gs.length > 1) {
-        const ord = ['款式', '桌面', '面料', '颜色', '木色', '石材'], bar = el('div', 'tabs'); gs.sort((a, b) => ord.indexOf(a.dataset.t) - ord.indexOf(b.dataset.t));
+        const ord = ['款式', '桌面', '餐椅', '面料', '颜色', '木色', '石材'], bar = el('div', 'tabs'); gs.sort((a, b) => ord.indexOf(a.dataset.t) - ord.indexOf(b.dataset.t));
         if (!gs.some(g => g.dataset.t === custTab)) custTab = gs[0].dataset.t;
         gs.forEach(g => d.removeChild(g)); d.appendChild(bar);
         gs.forEach((g, i) => { const b = el('button', 'tab'); b.appendChild(el('i', '', String(i + 1))); b.appendChild(el('span', '', g.dataset.t)); b.setAttribute('aria-pressed', g.dataset.t === custTab); g.style.display = g.dataset.t === custTab ? '' : 'none'; if (g.firstElementChild && g.firstElementChild.tagName === 'H3') g.firstElementChild.style.display = 'none';
