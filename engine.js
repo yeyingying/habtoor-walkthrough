@@ -1177,6 +1177,8 @@
   // ---------- 面板 ----------
   const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html !== undefined) e.innerHTML = html; return e; };
   const refSrc = k => 'ref/' + k + '.jpg';
+  // 卡片上的图统一用照片（可替换产品的实物照，或方案效果图）；只有没有照片的小配件才画 3D 缩略图
+  const pic = k => (CAT[k] && CAT[k].ref ? refSrc(CAT[k].ref) : thumb(k));
   function openPanel(mode) { panelMode = mode; $('panel').classList.add('open'); if (mode === 'picks') showPicks(); else if (mode === 'lib') showLib(); else if (mode === 'list') showList(); }
   function closePanel(keepSel) { panelMode = null; $('panel').classList.remove('open'); if (!keepSel) selected = null; }
   $('panelClose').addEventListener('click', () => closePanel());
@@ -1239,7 +1241,7 @@
     const row = $('dockRow'); row.innerHTML = '';
     Object.keys(CAT).filter(k => CAT[k].cat === dockCat && !CAT[k].fixed).forEach(k => {
       const c = CAT[k], b = el('button', 'card dk'); b.setAttribute('aria-pressed', !!tgt && tgt.def.type === k);
-      b.innerHTML = `<img src="${thumb(k)}" alt="${c.name}"><span>${c.name}<small>${c.swap ? '可替换产品' : c.code ? '业主供货册' : c.ref ? '效果图款' : '配件'}</small></span>`;
+      b.innerHTML = `<img src="${pic(k)}" alt="${c.name}" loading="lazy"><span>${c.name}<small>${c.swap ? '可替换产品' : c.code ? '业主供货册' : c.ref ? '效果图款' : '配件'}</small></span>`;
       b.addEventListener('click', () => { if (tgt && items.indexOf(tgt) >= 0) { if (tgt.def.type !== k) { selected = replaceItem(tgt, k); toast('已换成 ' + c.name); } renderDock(); } else addFromLib(k); });
       row.appendChild(b);
     });
@@ -1247,7 +1249,7 @@
   }
   $('dockClose').addEventListener('click', closeDock);
   function showLib() {
-    $('panelTitle').textContent = '家具库'; const body = $('panelBody'); body.innerHTML = ''; selected = null; const th = new Proxy({}, { get: (t, k) => thumb(k) });
+    $('panelTitle').textContent = '家具库'; const body = $('panelBody'); body.innerHTML = ''; selected = null; const th = new Proxy({}, { get: (t, k) => pic(k) });
     body.appendChild(el('p', 'note', '点一件家具，再在地面上选位置放下。你选的效果图款和业主供货册里的款都在这里，可以混搭。'));
     const groups = {}; Object.keys(CAT).forEach(k => { const c = CAT[k]; if (c.fixed) return; (groups[c.cat] = groups[c.cat] || []).push(c); });
     Object.keys(groups).forEach(gn => {
@@ -1266,7 +1268,7 @@
     $('panelTitle').textContent = unit.label + ' 选配清单'; const body = $('panelBody'); body.innerHTML = ''; selected = null; const rows = listRows();
     body.appendChild(el('p', 'note', unit.sub + '。下面是现在摆在房间里的全部家具，共 ' + rows.reduce((a, r) => a + r.n, 0) + ' 件（套）。'));
     const ul = el('div'); ul.style.cssText = 'display:flex;flex-direction:column;gap:8px';
-    rows.forEach(r => { const li = el('div', 'card'); li.style.cssText = 'flex-direction:row;align-items:stretch;gap:0'; let src = ''; try { src = thumb(r.k); } catch (err) { }
+    rows.forEach(r => { const li = el('div', 'card'); li.style.cssText = 'flex-direction:row;align-items:stretch;gap:0'; let src = ''; try { src = pic(r.k); } catch (err) { }
       li.innerHTML = (src ? `<img src="${src}" alt="${r.c.name}" style="width:104px;flex:0 0 104px;aspect-ratio:4/3;object-fit:cover">` : '') + `<div style="flex:1;min-width:0;padding:8px 10px;display:flex;flex-direction:column;justify-content:center;gap:3px"><div style="display:flex;justify-content:space-between;gap:10px"><b style="font-weight:500">${r.c.name}</b><span style="color:var(--accent);white-space:nowrap">× ${r.n}</span></div><small style="color:var(--mute)">${r.c.cat}　${r.c.size}</small>${r.note ? `<small style="color:var(--accent)">${r.note}</small>` : ''}</div>`; ul.appendChild(li); });
     body.appendChild(ul);
     const acts = el('div', 'acts'), cp = el('button', 'btn solid', '复制清单'), ta = el('textarea'); ta.id = 'listText'; ta.readOnly = true; ta.value = listText(); ta.style.cssText = 'width:100%;min-height:120px;background:rgba(244,237,226,.06);color:var(--paper);border:1px solid var(--line);border-radius:8px;padding:8px;font:12px/1.5 var(--body);display:none';
@@ -1302,7 +1304,7 @@
       { const sw = ks.filter(k => CAT[k].swap), b0 = def.base || def.type; if (sw.length) ks = (CAT[b0] && !CAT[b0].swap ? [b0] : []).concat(sw); }
       if (ks.length > 1) {
         const box = grp('款式'), row = el('div', 'opts');
-        ks.forEach(k => { const c = CAT[k], b = el('button', 'card'), im = el('img'); b.setAttribute('aria-pressed', k === def.type); im.alt = ''; b.appendChild(im); b.appendChild(el('span', '', c.name)); if (c.swap) { im.src = refSrc(c.ref); im.loading = 'lazy'; const z = el('span', 'zoom', '⤢'); z.setAttribute('data-noi18n', ''); z.addEventListener('click', e => { e.stopPropagation(); $('lightbox').firstElementChild.src = im.src; $('lightbox').classList.add('on'); }); b.appendChild(z); } else thumbLater(k, im); b.addEventListener('click', () => { if (k !== def.type) select(restyle(it, k)); }); row.appendChild(b); });
+        ks.forEach(k => { const c = CAT[k], b = el('button', 'card'), im = el('img'); b.setAttribute('aria-pressed', k === def.type); im.alt = ''; b.appendChild(im); b.appendChild(el('span', '', c.name)); if (c.ref) { im.src = refSrc(c.ref); im.loading = 'lazy'; const z = el('span', 'zoom', '⤢'); z.setAttribute('data-noi18n', ''); z.addEventListener('click', e => { e.stopPropagation(); $('lightbox').firstElementChild.src = im.src; $('lightbox').classList.add('on'); }); b.appendChild(z); } else thumbLater(k, im); b.addEventListener('click', () => { if (k !== def.type) select(restyle(it, k)); }); row.appendChild(b); });
         box.appendChild(row);
       }
     }
@@ -1341,7 +1343,7 @@
     if (!it.cat.fixed) {
       const same = LIB ? Object.keys(CAT).filter(k => CAT[k].cat === it.cat.cat && k !== it.def.type && !(s && s.options.indexOf(k) >= 0)) : [];
       if (same.length) {
-        const th = new Proxy({}, { get: (t, k) => thumb(k) }), box = el('div', 'group'), row = el('div', 'opts'); box.appendChild(el('h3', '', '换成家具库里的同类'));
+        const th = new Proxy({}, { get: (t, k) => pic(k) }), box = el('div', 'group'), row = el('div', 'opts'); box.appendChild(el('h3', '', '换成家具库里的同类'));
         same.forEach(k => { const c = CAT[k], b = el('button', 'card'); b.innerHTML = `<img src="${th[k]}" alt="${c.name}"><span>${c.name}<small>${c.size}</small></span>`; b.addEventListener('click', () => select(replaceItem(it, k))); row.appendChild(b); });
         box.appendChild(row); d.appendChild(box);
       }
