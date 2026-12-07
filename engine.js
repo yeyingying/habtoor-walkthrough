@@ -1220,7 +1220,7 @@
     if (!rig) {
       const rt = new T.WebGLRenderTarget(W, H); rt.texture.encoding = T.sRGBEncoding;
       const sc = new T.Scene(); sc.environment = scene.environment; sc.background = lin(0xe7ddcd);
-      sc.add(new T.HemisphereLight(0xffffff, lin(0xb9a890), 0.6)); const dl = new T.DirectionalLight(0xfff0dc, 1.5); dl.position.set(2, 4, 3); sc.add(dl);
+      sc.add(new T.HemisphereLight(0xffffff, lin(0xb9a890), 0.32)); const dl = new T.DirectionalLight(0xfff0dc, 0.95); dl.position.set(2.5, 3.2, 3); sc.add(dl);
       const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const g = cv.getContext('2d');
       rig = rigs[W] = { rt, sc, cam: new T.PerspectiveCamera(32, W / H, 0.05, 50), buf: new Uint8Array(W * H * 4), cv, g, id: g.createImageData(W, H), bx: new T.Box3(), ce: new T.Vector3(), sz: new T.Vector3() };
     }
@@ -1276,10 +1276,13 @@
     acts.appendChild(cp); body.appendChild(acts); body.appendChild(ta);
   }
   const thumbQ = []; let thumbBusy = false;
-  function thumbLater(k, im) { // 缩略图一张张排着画，面板先出来，不卡
-    if (thumbC[k]) { im.src = thumbC[k]; return; } thumbQ.push([k, im]); if (thumbBusy) return; thumbBusy = true;
-    const pump = () => { const q = thumbQ.shift(); if (!q) { thumbBusy = false; return; } try { q[1].src = thumb(q[0]); } catch (e) { } setTimeout(pump, 30); }; setTimeout(pump, 60);
+  function thumbLater(k, im, fn) { // 缩略图一张张排着画，面板先出来，不卡；fn 给了就用它出图
+    if (!fn && thumbC[k]) { im.src = thumbC[k]; return; } thumbQ.push([k, im, fn]); if (thumbBusy) return; thumbBusy = true;
+    const pump = () => { const q = thumbQ.shift(); if (!q) { thumbBusy = false; return; } try { q[1].src = q[2] ? q[2]() : thumb(q[0]); } catch (e) { } setTimeout(pump, 30); }; setTimeout(pump, 60);
   }
+  // 面料小样：一只包着这种面料的圆球，让人按样子挑，不用看懂“雪尼尔”“竹节麻”这些名字
+  const fabC = {};
+  function fabThumb(fab, hex) { const k = fab + ':' + hex; if (fabC[k]) return fabC[k]; const key = '__fab'; CAT[key] = { build: () => { const g = new T.Group(), geo = new T.SphereGeometry(0.3, 48, 32), uv = geo.attributes.uv, k = fab === 'hound' ? 0.125 : fab === 'stripe' ? 0.3 : 0.5; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * k * 2, uv.getY(i) * k); const m = new T.Mesh(geo, FIN.make('soft', fab, hex)); m.position.y = 0.3; g.add(m); return g; } }; delete thumbC[key]; let u = ''; try { u = thumb(key); } finally { delete CAT[key]; delete thumbC[key]; } return (fabC[k] = u); }
   let custTab = '款式';
   function custUI(it, d) {
     if (it.cat.fixed) return;
@@ -1291,8 +1294,12 @@
     if (F.soft && (base.cat === '沙发' || base.cat === '床')) {
       const m0 = F.soft.m0, curFab = def.fab || FIN.fabOf(m0), curCol = def.col !== undefined ? def.col : m0.userData.hex, pal = FIN.palette(curFab);
       const near = (list, c) => { let b = list[0][0], bd = 1e9; if (typeof c !== 'number') return b; list.forEach(x => { const q = Math.pow((x[0] >> 16) - (c >> 16), 2) + Math.pow(((x[0] >> 8) & 255) - ((c >> 8) & 255), 2) + Math.pow((x[0] & 255) - (c & 255), 2); if (q < bd) { bd = q; b = x[0]; } }); return b; };
-      const fb = grp('面料'); fb.appendChild(el('p', 'note', '九类面料同价，每类有自己的一组颜色。')); chips(fb, FIN.fabrics, curFab, v => { def.fab = v; def.col = near(FIN.palette(v), curCol); });
-      const box = grp('颜色'), row = el('div', 'chips'), hit = pal.find(x => x[0] === curCol);
+      const fb = grp('面料'), fr = el('div', 'opts opts3'); fb.appendChild(el('p', 'note', '九类面料价格相同。选好面料，再到“颜色”页选颜色。'));
+      FIN.fabrics.forEach(x => { const b = el('button', 'card'), im = document.createElement('img'), c = near(FIN.palette(x[0]), curCol); im.alt = ''; b.appendChild(im); b.appendChild(el('span', '', x[1])); b.setAttribute('aria-pressed', x[0] === curFab);
+        if (fabC[x[0] + ':' + c]) im.src = fabC[x[0] + ':' + c]; else thumbLater('', im, () => fabThumb(x[0], c));
+        b.addEventListener('click', () => { def.fab = x[0]; def.col = c; custTab = '颜色'; redo(); }); fr.appendChild(b); });
+      fb.appendChild(fr);
+      const box = grp('颜色'), row = el('div', 'chips'), hit = pal.find(x => x[0] === curCol); box.appendChild(el('p', 'note', '屏幕上的颜色仅供参考，以现场实物样本为准。'));
       pal.forEach(x => { const b = el('button', 'sw'); b.style.background = '#' + ('00000' + x[0].toString(16)).slice(-6); b.setAttribute('aria-label', x[1]); b.setAttribute('title', x[1]); b.setAttribute('aria-pressed', x[0] === curCol); b.addEventListener('click', () => { def.col = x[0]; redo(); }); row.appendChild(b); });
       box.appendChild(row); if (hit) box.appendChild(el('small', 'swn', hit[1]));
     }
