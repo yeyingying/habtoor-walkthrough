@@ -1173,7 +1173,7 @@
       add(g, rbox(L - 0.2, 0.06, 0.84, 0.02, 0.005), BLK(), 0, 0, 0); add(g, rbox(L + 0.05, 0.03, 1.07, 0.03, 0.01), M.leather(0xd9cfbf), 0, 0.045, 0); pillow(g, 0xf2f0ea, 0.2, 0.55, 0, 0.46, -0.25, 0.2); return g;
     }
     if (k === 5) return swChunk('swOx', 3, M.fabric(0xe8e0d2), 0.3, 0.12);
-    if (k === 6) { g = swChunk('swOrig', 2, M.boucle(0xe9e6e0), 0.36, 0.17); pillow(g, 0xe9e6e0, -0.5, 0.66, 0.02, 0.48, -0.25, 0.15, 'boucle'); pillow(g, 0xe9e6e0, 0.75, 0.66, 0.02, 0.48, -0.25, -0.2, 'boucle'); return g; }
+    if (k === 6) { g = swChunk('swOrig', 2, M.boucle(0x4a4846), 0.36, 0.17); pillow(g, 0x4a4846, -0.5, 0.66, 0.02, 0.48, -0.25, 0.15, 'boucle'); pillow(g, 0x4a4846, 0.75, 0.66, 0.02, 0.48, -0.25, -0.2, 'boucle'); return g; }
     g = grp();
     if (k === 1) { // 矮平台 + 绗缝坐垫 + 矮靠背，两端是平躺的扶手垫，两只大靠包
       f = M.fabric(0x9d9b97); f2 = M.fabric(0xb5b3ae);
