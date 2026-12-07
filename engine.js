@@ -1287,6 +1287,7 @@
   function custUI(it, d) {
     if (it.cat.fixed) return;
     const base = CAT[it.def.base || it.def.type], F = it.fin || {}, def = it.def;
+    const now = []; // 面板顶上那一行“现在选的是什么”：[面料名, 颜色名, 色值]，或 [说明]
     const grp = title => { const box = el('div', 'group'); box.dataset.t = title; box.appendChild(el('h3', '', title)); d.appendChild(box); return box; };
     const redo = () => { finApply(it); save(); shKick(20); showItem(it); };
     const chips = (box, list, cur, pick) => { const row = el('div', 'chips'); list.forEach(x => { const b = el('button', 'chip', x[1]); b.setAttribute('aria-pressed', x[0] === cur); b.addEventListener('click', () => { pick(x[0]); redo(); }); row.appendChild(b); }); box.appendChild(row); };
@@ -1294,6 +1295,7 @@
     if (F.soft && (base.cat === '沙发' || base.cat === '床')) {
       const m0 = F.soft.m0, curFab = def.fab || FIN.fabOf(m0), curCol = def.col !== undefined ? def.col : m0.userData.hex, pal = FIN.palette(curFab);
       const near = (list, c) => { let b = list[0][0], bd = 1e9; if (typeof c !== 'number') return b; list.forEach(x => { const q = Math.pow((x[0] >> 16) - (c >> 16), 2) + Math.pow(((x[0] >> 8) & 255) - ((c >> 8) & 255), 2) + Math.pow((x[0] & 255) - (c & 255), 2); if (q < bd) { bd = q; b = x[0]; } }); return b; };
+      { const fn = FIN.fabrics.find(x => x[0] === curFab), cc = pal.find(x => x[0] === curCol) || pal.find(x => x[0] === near(pal, curCol)); if (fn && cc) now.push([fn[1], cc[1], typeof curCol === 'number' ? curCol : cc[0]]); }
       const fb = grp('面料'), fr = el('div', 'opts opts3'); fb.appendChild(el('p', 'note', '九类面料价格相同。选好面料，再到“颜色”页选颜色。'));
       FIN.fabrics.forEach(x => { const b = el('button', 'card'), im = document.createElement('img'), c = near(FIN.palette(x[0]), curCol); im.alt = ''; b.appendChild(im); b.appendChild(el('span', '', x[1])); b.setAttribute('aria-pressed', x[0] === curFab);
         if (fabC[x[0] + ':' + c]) im.src = fabC[x[0] + ':' + c]; else thumbLater('', im, () => fabThumb(x[0], c));
@@ -1321,6 +1323,8 @@
         b.addEventListener('click', () => { if (def.chair === x[0]) return; const dd = Object.assign({}, def, { chair: x[0] }); removeItem(it); const n = addItem(dd); save(); syncScheme(); collide(); shKick(30); select(n); }); row.appendChild(b); });
       box.appendChild(row);
     }
+    if (base.cat === '餐桌椅') { if (def.top) { const t = FIN.tops.find(x => x[0] === def.top); if (t) now.push(['桌面' + t[1]]); } if (def.chair) { const c = CHAIRS.find(x => x[0] === def.chair); if (c) now.push([c[1]]); } }
+    if (now.length) { const line = el('div', 'now'); now.forEach((x, i) => { if (i) line.appendChild(document.createTextNode(' · ')); if (x.length > 1) { const dot = el('i'); dot.style.background = '#' + ('00000' + x[2].toString(16)).slice(-6); line.appendChild(dot); line.appendChild(el('span', '', x[0])); line.appendChild(document.createTextNode(' · ')); line.appendChild(el('span', '', x[1])); } else line.appendChild(el('span', '', x[0])); }); const mt = d.querySelector('.meta'); if (mt && mt.nextSibling) d.insertBefore(line, mt.nextSibling); else d.appendChild(line); }
     // 一次只看一步：款式、面料、颜色各占一页，上面一排页签
     { const gs = [].slice.call(d.children).filter(x => x.classList && x.classList.contains('group'));
       if (gs.length > 1) {
