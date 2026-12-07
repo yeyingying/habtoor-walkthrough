@@ -376,6 +376,69 @@
   }
   function disposeTree(o) { o.traverse(m => { if (m.geometry && !(m.geometry.userData && m.geometry.userData.shared)) m.geometry.dispose(); }); }
 
+  // ---------- 合并小零件 ----------
+  // 橱柜、衣柜、洁具、家具大多由几十上百个小方块小圆柱拼成，每块都要单独画一次，手机和旧电脑主要卡在这里。
+  // 这里把同一组里材质相同、自己不会单独动的小零件并成一个网格：画面不变，绘制次数少一大半。
+  // 顶点多的曲面（靠垫、陶瓷洁具）本来就是一件画一次，不并，免得多占内存。网址带 ?nopack 可以关掉，对比用。
+  const PACK_MAX = 2000, packOn = !/[?&]nopack/.test(location.search);
+  function pack(root, deep, held) {
+    if (!packOn) return 0;
+    const buckets = new Map();
+    const ok = o => {
+      if (o.isInstancedMesh || o.isSkinnedMesh || !o.visible || o.children.length || o.renderOrder || held.has(o) || !o.frustumCulled) return false;
+      const m = o.material, ge = o.geometry, at = ge && ge.attributes; if (!m || Array.isArray(m) || m.transparent || m.vertexColors || m.blending !== T.NormalBlending) return false;
+      if (!at || !at.position || !at.normal || at.position.count > PACK_MAX || at.position.count < 3 || (ge.morphAttributes && ge.morphAttributes.position) || ge.drawRange.count !== Infinity) return false;
+      for (const k in o.userData) if (k !== 'item') return false;
+      return true;
+    };
+    const walk = (node, mat, scope) => {
+      node.children.slice().forEach(ch => {
+        ch.updateMatrix();
+        if (ch.isMesh) {
+          if (!ok(ch)) return; const own = Object.prototype.hasOwnProperty.call(ch, 'raycast'), key = scope.uuid + '|' + ch.material.uuid + '|' + (ch.castShadow ? 1 : 0) + (ch.receiveShadow ? 1 : 0) + (own ? 1 : 0) + (ch.geometry.attributes.uv ? 1 : 0);
+          let b = buckets.get(key); if (!b) buckets.set(key, b = { scope, list: [], own }); b.list.push({ o: ch, m: mat ? mat.clone().multiply(ch.matrix) : ch.matrix.clone() }); return;
+        }
+        if (!ch.visible || !(ch.type === 'Group' || ch.type === 'Object3D') || ch === labelG || ch === gridG || ch === tableG) return;
+        if (deep && !held.has(ch)) walk(ch, mat ? mat.clone().multiply(ch.matrix) : ch.matrix.clone(), scope); else walk(ch, null, ch);
+      });
+    };
+    walk(root, null, root);
+    let saved = 0; const v = new T.Vector3(), nm = new T.Matrix3();
+    buckets.forEach(b => {
+      if (b.list.length < 2) return; let nv = 0, ni = 0; b.list.forEach(e => { const ge = e.o.geometry; nv += ge.attributes.position.count; ni += ge.index ? ge.index.count : ge.attributes.position.count; });
+      const o0 = b.list[0].o, hasUv = !!o0.geometry.attributes.uv, P = new Float32Array(nv * 3), N = new Float32Array(nv * 3), UV = hasUv ? new Float32Array(nv * 2) : null, I = nv > 65535 ? new Uint32Array(ni) : new Uint16Array(ni); let vo = 0, io = 0;
+      b.list.forEach(e => {
+        const ge = e.o.geometry, p = ge.attributes.position, n = ge.attributes.normal, u = ge.attributes.uv, c = p.count, flip = e.m.determinant() < 0; nm.getNormalMatrix(e.m);
+        for (let i = 0; i < c; i++) {
+          v.set(p.getX(i), p.getY(i), p.getZ(i)).applyMatrix4(e.m); P[(vo + i) * 3] = v.x; P[(vo + i) * 3 + 1] = v.y; P[(vo + i) * 3 + 2] = v.z;
+          v.set(n.getX(i), n.getY(i), n.getZ(i)).applyMatrix3(nm).normalize(); N[(vo + i) * 3] = v.x; N[(vo + i) * 3 + 1] = v.y; N[(vo + i) * 3 + 2] = v.z;
+          if (UV) { UV[(vo + i) * 2] = u.getX(i); UV[(vo + i) * 2 + 1] = u.getY(i); }
+        }
+        const ix = ge.index, k = ix ? ix.count : c; for (let i = 0; i + 2 < k; i += 3) { const a = ix ? ix.getX(i) : i, bb = ix ? ix.getX(i + 1) : i + 1, cc = ix ? ix.getX(i + 2) : i + 2; I[io + i] = vo + a; I[io + i + 1] = vo + (flip ? cc : bb); I[io + i + 2] = vo + (flip ? bb : cc); }
+        vo += c; io += k - k % 3;
+      });
+      const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(P, 3)); g.setAttribute('normal', new T.BufferAttribute(N, 3)); if (UV) g.setAttribute('uv', new T.BufferAttribute(UV, 2)); g.setIndex(new T.BufferAttribute(io < ni ? I.slice(0, io) : I, 1));
+      const m = new T.Mesh(g, o0.material); m.castShadow = o0.castShadow; m.receiveShadow = o0.receiveShadow; if (b.own) m.raycast = () => { }; if (o0.userData.item) m.userData.item = o0.userData.item;
+      b.list.forEach(e => { e.o.parent.remove(e.o); }); b.scope.add(m); saved += b.list.length - 1;
+    });
+    return saved;
+  }
+  // 一件家具整件并：会开合的柜门、电视屏幕、可以单独换面的餐桌台面留着不并
+  function packItem(it) {
+    const held = new Set(), P = it.parts, F = it.fin; (P.doors || []).forEach(d => held.add(d.pivot)); if (P.screen) held.add(P.screen.mesh); if (F && F.top) F.top.ms.forEach(o => held.add(o));
+    if (!pack(it.g, true, held) || !F) return;
+    const by = m0 => { const a = []; it.g.traverse(o => { if (o.isMesh && o.material === m0) a.push(o); }); return a; };
+    ['soft', 'wood', 'stone'].forEach(k => { if (F[k]) F[k].ms = by(F[k].m0); });
+  }
+  // 户型里固定的东西（橱柜门缝拉手、电器面板、衣柜、洁具、吊顶灯、踢脚线）：每一组各自并；墙、玻璃、天花、会动的门都不碰
+  function packShell() {
+    // 墙体只投影不显示的那一层（每面墙一块）也并成一块；它们登记在 noAO 里，并完把名单换成新的
+    const gh = new Set(noAO.filter(m => m.isMesh && m.material === WM.ghost && m.parent === unitG));
+    const held = new Set([].concat(noAO.filter(m => !gh.has(m)), ceilMeshes, occluders, shafts, tall.map(e => e.m), sliders.map(s => s.pane), autoDoors.map(d => d.pv))); if (refl) held.add(refl);
+    perf.packed = pack(unitG, false, held);
+    noAO = noAO.filter(m => m.parent); unitG.children.forEach(c => { if (c.isMesh && c.material === WM.ghost && noAO.indexOf(c) < 0) noAO.push(c); });
+  }
+
   // ---------- 搭建户型 ----------
   function buildUnit(key, fresh) {
     shKick(90); perf.skip = 120; perf.n = perf.t = 0; waters.forEach(w => w.stop()); waters.length = 0; if (player) { player.useFx = null; player.back = null; }
@@ -511,6 +574,7 @@
     skyU.sunDir.value.copy(d); CITY.face(unit.cityRot); CITY.group.position.y = unit.cityY || 0; // 楼层不同，窗外地面的高度也不同
     addReflector(); addShafts(d, H); setDaylight(dayV); crisp(scene); // 这三句之前被上面那句注释吞掉了：地面倒影、窗边光束、换户型后重设日光都没生效
     topL.target.position.set(unit.center[0], 0, unit.center[1]); topL.position.set(unit.center[0] + 0.02, H - 0.12, unit.center[1] + 0.02);
+    packShell();
     // 家具
     const saved = fresh ? null : store.get(key);
     (saved && saved.length ? saved : defaults(unit, 0)).forEach(def => addItem(def));
@@ -721,7 +785,9 @@
     lampSet(it, dayV < 0.4); // 天色暗时台灯、落地灯自动点亮
     if (!c0.flat && !c0.wall) (c0.col || [[0, 0, c0.w, c0.d]]).forEach(r => g.add(blob(r[2] + 0.2, r[3] + 0.2, r[0], r[1])));
     g.traverse(o => { o.userData.item = it; }); items.push(it);
-    if (!c0.fixed) { finScan(it); if (custom(def)) finApply(it); }
+    if (!c0.fixed) finScan(it);
+    packItem(it);
+    if (!c0.fixed && custom(def)) finApply(it);
     return it;
   }
   function removeItem(it) { if (player.on === it) standUp(); unitG.remove(it.g); disposeTree(it.g); items.splice(items.indexOf(it), 1); if (selected === it) selected = null; if (near === it) near = null; }
