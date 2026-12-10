@@ -1044,7 +1044,7 @@
   function coneBase(g, mat) { add(g, new T.LatheGeometry([[0.001, 0], [0.31, 0], [0.31, 0.012], [0.21, 0.09], [0.09, 0.42], [0.058, 0.56], [0.072, 0.655], [0.135, 0.713], [0.001, 0.713]].map(function (q) { return new T.Vector2(q[0], q[1]); }), 56), mat || M.champ()); }
   function diningCone(o) { // J10129-134：椭圆岩板台面，镜面不锈钢锥形脚
     var g = grp(), L = o.L, W = o.W, zc = W / 2 + 0.32; add(g, oval(L, W, 0.035), o.top, 0, 0.715, 0); coneBase(g, o.base);
-    (o.ends ? [[-L / 4, -zc, 0], [L / 4, -zc, 0], [-(L / 2 + 0.3), 0, PI / 2], [L / 2 + 0.3, 0, -PI / 2]] : [[-L / 4, zc, PI], [L / 4, zc, PI], [-L / 4, -zc, 0], [L / 4, -zc, 0]]).forEach(function (p) { var c = o.chair(); c.position.set(p[0], 0, p[1]); c.rotation.y = p[2]; g.add(c); parts(g).seats.push({ x: p[0], z: p[1], y: 0.5, face: p[2] }); });
+    (o.ends ? [[-L / 4, -zc, 0], [L / 4, -zc, 0], [-(L / 2 + 0.2), 0, PI / 2], [L / 2 + 0.2, 0, -PI / 2]] : [[-L / 4, zc, PI], [L / 4, zc, PI], [-L / 4, -zc, 0], [L / 4, -zc, 0]]).forEach(function (p) { var c = o.chair(); c.position.set(p[0], 0, p[1]); c.rotation.y = p[2]; g.add(c); parts(g).seats.push({ x: p[0], z: p[1], y: 0.5, face: p[2] }); });
     vase(g, 0, 0.75, 0, o.vase || 0xcdb99a, 1.0, 'branch'); fruitBowl(g, L * 0.2, 0.75, 0.06, 0.85); return g;
   }
   function armchair() { // 休闲椅 800 × 900 × 750：胡桃实木框，编织棕皮靠背，驼色皮座垫（按 23 方案一效果图）
@@ -1384,7 +1384,7 @@
   }
   var S = function (a, b, c) { return '约 ' + a + ' × ' + b + ' × ' + c + ' mm'; };
   var C = {
-    'sofa-arc-18': { name: '圆肩直排沙发', cat: '沙发', w: 3.35, d: 1.1, size: S(3350, 1020, 700), desc: '18 户型方案三。直排，圆肩扶手和靠背连成一圈，通长圆胖坐垫，米灰粗纺面料。', ref: '18s3-sofa', build: function () { return sofaArc(); } },
+    'sofa-arc-18': { name: '圆肩直排沙发', cat: '沙发', w: 3.35, d: 1.02, size: S(3350, 1020, 700), desc: '18 户型方案三。直排，圆肩扶手和靠背连成一圈，通长圆胖坐垫，米灰粗纺面料。', ref: '18s3-sofa', build: function () { return sofaArc(); } },
     'sofa-lobe-18': { name: '双瓣圆扶手沙发', cat: '沙发', w: 3.3, d: 1.2, size: S(3300, 1200, 730), desc: '18 户型方案一。双瓣座面，两端大圆扶手，奶白圈绒，配灰绿靠包。', ref: '18s1-sofa', build: function () { var g = sofaLobe(3.3, 0xe9e1d2, 0x8fa08a); g.scale.z = 1.16; return exact(g, 1, 0.73 / 0.725, 1.2 / 1.131); } },
     'sofa-lobe-23': { name: '双瓣圈绒沙发', cat: '沙发', w: 3.35, d: 1.02, size: S(3350, 1020, 700), desc: '23 户型方案二。双瓣圆弧，奶白圈绒。', ref: '23s2-sofa', build: function () { return exact(sofaLobe(3.35, 0xd6d3cd), 1, 0.70 / 0.725, 1.02 / 0.977); } },
     'sofa-tuft-23': { name: '拉扣模块沙发（带贵妃位）', cat: '沙发', w: 3.2, d: 1.4, col: [[0, 0, 3.2, 1.02], [-1.2, 0.7, 0.8, 0.4]], size: S(3200, 1400, 730), desc: '23 户型方案一。方块拉扣软包，一端带贵妃位，燕麦色。', ref: '23s1-sofa', build: function () { return exact(sofaTuft(), 3.2 / 3.21, 0.73 / 0.758, 1.4 / 1.405); } },
@@ -1424,9 +1424,12 @@
     'deco-pampas': { name: '蒲苇落地瓶', cat: '单椅与配件', w: 0.45, d: 0.45, size: '约 高 1600 mm', desc: '落地陶瓶里插一把蒲苇。', build: pampas },
     'olive': { name: '橄榄树盆栽', cat: '单椅与配件', w: 0.5, d: 0.5, size: '约 高 1900 mm', desc: '洞石盆橄榄树。', ref: '18-sofa1', build: olive },
     'shelf-tree': { name: '通顶旋转书架', cat: '单椅与配件', w: 0.5, d: 0.5, size: '约 Ø500 × 2730 mm（顶到天花）', desc: '书房窗边的胡桃旋转书架，立柱从地面顶到天花。', ref: '23-desk1', build: shelfTree },
-    'rug-rect': { name: '米色地毯 3.4 × 2.3', cat: '单椅与配件', w: 3.4, d: 2.3, flat: 1, size: '3400 × 2300 mm', desc: '客厅手工簇绒地毯，素色细织纹。', build: function () { return rug(3.4, 2.3, 0xd8c5a8, false, 'plain'); } },
+    'rug-rect': { name: '米色地毯 3.4 × 2.4', cat: '单椅与配件', w: 3.4, d: 2.4, flat: 1, size: '3400 × 2400 mm', desc: '客厅手工簇绒地毯，素色细织纹。', build: function () { return rug(3.4, 2.4, 0xd8c5a8, false, 'plain'); } },
+    'rug-liv-23': { name: '灰米地毯 3.2 × 2.4', cat: '单椅与配件', w: 3.2, d: 2.4, flat: 1, size: '3200 × 2400 mm', desc: '客厅地毯，素色细织纹。', build: function () { return rug(3.2, 2.4, 0xc6baa8, false, 'plain'); } },
+    'rug-bed-23': { name: '灰米地毯 3.4 × 2.4', cat: '单椅与配件', w: 3.4, d: 2.4, flat: 1, size: '3400 × 2400 mm', desc: '卧室地毯，素色细织纹。', build: function () { return rug(3.4, 2.4, 0xc6baa8, false, 'plain'); } },
+    'rug-bed-18': { name: '灰米地毯 3.0 × 2.0', cat: '单椅与配件', w: 3.0, d: 2.0, flat: 1, size: '3000 × 2000 mm', desc: '卧室地毯，素色细织纹。', build: function () { return rug(3.0, 2.0, 0xc6baa8, false, 'plain'); } },
     'rug-large': { name: '灰米地毯 3.6 × 3.0', cat: '单椅与配件', w: 3.6, d: 3.0, flat: 1, size: '3600 × 3000 mm', desc: '大户型客厅、卧室地毯，素色细织纹。', build: function () { return rug(3.6, 3.0, 0xc6baa8, false, 'plain'); } },
-    'rug-round': { name: '圆形地毯 Ø2.4', cat: '单椅与配件', w: 2.4, d: 2.4, flat: 1, size: 'Ø2400 mm', desc: '书房圆毯，素色细织纹。', build: function () { return rug(2.4, 2.4, 0xd2c5ae, true, 'plain'); } },
+    'rug-round': { name: '圆形地毯 Ø2.0', cat: '单椅与配件', w: 2.0, d: 2.0, flat: 1, size: 'Ø2000 mm', desc: '书房圆毯，素色细织纹。', build: function () { return rug(2.0, 2.0, 0xd2c5ae, true, 'plain'); } },
     'tv-54': { name: '壁挂电视', cat: '固定', w: 1.2, d: 0.05, wall: 1, fixed: 1, size: '效果图标注 54 英寸', desc: '壁挂电视，可以开关。', ref: '18-tv1', build: function () { return tv(54); } },
     'tv-75': { name: '壁挂电视', cat: '固定', w: 1.66, d: 0.05, wall: 1, fixed: 1, size: '约 75 英寸', desc: '壁挂电视，可以开关。', ref: '23s1-tv', build: function () { return tv(75); } },
     'art-water': { name: '水景油画', cat: '固定', w: 1.8, d: 0.05, wall: 1, fixed: 1, size: '约 1800 × 900 mm', desc: '沙发背景墙挂画（示意色块，不是原画）。', build: function () { return art('water', 1.8, 0.9, 1.75); } },

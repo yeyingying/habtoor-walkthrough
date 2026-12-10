@@ -341,7 +341,7 @@
   const player = { x: 0, z: 0, yaw: 0, state: 'walk', seatY: 0, phase: 0, moving: 0, on: null };
   let selected = null, near = null, placing = null, panelMode = null;
   const keys = {}; const joy = { x: 0, y: 0 };
-  const LS = 'hbt-walk-v16-';
+  const LS = 'hbt-walk-v17-';
   const store = { get(k) { try { return JSON.parse(localStorage.getItem(LS + k)); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(LS + k, JSON.stringify(v)); } catch (e) { } }, del(k) { try { localStorage.removeItem(LS + k); } catch (e) { } } };
 
   // ---------- 小工具 ----------
@@ -522,7 +522,7 @@
       B(len, H - 2.4, 0.14, len / 2, 2.4 + (H - 2.4) / 2, WM.wall); B(len, 0.06, 0.1, len / 2, 2.37, WM.frame);
       if (s.door) { const d0 = s.door[0] * len, d1 = s.door[1] * len, dw = d1 - d0, lf = new T.Group(); lf.position.set(d0, 0, 0); lf.rotation.y = -1.35; const fr = (w, h, x, y) => lf.add(mesh(new T.BoxGeometry(w, h, 0.05), WM.frame, x, y, 0, false)); fr(dw, 0.07, dw / 2, 2.3); fr(dw, 0.07, dw / 2, 0.035); fr(0.07, 2.33, 0.035, 1.17); fr(0.07, 2.33, dw - 0.035, 1.17); const gl = mesh(new T.BoxGeometry(dw - 0.14, 2.2, 0.02), WM.glass, dw / 2, 1.17, 0, false); gl.renderOrder = 2; noAO.push(gl); lf.add(gl); g.add(lf); } });
     (unit.rails || []).forEach(r => { const g = lineGroup(r[0], r[1]), len = g.userData.len, pane = mesh(new T.BoxGeometry(len, 1.1, 0.02), WM.glass, len / 2, 0.55, 0, false); pane.renderOrder = 2; noAO.push(pane); g.add(pane); g.add(mesh(new T.BoxGeometry(len, 0.035, 0.06), WM.railM, len / 2, 1.115, 0, false)); });
-    sliders = []; if (unit.slider) addSlider(unit.slider, H); (unit.sliders || []).forEach(sl => addSlider(sl, H));
+    sliders = []; if (unit.slider) addSlider(unit.slider, H); (unit.sliders || []).forEach(sl => addSlider(sl, H)); (unit.swings || []).forEach(sw => addSwing(sw, H));
     if (unit.balcony) {
       const b = unit.balcony, mk = (h, y, mat, open, side) => { const m = new T.Mesh(new T.CylinderGeometry(1, 1, h, 48, 1, !!open, -PI / 2, PI), mat); m.scale.set(b.rx, 1, b.rz); m.position.set(b.cx, y, b.z); m.receiveShadow = true; if (side) m.material = Object.assign(mat.clone(), { side: T.DoubleSide }); return m; };
       { const dk = mk(0.1, -0.07, WM.deck); dk.userData.floor = true; unitG.add(dk); } const bc = mk(0.2, H + 0.1, WM.ceil); ceilG.add(bc); ceilMeshes.push(bc); noAO.push(bc); unitG.add(mk(1.1, 0.55, WM.glass, true, true)); unitG.add(mk(0.035, 1.115, WM.railM, true, true));
@@ -622,6 +622,19 @@
     unitG.add(reg(ax ? boxAt(fx - 0.07, a0, fx + 0.07, a1, 2.4, H - 2.4, WM.wall) : boxAt(a0, fx - 0.07, a1, fx + 0.07, 2.4, H - 2.4, WM.wall), 2.4, H - 2.4, ds)); occluders.push(pane);
     sliders.push({ pane, ax, fx, p0: mid, p1: mid - w + 0.08, t: 0, cx: ds.cx, cz: ds.cz });
   }
+  function addSwing(s, H) { // 平开玻璃门：走近自动打开。s.x 有值时门面沿 z 方向；hinge 0 / 1 = 合页在小坐标 / 大坐标一端；out = 开向（沿门面法线 +1 / -1）
+    const ax = s.x != null, a0 = ax ? s.z0 : s.x0, a1 = ax ? s.z1 : s.x1, w = a1 - a0, mid = (a0 + a1) / 2, fx = ax ? s.x : s.z, dir = s.hinge ? -1 : 1, J = 0.05, lw = w - 2 * J, hp = (s.hinge ? a1 : a0) + dir * J;
+    const ds = { cx: ax ? fx : mid, cz: ax ? mid : fx, along: ax ? 'z' : 'x' }, fb = (p0, p1, y0, h) => { const m = ax ? boxAt(fx - 0.05, p0, fx + 0.05, p1, y0, h, WM.frame, false) : boxAt(p0, fx - 0.05, p1, fx + 0.05, y0, h, WM.frame, false); unitG.add(reg(m, y0, h, ds)); };
+    fb(a0, a0 + J, 0, 2.4); fb(a1 - J, a1, 0, 2.4); fb(a0, a1, 2.34, 0.06); fb(a0, a1, 0, 0.025); // 门框：两根边梃、上槛、门槛
+    unitG.add(reg(ax ? boxAt(fx - 0.07, a0, fx + 0.07, a1, 2.4, H - 2.4, WM.wall) : boxAt(a0, fx - 0.07, a1, fx + 0.07, 2.4, H - 2.4, WM.wall), 2.4, H - 2.4, ds));
+    const pv = new T.Group(), base = ax ? -dir * PI / 2 : (dir > 0 ? 0 : PI), end = ax ? (s.out > 0 ? 0 : PI) : -s.out * PI / 2; let dl = end - base; while (dl > PI) dl -= 2 * PI; while (dl < -PI) dl += 2 * PI;
+    pv.position.set(ax ? fx : hp, 0, ax ? hp : fx); pv.rotation.y = base;
+    const lf = (bw, bh, x, y) => pv.add(mesh(new T.BoxGeometry(bw, bh, 0.045), WM.frame, x, y, 0, false));
+    lf(0.07, 2.29, 0.035, 1.185); lf(0.07, 2.29, lw - 0.035, 1.185); lf(lw - 0.14, 0.07, lw / 2, 2.295); lf(lw - 0.14, 0.1, lw / 2, 0.09);
+    const gl = mesh(new T.BoxGeometry(lw - 0.14, 2.12, 0.02), WM.glass, lw / 2, 1.2, 0, false); gl.userData.glass = true; gl.renderOrder = 2; noAO.push(gl); pv.add(gl);
+    [-1, 1].forEach(k => { pv.add(mesh(new T.BoxGeometry(0.03, 0.16, 0.012), WM.handle, lw - 0.035, 1.04, k * 0.029, false)); pv.add(mesh(new T.BoxGeometry(0.13, 0.02, 0.02), WM.handle, lw - 0.085, 1.06, k * 0.05, false)); }); // 执手在开启边
+    unitG.add(reg(pv, 0, 2.4, ds, { base: true })); autoDoors.push({ pv, base, ang: dl * 0.94, x: ds.cx, z: ds.cz, r: 1.5, t: 0 });
+  }
   // 地砖倒影：把场景镜像渲染一遍，按视角强弱叠在地砖上（手机上不开）
   let refl = null;
   function addReflector() {
@@ -712,9 +725,10 @@
     { const fx = tapFx([tapStream(unitG, tx0 - td[0] * 0.185, y + 0.232, y + 0.006, tz0 - td[1] * 0.185)], '厨房水槽'); fixtures.push({ x: k.sink[0] - td[0] * 0.75, z: k.sink[1] - td[1] * 0.75, r: 0.6, tx: k.sink[0], tz: k.sink[1], act: fx.act, label: fx.label }); }
     if (k.hood) { a(k.hood[0] - 0.3, k.hood[1] - 0.2, k.hood[0] + 0.3, k.hood[1] + 0.16, 1.44, 0.06, WM.steel); a(k.hood[0] - 0.26, k.hood[1] - 0.14, k.hood[0] + 0.26, k.hood[1] + 0.12, 1.436, 0.004, WM.steelD); }
   }
+  function slotPos(s, type) { return (s.by && s.by[type]) || s.pos; } // 同一个位置上的几款长短不同时，可以各给一个摆位
   function defaults(u, scheme) {
     const out = [];
-    Object.keys(u.slots).forEach(k => { const s = u.slots[k], t = s.options[Math.min(scheme, s.options.length - 1)]; out.push({ type: t, x: s.pos[0], z: s.pos[1], rot: s.pos[2], slot: k }); });
+    Object.keys(u.slots).forEach(k => { const s = u.slots[k], t = s.options[Math.min(scheme, s.options.length - 1)], p = slotPos(s, t); out.push({ type: t, x: p[0], z: p[1], rot: p[2], slot: k }); });
     u.extras.forEach(e => out.push(e.on ? { type: e.type, x: e.x, z: e.z, rot: e.rot, on: 1 } : { type: e.type, x: e.x, z: e.z, rot: e.rot }));
     return out;
   }
@@ -1254,8 +1268,9 @@
   function slotItem(k) { return items.find(i => i.def.slot === k); }
   function swapSlot(k, type) {
     const s = unit.slots[k], cur = slotItem(k); let def;
-    if (cur) { if (cur.def.type === type && !custom(cur.def)) return cur; def = { type, x: cur.def.x, z: cur.def.z, rot: cur.def.rot, slot: k }; removeItem(cur); }
-    else def = { type, x: s.pos[0], z: s.pos[1], rot: s.pos[2], slot: k };
+    if (cur) { if (cur.def.type === type && !custom(cur.def)) return cur; const p0 = slotPos(s, cur.def.base || cur.def.type), p1 = slotPos(s, type), home = Math.abs(cur.def.x - p0[0]) + Math.abs(cur.def.z - p0[1]) < 0.01; // 没被挪动过的，换款时落到新款自己的摆位
+      def = { type, x: home ? p1[0] : cur.def.x, z: home ? p1[1] : cur.def.z, rot: cur.def.rot, slot: k }; removeItem(cur); }
+    else { const p = slotPos(s, type); def = { type, x: p[0], z: p[1], rot: p[2], slot: k }; }
     const it = addItem(def); save(); syncScheme(); collide(); return it;
   }
   function replaceItem(it, type) { const def = { type, x: it.def.x, z: it.def.z, rot: it.def.rot }; if (it.def.slot) def.slot = it.def.slot; removeItem(it); const n = addItem(def); save(); syncScheme(); collide(); return n; }
@@ -1604,7 +1619,7 @@
     const k = reduced ? 1 : Math.min(1, dt * 6);
     items.forEach(it => { if (!it.parts.doors || !it.parts.doors.length) return; const tgt = it.open ? 1 : 0; if (Math.abs(it.t - tgt) < 0.001) return; it.t += (tgt - it.t) * k; it.parts.doors.forEach(d => { d.pivot.rotation[d.axis] = d.open * it.t; }); });
     sliders.forEach(sd => { const tg = Math.hypot(player.x - sd.cx, player.z - sd.cz) < 1.6 ? 1 : 0; if (Math.abs(sd.t - tg) < 0.001) return; sd.t += (tg - sd.t) * k; const p = sd.p0 + (sd.p1 - sd.p0) * sd.t, off = 0.06 * Math.min(1, sd.t * 4); if (sd.ax) { sd.pane.position.z = p; sd.pane.position.x = sd.fx + off; } else { sd.pane.position.x = p; sd.pane.position.z = sd.fx + off; } });
-    autoDoors.forEach(a => { const tg = Math.hypot(player.x - a.x, player.z - a.z) < 1.3 ? 1 : 0; if (a.t !== tg) { a.t += (tg - a.t) * Math.min(1, dt * 7); if (Math.abs(a.t - tg) < 0.01) a.t = tg; a.pv.rotation.y = a.base + a.ang * a.t; } });
+    autoDoors.forEach(a => { const tg = Math.hypot(player.x - a.x, player.z - a.z) < (a.r || 1.3) ? 1 : 0; if (a.t !== tg) { a.t += (tg - a.t) * Math.min(1, dt * 7); if (Math.abs(a.t - tg) < 0.01) a.t = tg; a.pv.rotation.y = a.base + a.ang * a.t; } });
     for (let i = 0; i < waters.length; i++) waters[i].update(dt);
     poseFigure(dt); findNear(); updateRing(); updateCamera(dt); updateCut(dt); if (dockOn && dockSel !== selected) { if (selected && !selected.cat.fixed && CATS.indexOf(selected.cat.cat) >= 0) dockCat = selected.cat.cat; renderDock(); }
     // 影子：屋里的东西基本不动，不必每帧重画两张大阴影图。摆放和俯视、跟随视角里人物在走时每帧画；其余每 8 帧画一次
