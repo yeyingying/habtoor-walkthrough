@@ -341,7 +341,7 @@
   const player = { x: 0, z: 0, yaw: 0, state: 'walk', seatY: 0, phase: 0, moving: 0, on: null };
   let selected = null, near = null, placing = null, panelMode = null;
   const keys = {}; const joy = { x: 0, y: 0 };
-  const LS = 'hbt-walk-v17-';
+  const LS = 'hbt-walk-v18-';
   const store = { get(k) { try { return JSON.parse(localStorage.getItem(LS + k)); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(LS + k, JSON.stringify(v)); } catch (e) { } }, del(k) { try { localStorage.removeItem(LS + k); } catch (e) { } } };
 
   // ---------- 小工具 ----------

@@ -1386,8 +1386,8 @@
   var C = {
     'sofa-arc-18': { name: '圆肩直排沙发', cat: '沙发', w: 3.35, d: 1.02, size: S(3350, 1020, 700), desc: '18 户型方案三。直排，圆肩扶手和靠背连成一圈，通长圆胖坐垫，米灰粗纺面料。', ref: '18s3-sofa', build: function () { return sofaArc(); } },
     'sofa-lobe-18': { name: '双瓣圆扶手沙发', cat: '沙发', w: 3.3, d: 1.2, size: S(3300, 1200, 730), desc: '18 户型方案一。双瓣座面，两端大圆扶手，奶白圈绒，配灰绿靠包。', ref: '18s1-sofa', build: function () { var g = sofaLobe(3.3, 0xe9e1d2, 0x8fa08a); g.scale.z = 1.16; return exact(g, 1, 0.73 / 0.725, 1.2 / 1.131); } },
-    'sofa-lobe-23': { name: '双瓣圈绒沙发', cat: '沙发', w: 3.35, d: 1.02, size: S(3350, 1020, 700), desc: '23 户型方案二。双瓣圆弧，奶白圈绒。', ref: '23s2-sofa', build: function () { return exact(sofaLobe(3.35, 0xd6d3cd), 1, 0.70 / 0.725, 1.02 / 0.977); } },
-    'sofa-tuft-23': { name: '拉扣模块沙发（带贵妃位）', cat: '沙发', w: 3.2, d: 1.4, col: [[0, 0, 3.2, 1.02], [-1.2, 0.7, 0.8, 0.4]], size: S(3200, 1400, 730), desc: '23 户型方案一。方块拉扣软包，一端带贵妃位，燕麦色。', ref: '23s1-sofa', build: function () { return exact(sofaTuft(), 3.2 / 3.21, 0.73 / 0.758, 1.4 / 1.405); } },
+    'sofa-lobe-23': { name: '双瓣圈绒沙发', cat: '沙发', w: 3.0, d: 1.02, size: S(3000, 1020, 700), desc: '23 户型方案二。双瓣圆弧，奶白圈绒。', ref: '23s2-sofa', build: function () { return exact(sofaLobe(3.0, 0xd6d3cd), 1, 0.70 / 0.725, 1.02 / 0.977); } }, // 长度按尺寸文档改到 3000（报价单原 3350）：门框到凸墙垛前沿只有约 3470
+    'sofa-tuft-23': { name: '拉扣模块沙发（带贵妃位）', cat: '沙发', w: 3.0, d: 1.4, col: [[0, 0, 3.0, 1.02], [-1.125, 0.7, 0.75, 0.4]], size: S(3000, 1400, 730), desc: '23 户型方案一。方块拉扣软包，一端带贵妃位，燕麦色。', ref: '23s1-sofa', build: function () { return exact(sofaTuft(), 3.0 / 3.21, 0.73 / 0.758, 1.4 / 1.405); } }, // 长度按尺寸文档改到 3000（报价单原 3200）
     'sofa-track-18': { name: '直排三人位沙发', cat: '沙发', w: 3.3, d: 1.02, size: S(3300, 1020, 700), desc: '18 户型方案二。方扶手直排，米灰肌理面料，四只松软靠包。', ref: '18s2-sofa', build: sofaTrack },
     'ct-round-trav': { name: '洞石圆茶几', cat: '茶几', w: 0.9, d: 0.9, size: 'Ø900 × 380 mm', desc: '18 户型方案一。洞石圆台面，三只竖纹圆柱木脚。', ref: '18s1-sofa', build: ctRoundTrav },
     'ct-nest': { name: '大小石几一组', cat: '茶几', w: 1.25, d: 0.95, size: '大 900 × 720 mm，小 620 × 500 mm', desc: '18 户型方案三。米白石纹矮几，配一只高一截的黑色石纹小几。', ref: '18s3-sofa', build: ctNest },
