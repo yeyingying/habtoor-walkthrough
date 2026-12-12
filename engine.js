@@ -792,7 +792,7 @@
     const g = c.build(); if (def.chair && c0.cat === '餐桌椅') swapChairs(g, def.chair); crisp(g);
     const B = def.base && def.base !== def.type && CAT[def.base], sEx = B && c0.swap ? exactScale(g, c0, B) : null;
     g.position.set(def.x, 0, def.z); g.rotation.y = def.rot || 0; unitG.add(g);
-    if (B) { const s = sEx || fitScale(c0, B); g.scale.set(s[0], s[1], s[2]); c = Object.create(c0); c.w = c0.w * s[0]; c.d = c0.d * s[2]; if (c0.col) c.col = c0.col.map(q => [q[0] * s[0], q[1] * s[2], q[2] * s[0], q[3] * s[2]]); c.size = B.size; }
+    if (B) { const s = sEx || fitScale(c0, B); g.scale.set(s[0], s[1], s[2]); c = Object.create(c0); c.w = c0.w * s[0]; c.d = c0.d * s[2]; if (c0.col) c.col = c0.col.map(q => [q[0] * s[0], q[1] * s[2], q[2] * s[0], q[3] * s[2]]); c.size = B.size; const bd = dims3(B); if (sEx && c0.cat === '沙发' && B.col && bd) c.size = '约 ' + Math.round(B.col[0][2] * 1000) + ' × ' + Math.round(B.col[0][3] * 1000) + ' × ' + Math.round(bd[2] * 1000) + ' mm'; } // 原款带贵妃位、换成直排款时：尺寸写主体那一段，不写含贵妃位的深度
     if (def.chair && c0.cat === '餐桌椅') { const nm = CHAIRS.find(x => x[0] === def.chair); if (nm) { if (c === c0) c = Object.create(c0); c.name = c0.name.split(' + 4')[0] + ' + 4 把' + nm[1]; } }
     const it = { def, cat: c, g, parts: g.userData.parts || { seats: [], doors: [], lights: [] }, open: false, lit: false, tvOn: false, t: 0 };
     if (def.on && it.parts.screen) { it.tvOn = true; it.parts.screen.mesh.material = it.parts.screen.on; }
