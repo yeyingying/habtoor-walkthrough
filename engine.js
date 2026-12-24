@@ -109,11 +109,12 @@
       'for (int i = 0; i < 10; i++) { vec3 gd = vec3(uWin[i].x, 1.3, uWin[i].y) - vGiP; float g2 = dot(gd, gd); giS += uWin[i].z * clamp(dot(giN, gd) * inversesqrt(g2 + 0.0001) * 0.6 + 0.4, 0.0, 1.0) / (1.0 + g2 / 6.0); }',
       'reflectedLight.indirectDiffuse *= (uGi.x + uGi.y * min(giS, 1.4)) * (1.0 + uGi.z * max(-giN.y, 0.0));',
       '#include <aomap_fragment>'].join('\n')); }; return m; };
+  const imgFl = (u, old) => { if (!BK.ok) return old; const t = new T.Texture(); t.wrapS = t.wrapT = T.RepeatWrapping; t.encoding = T.sRGBEncoding; t.anisotropy = 16; t.image = old.image; t.needsUpdate = true; const im = new Image(); im.onload = () => { t.image = im; t.needsUpdate = true; }; im.src = u; return t; }; // 地面用整张石材、木地板贴图；图没到之前先垫旧的
   const WM = {
     wall: std({ color: 0xf4f1ec, roughness: 0.93, bumpMap: MAT.noise(), bumpScale: 0.0005 }), cab: std({ color: 0xcbc3b9, roughness: 0.14, envMapIntensity: 1.25 }), cabw: std({ color: 0xcbc3b9, roughness: 0.14, envMapIntensity: 1.25 }),
-    stone: std({ color: 0xf5f4f0, roughness: 0.2 }), skirt: std({ color: 0x9a9084, roughness: 0.42 }), mat: std({ color: 0x8c8274, roughness: 0.95 }), plate: std({ color: 0x7d6349, roughness: 0.34, metalness: 0.85 }), plateD: std({ color: 0x5a4733, roughness: 0.3, metalness: 0.85 }), frost: new T.MeshStandardMaterial({ color: 0xf2f6f6, transparent: true, opacity: 0.62, roughness: 0.55, depthWrite: false }), bathf: std({ map: bathT, roughness: 0.6 }), btile: std({ map: btileT, color: 0xe9ecee, roughness: 0.34, envMapIntensity: 0.9 }), wood: std({ map: woodT, roughness: 0.55 }), appl: std({ color: 0x2a2725, roughness: 0.35, metalness: 0.4 }), ceil: std({ color: 0xf7f2ea, roughness: 0.95, emissive: 0xf3e6d2, emissiveIntensity: 0.16 }),
+    stone: std({ color: 0xf5f4f0, roughness: 0.2 }), skirt: std({ color: 0x9a9084, roughness: 0.42 }), mat: std({ color: 0x8c8274, roughness: 0.95 }), plate: std({ color: 0x7d6349, roughness: 0.34, metalness: 0.85 }), plateD: std({ color: 0x5a4733, roughness: 0.3, metalness: 0.85 }), frost: new T.MeshStandardMaterial({ color: 0xf2f6f6, transparent: true, opacity: 0.62, roughness: 0.55, depthWrite: false }), bathf: std({ map: bathT, roughness: 0.6 }), btile: std({ map: btileT, color: 0xe9ecee, roughness: 0.34, envMapIntensity: 0.9 }), wood: std({ map: imgFl('tex/floor-oak.jpg', woodT), roughness: 0.5 }), appl: std({ color: 0x2a2725, roughness: 0.35, metalness: 0.4 }), ceil: std({ color: 0xf7f2ea, roughness: 0.95, emissive: 0xf3e6d2, emissiveIntensity: 0.16 }),
     frame: std({ color: 0xf2efe9, roughness: 0.45, metalness: 0.08 }), railM: std({ color: 0xc9ccce, roughness: 0.3, metalness: 0.9 }), door: oakG, doorE: oakG,
-    tile: std({ map: travT, color: 0xb9ab99, roughness: 0.12, envMapIntensity: 0.55 }), // 实景和效果图的地面是暖米色抛光砖，不是发白的
+    tile: std({ map: imgFl('tex/floor-stone.jpg', travT), color: 0xdcd2c6, roughness: 0.12, envMapIntensity: 0.6 }), // 实景和效果图的地面是暖米色抛光砖，不是发白的
     deck: std({ map: deckT, roughness: 0.85 }),
     glass: std({ color: 0xd5e6ee, transparent: true, opacity: 0.13, roughness: 0.05, depthWrite: false, envMapIntensity: 1.6 }),
     handle: std({ color: 0xb9a47f, roughness: 0.3, metalness: 1 }),
@@ -575,7 +576,7 @@
     const d = sunDirFor(dayV);
     sun.target.position.set(unit.center[0], 0, unit.center[1]); sun.position.copy(sun.target.position).addScaledVector(d, 40);
     skyU.sunDir.value.copy(d); CITY.face(unit.cityRot); CITY.group.position.y = unit.cityY || 0; // 楼层不同，窗外地面的高度也不同
-    addReflector(); addShafts(d, H); setDaylight(dayV); crisp(scene); // 这三句之前被上面那句注释吞掉了：地面倒影、窗边光束、换户型后重设日光都没生效
+    addReflector(); if (!BK.ok) addShafts(d, H); setDaylight(dayV); crisp(scene); // 这三句之前被上面那句注释吞掉了：地面倒影、窗边光束、换户型后重设日光都没生效
     topL.target.position.set(unit.center[0], 0, unit.center[1]); topL.position.set(unit.center[0] + 0.02, H - 0.12, unit.center[1] + 0.02);
     if (BK.ok) { let wi = 0; unitG.traverse(o => { if (!o.isMesh || o.geometry.type !== 'BoxGeometry' || (o.material !== WM.wall && o.material !== WM.ceil && o.material !== WM.skirt)) return; const p = o.geometry.parameters, k = 0.0004 * (1 + wi++ % 4) * (o.material === WM.skirt ? 0.5 : 1); if (p.width > 0.05 && p.depth > 0.05) o.scale.set(1 - k / p.width, 1, 1 - k / p.depth); }); } // 墙块互相搭接处的面是重合的，各让开零点几毫米，免得两张光照贴图打架
     packShell(); bakeShell = BK.ok ? BK.prep(BK.collect(unitG, true, o => o === labelG || o === gridG || o === tableG || (o.isMesh && o.material === WM.slab)), 0.1851) : [];
@@ -1504,10 +1505,10 @@
       '  vec2 px = 1.0 / res; vec4 c = texture2D(tDiffuse, vUv);',
       '  vec3 n = (texture2D(tDiffuse, vUv + vec2(px.x, 0.0)).rgb + texture2D(tDiffuse, vUv - vec2(px.x, 0.0)).rgb + texture2D(tDiffuse, vUv + vec2(0.0, px.y)).rgb + texture2D(tDiffuse, vUv - vec2(0.0, px.y)).rgb) * 0.25;',
       '  vec3 col = clamp(c.rgb + (c.rgb - n) * sharp, 0.0, 1.0);',
-      '  col = mix(col, col * col * (3.0 - 2.0 * col), ' + (BK.ok ? '0.20' : '0.26') + ');',
+      '  col = mix(col, col * col * (3.0 - 2.0 * col), ' + (BK.ok ? '0.42' : '0.26') + ');',
       '  float l = dot(col, vec3(0.2126, 0.7152, 0.0722));',
       '  col += vec3(0.012, 0.005, -0.010) * smoothstep(0.5, 1.0, l) + vec3(-0.006, 0.0, 0.010) * (1.0 - smoothstep(0.0, 0.4, l));',
-      '  col = mix(vec3(l), col, ' + (BK.ok ? '0.90' : '1.05') + ');',
+      '  col = mix(vec3(l), col, ' + (BK.ok ? '0.92' : '1.05') + ');',
       '  col *= ' + (BK.ok ? 'vec3(1.0)' : 'vec3(1.02, 0.995, 0.978)') + ';',
       '  vec2 d = vUv - 0.5; col *= mix(0.93, 1.0, smoothstep(0.80, 0.18, dot(d, d) * 1.9));',
       '  col += (h(vUv * res + time * 61.0) - 0.5) * 0.014;',
@@ -1517,13 +1518,27 @@
   const grades = [], mkGrade = () => { const g = new T.ShaderPass(GradeShader); grades.push(g); return g; };
   // 环境光遮蔽那一遍用的是覆盖材质：玻璃、天花、带蒙皮的人物不参与
   const aoWrap = s => { const ro = s.renderOverride.bind(s); s.renderOverride = function (a, b, c, d, e) { const vis = noAO.map(m => m.visible), am = avatar.mesh, av = am && am.visible; noAO.forEach(m => { m.visible = false; }); if (am) am.visible = false; labelG.visible = false; ro(a, b, c, d, e); noAO.forEach((m, i) => { m.visible = vis[i]; }); if (am) am.visible = av; labelG.visible = view === 'build'; }; };
+  // 接触阴影：书压在桌面上、花瓶底、椅脚、靠垫缝这些几厘米内的暗部。烘焙的光照网格有 5～7 厘米，细处由这一遍补上
+  const contactAO = (p, far) => { const m = p.ssaoMaterial, s = m.fragmentShader, i = s.indexOf('void main()'); if (i < 0) return;
+    m.fragmentShader = s.slice(0, i) + `float ign(vec2 q) { return fract(52.9829189 * fract(dot(q, vec2(0.06711056, 0.00583715)))); }
+void main() {
+  float dp = getDepth(vUv); if (dp > 0.99999) { gl_FragColor = vec4(1.0); return; }
+  float z = getViewZ(dp); if (z < -14.0) { gl_FragColor = vec4(1.0); return; }
+  vec3 P = getViewPosition(vUv, dp, z), N = normalize(getViewNormal(vUv)); float fw = 1.0 - smoothstep(9.0, 14.0, -z);
+  { vec2 px = 1.5 / resolution; vec3 a1 = normalize(getViewNormal(vUv + vec2(px.x, 0.0))), a2 = normalize(getViewNormal(vUv - vec2(px.x, 0.0))); if (dot(a1, a2) > 0.97 && dot(N, a1) < 0.9) N = a1; a1 = normalize(getViewNormal(vUv + vec2(0.0, px.y))); a2 = normalize(getViewNormal(vUv - vec2(0.0, px.y))); if (dot(a1, a2) > 0.97 && dot(N, a1) < 0.9) N = a1; } // 两块墙接缝处露出的半毫米侧边不算
+  vec2 pr = vec2(cameraProjectionMatrix[0][0], cameraProjectionMatrix[1][1]) * 0.5 / -z; float a0 = ign(gl_FragCoord.xy) * 6.2831853, sA = 0.0, sB = 0.0;
+  for (int i = 0; i < 14; i++) { float f = (float(i) + 0.5) / 14.0, r = 0.004 + 0.24 * f * f, a = a0 + float(i) * 2.3999632; vec2 u = vUv + vec2(cos(a), sin(a)) * r * pr; if (u.x < 0.0 || u.y < 0.0 || u.x > 1.0 || u.y > 1.0) continue;
+    float d2 = getDepth(u); vec3 v = getViewPosition(u, d2, getViewZ(d2)) - P; float vv = dot(v, v), vn = dot(v, N) - 0.0016 * -z, l = sqrt(vv) + 1e-4;
+    float k = max(vn / l, 0.0); sA += k * max(1.0 - vv / 0.0049, 0.0); sB += k * max(1.0 - vv / 0.0625, 0.0); }
+  float o = clamp(sA / 14.0 * 1.7 + sB / 14.0 * 0.75, 0.0, 0.85); gl_FragColor = vec4(vec3(1.0 - o * fw), 1.0);
+}`; if (far) m.fragmentShader = m.fragmentShader.replace('z < -14.0', 'z < -80.0').replace('smoothstep(9.0, 14.0, -z)', 'smoothstep(50.0, 80.0, -z)').replace('0.004 + 0.24 * f * f', '0.02 + 0.8 * f * f').replace('vv / 0.0049', 'vv / 0.09').replace('vv / 0.0625', 'vv / 0.70'); m.needsUpdate = true; };
   let composer = null, ssao = null, outline = null, fxaa = null;
   (function post() {
     try {
       if (coarse || !T.EffectComposer || !T.SSAOPass || !T.ShaderPass || !T.CopyShader) return;
       composer = new T.EffectComposer(renderer);
       ssao = new T.SSAOPass(scene, camera, 4, 4); ssao.kernelRadius = 0.26; ssao.minDistance = 0.00012; ssao.maxDistance = 0.0016; ssao.beautyRenderTarget.texture.encoding = T.sRGBEncoding;
-      aoWrap(ssao);
+      contactAO(ssao, true); aoWrap(ssao);
       composer.addPass(ssao);
       if (T.OutlinePass) { outline = new T.OutlinePass(new T.Vector2(4, 4), scene, camera); outline.edgeStrength = 3.2; outline.edgeGlow = 0.35; outline.edgeThickness = 1.4; outline.pulsePeriod = 0; outline.visibleEdgeColor.set(0xfff2d6); outline.hiddenEdgeColor.set(0x8a7a62); composer.addPass(outline); }
       if (T.FXAAShader) { fxaa = new T.ShaderPass(T.FXAAShader); composer.addPass(fxaa); }
@@ -1544,7 +1559,7 @@
       // 高画质：走动视角也加环境光遮蔽，墙角、家具底下、靠垫之间有接触阴影。机器带不动时自动退回上面那条
       if (T.SSAOPass) {
         walkHQ = new T.EffectComposer(renderer, mkRT(false)); const s2 = new T.SSAOPass(scene, camera, 4, 4); s2.kernelRadius = 0.2; s2.minDistance = 0.00012; s2.maxDistance = 0.0014;
-        s2.ssaoMaterial.fragmentShader = s2.ssaoMaterial.fragmentShader.replace('vec3( 1.0 - occlusion )', 'vec3( 1.0 - occlusion * 0.78 )'); s2.ssaoMaterial.needsUpdate = true;
+        contactAO(s2);
         if (msaa) { const old = s2.beautyRenderTarget, dt = old.depthTexture; old.depthTexture = null; old.dispose(); hqBeauty = s2.beautyRenderTarget = mkRT(true, { depthTexture: dt, depthBuffer: true }); hqChk = 3; }
         s2.beautyRenderTarget.texture.encoding = T.sRGBEncoding; aoWrap(s2);
         // 遮蔽那几张中间图用半幅分辨率算（高分屏）：省下来的显卡时间留给整幅画面的清晰度
@@ -1623,7 +1638,7 @@
     if ($('btnQ')) $('btnQ').addEventListener('click', () => setQ(qMode === 'auto' ? 'high' : qMode === 'high' ? 'fast' : 'auto')); }
   function frame(now) {
     bakeSync(); if (probeDirty && --probeDirty === 0) probeBake(); if (probes.length) { if (orbit()) { if (probeCur) { probeCur = null; scene.environment = env0; BK.uniforms.uBxP.value.w = 0; } } else probeAt(camera.position.x, camera.position.z); }
-    if (BK.on) { const ob = orbit() ? 0 : 1; if (BK.uniforms.uBk.value.x !== ob) BK.uniforms.uBk.value.x = ob; } // 俯瞰是掀了顶看的，室内烘焙光不适用，换回均匀的展示光
+    if (BK.on) { const ob = orbit() ? 0 : 1; if (BK.uniforms.uBk.value.x !== ob) { BK.uniforms.uBk.value.x = ob; setDaylight(dayV); } } // 俯瞰是掀了顶看的，室内烘焙光不适用，换回均匀的展示光
     const raw = (now - last) / 1000, dt = Math.min(0.05, raw); last = now; resize();
     // 自动保流畅，但清晰度优先：连续 90 帧平均不到约 34 帧/秒才动手，先把渲染分辨率降一小档（高分屏最低只降到 1.5 倍）；还不够关掉环境光遮蔽；跌到 22 帧/秒以下才继续降分辨率
     if (!orbit() && raw < 0.5 && !perf.lock) {
@@ -1692,9 +1707,9 @@
     sun.intensity = sm(0.04, 0.2, v) * (0.95 + 0.3 * v); sun.color.copy(sunWarm).lerp(sunNoon, sm(0.22, 0.9, v));
     { const gd = sm(0.1, 0.6, v); GI.uGi.value.set(1 - 0.2 * gd, 0.2 * gd, 0.3); }
     if (BK.on) { // 烘焙光照：日光随滑杆走色温和强弱，筒灯白天只留一点暖意、天黑后全开
-      GI.uGi.value.set(1, 0, 0); const dk = sm(0.02, 0.75, v), U = BK.uniforms; U.uBkDc.value.setRGB(0.10, 0.13, 0.24).lerp(new T.Color(1.12, 0.93, 0.74), sm(0.02, 0.34, v)).lerp(new T.Color(1, 1, 1), sm(0.34, 0.85, v)).multiplyScalar((0.1 + 0.9 * dk) * 2.1).multiply(BKWB);
-      const lk = 2.7 + 0.6 * (1 - sm(0.12, 0.6, v)); U.uBkLc.value.setRGB(lk, lk * 0.955, lk * 1.13); BK.exp = 1.02 - 0.1 * sm(0, 0.5, v); items.forEach(it => { const ls = it.parts && it.parts.lights; if (ls && !dark) ls.forEach(l => { l.glow.emissiveIntensity = 0.62; }); }); sun.intensity = sm(0.06, 0.45, v) * 2.1; }
-    hemi.intensity = BK.on ? 0.75 + 0.55 * sm(0, 0.65, v) : 0.07 + 0.37 * sm(0, 0.65, v); hemi.color.copy(hemiNight).lerp(hemiDay, sm(0.02, 0.3, v));
+      GI.uGi.value.set(1, 0, 0); const dk = sm(0.02, 0.75, v), U = BK.uniforms; U.uBkDc.value.setRGB(0.10, 0.13, 0.24).lerp(new T.Color(1.12, 0.93, 0.74), sm(0.02, 0.34, v)).lerp(new T.Color(1, 1, 1), sm(0.34, 0.85, v)).multiplyScalar((0.1 + 0.9 * dk) * 1.9).multiply(BKWB);
+      const lk = 3.4 - 0.1 * (1 - sm(0.12, 0.6, v)); U.uBkLc.value.setRGB(lk, lk * 0.955, lk * 1.13); BK.exp = 0.90 + 0.10 * sm(0, 0.45, v); items.forEach(it => { const ls = it.parts && it.parts.lights; if (ls && !dark) ls.forEach(l => { l.glow.emissiveIntensity = 1.5; }); }); sun.intensity = sm(0.06, 0.45, v) * 2.1; }
+    hemi.intensity = BK.on ? 0.14 + 1.16 * sm(0, 0.6, v) : 0.07 + 0.37 * sm(0, 0.65, v); if (BK.on && orbit()) { hemi.intensity = 0.85 + 0.3 * sm(0, 0.6, v); renderer.toneMappingExposure = 0.64; } hemi.color.copy(hemiNight).lerp(hemiDay, sm(0.02, 0.3, v));
     topL.intensity = BK.on ? 0 : 0.12 + 0.68 * sm(0, 0.55, v); renderer.toneMappingExposure = BK.on ? BK.exp * ((unit && unit.expoB) || 1) : (0.86 + 0.09 * (1 - sm(0, 0.25, v))) * ((unit && unit.expo) || 1); // 23 户型三面落地窗，白天进光多，单独压一点曝光
     shafts.forEach(m => { m.visible = v > 0.12; }); if (scene.fog) { scene.fog.color.copy(fogNight).lerp(fogDusk, sm(0.02, 0.25, v)).lerp(fogNoon, sm(0.38, 0.9, v)); } CITY.setDay(v);
     if (unitG) unitG.traverse(o => { if (o.isPointLight && o.distance === 9) o.intensity = dark ? 0.3 + (0.4 - v) * 0.9 : 0.12; });
