@@ -440,7 +440,7 @@
   function tv(inch) {
     var g = grp(), w = inch * 0.0254 * 0.8716, h = w * 9 / 16, y = 1.4 - h / 2;
     add(g, box(w + 0.02, h + 0.02, 0.035), M.plain(0x111111, 0.4), 0, y, 0.02);
-    var t = tvArt().clone(); t.needsUpdate = true; t.repeat.set(1, 1); t.wrapS = t.wrapT = T.ClampToEdgeWrapping;
+    var t = new T.TextureLoader().load('tex/tv-lake.jpg'); t.encoding = T.sRGBEncoding; t.wrapS = t.wrapT = T.ClampToEdgeWrapping; t.anisotropy = 8; // 效果图里电视上的那张湖面日落
     var scr = new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshStandardMaterial({ color: 0x0b0b0d, roughness: 0.15, metalness: 0.2 })); scr.position.set(0, y + h / 2 + 0.01, 0.039); g.add(scr);
     parts(g).screen = { mesh: scr, off: scr.material, on: new T.MeshBasicMaterial({ map: t }) };
     return g;

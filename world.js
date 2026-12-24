@@ -126,7 +126,7 @@
 
   var fract = function (x) { return x - Math.floor(x); }, coarse = function () { try { return matchMedia('(pointer: coarse)').matches; } catch (e) { return false; } };
   function facadeFS(sh, gi) { sh.fragmentShader = 'varying vec4 vFa; varying vec4 vFs; float fh(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); } float bx(float x, float a, float w) { float hw = w * 0.5 + 1e-4; return clamp((x - a) / hw * 0.5 + 0.5, 0.0, 1.0); }\n' + sh.fragmentShader.replace('#include <map_fragment>', `
-        { vec3 wall = diffuseColor.rgb; float g = float(GLS); wall *= mix(vec3(0.62, 0.55, 0.46), vec3(0.86, 0.78, 0.68), vFs.x);
+        { vec3 wall = mix(vec3(dot(diffuseColor.rgb, vec3(0.3, 0.55, 0.15))), diffuseColor.rgb, 0.55); float g = float(GLS); wall *= mix(vec3(0.62, 0.55, 0.46), vec3(0.86, 0.78, 0.68), vFs.x);
           if (vFa.z > 0.5) { float n = fh(floor(vFa.xy / 3.5) + vFs.xy * 91.0), e = fh(floor(vFa.xy / 7.0) + vFs.zw * 57.0); diffuseColor.rgb = mix(vec3(0.42, 0.39, 0.35), wall, 0.4) * (0.72 + 0.35 * n) * (e > 0.8 ? 0.62 : 1.0); }
           else { float bay = mix(2.8, 5.2, vFs.y), fl = 3.4; vec2 c = vec2(vFa.x / bay + 40.0, vFa.y / fl), f = fract(c), id = floor(c), w = fwidth(c);
             float hw = mix(mix(0.22, 0.44, vFs.z), 0.47, g), hh = mix(mix(0.20, 0.32, vFs.w), 0.43, g); if (vFs.w > 0.72 && g < 0.5) hw = 0.5;
@@ -227,13 +227,13 @@
     })();
 
     // 窗外按“室外曝光”压暗：屋里的曝光是按室内定的，直接照到阳光下的城市会整片发白、像积木；白天把城市整体压一档，晚上不动（灯光要亮）
-    var expU = { value: 1 };
+    var expU = { value: 1 }, snU = { value: new T.Vector4(0, 1, 0, 0) }, hzU = { value: new T.Vector4(0.62, 0.74, 0.92, 0.00024) }, HZN = [0.075, 0.066, 0.095, 0.00022], HZS = [0.62, 0.34, 0.22, 0.00024], HZD = [0.64, 0.75, 0.92, 0.00023];
     city.traverse(function (o) {
       var ms = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : [];
       ms.forEach(function (m) {
-        if (m.userData.cx) return; m.userData.cx = 1; var prev = m.onBeforeCompile, pk = m.customProgramCacheKey ? m.customProgramCacheKey() : '';
-        m.onBeforeCompile = function (sh, r) { if (prev) prev(sh, r); sh.uniforms.cityExp = expU; sh.vertexShader = 'varying float vCyD;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\nvCyD = length(mvPosition.xyz);');
-          sh.fragmentShader = 'uniform float cityExp; varying float vCyD;\n' + sh.fragmentShader.replace('#include <tonemapping_fragment>', 'float cyD = step(cityExp, 0.99), cyH = (1.0 - exp(-vCyD * 0.00036)) * 0.74 + 0.05; vec3 cyC = gl_FragColor.rgb; cyC = mix(cyC, vec3(dot(cyC, vec3(0.3, 0.55, 0.15))), 0.34 * cyD); cyC = mix(cyC, mix(cyC * 1.3, vec3(0.78, 0.83, 0.90), cyH), cyD); gl_FragColor.rgb = cyC * cityExp * mix(1.0, 1.12, cyD);\n#include <tonemapping_fragment>'); };
+        if (m.userData.cx) return; m.userData.cx = 1; m.fog = false; var prev = m.onBeforeCompile, pk = m.customProgramCacheKey ? m.customProgramCacheKey() : '';
+        m.onBeforeCompile = function (sh, r) { if (prev) prev(sh, r); sh.uniforms.cityExp = expU; sh.uniforms.cityHz = hzU; sh.uniforms.citySun = snU; sh.vertexShader = 'varying float vCyD; varying vec3 vCyP;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\nvCyD = length(mvPosition.xyz); vCyP = transpose(mat3(viewMatrix)) * mvPosition.xyz;');
+          sh.fragmentShader = 'uniform float cityExp; uniform vec4 cityHz; uniform vec4 citySun; varying float vCyD; varying vec3 vCyP;\n' + sh.fragmentShader.replace('#include <tonemapping_fragment>', 'vec3 cyC = gl_FragColor.rgb * cityExp; float cyL = dot(cyC, vec3(0.3, 0.55, 0.15)); cyC = max(mix(vec3(cyL), cyC, 1.12), 0.0); float cyH = 1.0 - exp(-vCyD * cityHz.w), cyS = pow(max(dot(normalize(vCyP), citySun.xyz), 0.0), 6.0) * citySun.w; gl_FragColor.rgb = mix(cyC, cityHz.rgb * (1.0 + vec3(1.5, 0.75, 0.25) * cyS), cyH * 0.93);\n#include <tonemapping_fragment>'); };
         m.customProgramCacheKey = function () { return 'cx|' + pk + '|' + (prev ? String(prev) : ''); };
       });
     });
@@ -241,7 +241,8 @@
       group: group,
       // 现场照片对出来的朝向：两个户型的大窗（游戏里的 +z）都朝西北看海，23 户型的阳台（-x）朝东北看 SZR
       face: function (extra) { city.rotation.y = Math.PI * 0.75 + (extra || 0); },
-      setDay: function (v) { var k = 1 - Math.max(0, Math.min(1, (v - 0.1) / 0.24)); k = k * k * (3 - 2 * k); night.forEach(function (p) { p[0].emissiveIntensity = k * p[1]; }); litBK.forEach(function (m) { m.emissiveIntensity = k * 0.55; }); var d = Math.max(0, Math.min(1, (v - 0.03) / 0.27)); d = d * d * (3 - 2 * d); ambU.value = 0.05 + 0.3 * d; expU.value = 1 - 0.46 * d; }
+      setSun: function (d, k) { snU.value.set(d.x, d.y, d.z, k); },
+      setDay: function (v) { var k = 1 - Math.max(0, Math.min(1, (v - 0.1) / 0.24)); k = k * k * (3 - 2 * k); night.forEach(function (p) { p[0].emissiveIntensity = k * p[1] * 4.5; }); litBK.forEach(function (m) { m.emissiveIntensity = k * 0.55; }); var d = Math.max(0, Math.min(1, (v - 0.03) / 0.27)); d = d * d * (3 - 2 * d); ambU.value = 0.03 + 0.24 * d; expU.value = 1 - 0.38 * d; var q = Math.max(0, Math.min(1, (v - 0.36) / 0.36)); q = q * q * (3 - 2 * q); hzU.value.set.apply(hzU.value, HZN.map(function (a, i) { var s = a + (HZS[i] - a) * d; return s + (HZD[i] - s) * q; })); }
     };
   }
   root.HBT_WORLD = { build: build };
