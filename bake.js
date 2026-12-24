@@ -14,13 +14,13 @@
     const P = T.MeshStandardMaterial.prototype;
     Object.defineProperty(P, 'onBeforeCompile', { configurable: true, get() { const s = this; if (!s._hbtW) { s._hbtW = function (sh, r) { if (s._hbtF) s._hbtF.call(s, sh, r); for (const k in UN) sh.uniforms[k] = UN[k]; }; } return s._hbtW; }, set(f) { if (f !== this._hbtW) { this._hbtF = f; } } });
     P.customProgramCacheKey = function () { return 'hb' + (this._hbtF ? this._hbtF.toString() : ''); };
-    C.envmap_common_pars_fragment = '\n#ifdef STANDARD\nvarying vec3 vBkP;\n#endif\n' + C.envmap_common_pars_fragment;
-    C.uv2_pars_vertex += '\n#ifdef STANDARD\nattribute vec4 aBkD; attribute vec4 aBkL; attribute vec3 aBkU; varying vec3 vBkD; varying vec3 vBkL; varying vec3 vBkU; varying vec3 vBkP; varying vec3 vBkN; uniform vec4 uBkM;\n#endif\n';
+    C.envmap_common_pars_fragment = '\n#ifdef STANDARD\ncentroid varying vec3 vBkP;\n#endif\n' + C.envmap_common_pars_fragment;
+    C.uv2_pars_vertex += '\n#ifdef STANDARD\nattribute vec4 aBkD; attribute vec4 aBkL; attribute vec3 aBkU; centroid varying vec3 vBkD; centroid varying vec3 vBkL; centroid varying vec3 vBkU; centroid varying vec3 vBkP; centroid varying vec3 vBkN; uniform vec4 uBkM;\n#endif\n';
     C.project_vertex += '\n#ifdef STANDARD\n{ vec4 bkp = vec4(transformed, 1.0); vec3 bkn = objectNormal;\n#ifdef USE_INSTANCING\nbkp = instanceMatrix * bkp; bkn = mat3(instanceMatrix) * bkn;\n#endif\nvBkP = (modelMatrix * bkp).xyz; vBkN = mat3(modelMatrix) * bkn; vBkD = aBkD.rgb * aBkD.rgb * uBkM.x; vBkL = aBkL.rgb * aBkL.rgb * uBkM.y; vBkU = aBkU; }\n#endif\n';
     C.lights_pars_begin += `
 #ifdef STANDARD
 uniform sampler2D tBkD; uniform sampler2D tBkL; uniform highp sampler3D tBkVD; uniform highp sampler3D tBkVL; uniform vec4 uBk; uniform vec3 uBkDc; uniform vec3 uBkLc; uniform vec4 uBkM; uniform vec3 uBkO; uniform vec3 uBkS;
-varying vec3 vBkD; varying vec3 vBkL; varying vec3 vBkU; varying vec3 vBkN;
+centroid varying vec3 vBkD; centroid varying vec3 vBkL; centroid varying vec3 vBkU; centroid varying vec3 vBkN;
 vec3 hbtV1(highp sampler3D t, vec3 q, vec3 n) { // 六向辐照度，沿 z 方向叠成六段
   vec3 n2 = n * n, s = step(vec3(0.0), n); float lz = clamp(q.z, uBk.y, 1.0 - uBk.y);
   vec3 a = texture(t, vec3(q.xy, (lz + 1.0 - s.x) / 6.0)).rgb, b = texture(t, vec3(q.xy, (lz + 3.0 - s.y) / 6.0)).rgb, c = texture(t, vec3(q.xy, (lz + 5.0 - s.z) / 6.0)).rgb;
@@ -39,7 +39,10 @@ ${hi ? `#if defined(USE_NORMALMAP) || defined(USE_BUMPMAP)
     C.lights_fragment_maps += `
 #if defined(STANDARD) && defined(RE_IndirectDiffuse)
 float hbtSO = 1.0;
-vec3 hbtQ = (vBkP - uBkO) + 0.7, hbtR = uBkS + 1.4 - hbtQ; if (uBk.x > 0.5 && min(min(hbtQ.x, hbtQ.z), min(hbtR.x, hbtR.z)) > 0.0) { vec3 hbtN = inverseTransformDirection(geometry.normal, viewMatrix); vec3 he = hbtE(hbtN); { he += vec3(0.105, 0.098, 0.088); float hy = dot(he, vec3(0.3, 0.55, 0.15)); he *= pow((hy + 0.03) / 0.75, -0.50); } irradiance = he * PI;
+vec3 hbtQ = (vBkP - uBkO) + 0.7, hbtR = uBkS + 1.4 - hbtQ; if (uBk.x > 0.5 && min(min(hbtQ.x, hbtQ.z), min(hbtR.x, hbtR.z)) > 0.0) { vec3 hbtN = inverseTransformDirection(geometry.normal, viewMatrix); vec3 he = max(hbtE(hbtN), vec3(0.0)); he += vec3(0.04, 0.038, 0.035); { 
+vec3 hq = clamp((vBkP + normalize(vBkN) * 0.3 - uBkO) / uBkS, vec3(0.0), vec3(1.0)); hq.z = clamp(hq.z, uBk.y, 1.0 - uBk.y) / 6.0; float hd = texture(tBkVD, hq).a, hl = texture(tBkVL, hq).a; float hy = hd * hd * uBkM.x * dot(uBkDc, vec3(0.3, 0.55, 0.15)) + hl * hl * uBkM.y * dot(uBkLc, vec3(0.3, 0.55, 0.15)) + 0.08; hy = mix(hy, dot(he, vec3(0.3, 0.55, 0.15)), 0.06);
+float hx = (hy + 0.03) / 0.75; he *= pow(hx, -0.46) * pow(max(hx, 0.8) / 0.8, -0.30); }
+  if (vBkP.y > uBkO.y + uBkS.y + 0.028) reflectedLight.directDiffuse *= 0.0; irradiance = he * PI;
 #if defined(USE_ENVMAP)
   iblIrradiance = vec3(0.0);
   hbtSO = clamp(dot(he, vec3(0.3, 0.55, 0.15)) / uBk.w, 0.12, 1.25); radiance *= hbtSO;
@@ -105,12 +108,12 @@ if (uBxP.w > 0.5) { vec3 rd = reflectVec + vec3(1e-5), pc = clamp(vBkP, uBx0 + 0
 
   // ---------- 数据：每套方案一个 js，解压后按网格切开贴上去 ----------
   const wait = {}, mkTex = (src) => new Promise((ok, no) => { const im = new Image(); im.onload = () => { const t = new T.Texture(im); t.flipY = false; t.encoding = T.LinearEncoding; t.minFilter = t.magFilter = T.LinearFilter; t.generateMipmaps = false; t.needsUpdate = true; ok(t); }; im.onerror = no; im.src = src; });
-  const vol3 = (u8, m) => { const [x, y, z] = m.vol, n = x * y * z * 6, d = new Uint8Array(n * 4); for (let i = 0; i < n; i++) { d[i * 4] = u8[i * 3]; d[i * 4 + 1] = u8[i * 3 + 1]; d[i * 4 + 2] = u8[i * 3 + 2]; d[i * 4 + 3] = 255; } const t = new T.DataTexture3D(d, x, y, z * 6); t.format = T.RGBAFormat; t.type = T.UnsignedByteType; t.minFilter = t.magFilter = T.LinearFilter; t.unpackAlignment = 4; t.needsUpdate = true; return t; };
+  const vol3 = (u8, m, lf) => { const [x, y, z] = m.vol, n = x * y * z * 6, d = new Uint8Array(n * 4); for (let i = 0; i < n; i++) { d[i * 4] = u8[i * 3]; d[i * 4 + 1] = u8[i * 3 + 1]; d[i * 4 + 2] = u8[i * 3 + 2]; d[i * 4 + 3] = lf ? lf[i % (n / 6)] : 255; } const t = new T.DataTexture3D(d, x, y, z * 6); t.format = T.RGBAFormat; t.type = T.UnsignedByteType; t.minFilter = t.magFilter = T.LinearFilter; t.unpackAlignment = 4; t.needsUpdate = true; return t; };
   K.put = async (key, o) => {
     try {
       const raw = Uint8Array.from(atob(o.v), c => c.charCodeAt(0)), buf = new Uint8Array(await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
       const m = o.m, nv = m.vn.reduce((a, b) => a + b, 0), nx = m.vol[0] * m.vol[1] * m.vol[2] * 18, [d, l] = await Promise.all([mkTex(o.d), mkTex(o.l)]);
-      K.data[key] = { key, m, nv, v: buf.subarray(0, nv * 6), d, l, vd: vol3(buf.subarray(nv * 6, nv * 6 + nx), m), vl: vol3(buf.subarray(nv * 6 + nx, nv * 6 + nx * 2), m) };
+      K.data[key] = { key, m, nv, v: buf.subarray(0, nv * 6), d, l, vd: vol3(buf.subarray(nv * 6, nv * 6 + nx), m, buf.subarray(nv * 6 + nx * 2, nv * 6 + nx * 2 + nx / 18)), vl: vol3(buf.subarray(nv * 6 + nx, nv * 6 + nx * 2), m, buf.subarray(nv * 6 + nx * 2 + nx / 18, nv * 6 + nx * 2 + nx / 9)) };
     } catch (e) { K.data[key] = null; if (window.console) console.warn('light', key, e && e.message); }
     (wait[key] || []).forEach(f => f(K.data[key])); delete wait[key];
   };
@@ -134,7 +137,7 @@ if (uBxP.w > 0.5) { vec3 rd = reflectVec + vec3(1e-5), pc = clamp(vBkP, uBx0 + 0
     return [at, vi, miss];
   }
   // 只换墙地顶这一层
-  K.shell = (D, shell) => { shellTo(D, shell); K.uniforms.tBkD.value = D.d; K.uniforms.tBkL.value = D.l; };
+  K.shell = (D, shell) => { shellTo(D, shell); K.uniforms.tBkD.value = D.d; K.uniforms.tBkL.value = D.l; const m = D.m, U = K.uniforms; U.tBkVD.value = D.vd; U.tBkVL.value = D.vl; U.uBkM.value.set(m.dm, m.lm, 1, 1); U.uBkO.value.fromArray(m.o); U.uBkS.value.fromArray(m.s); U.uBk.value.y = 0.5 / m.vol[2]; }; // 空气里的光也换成空房间那份：不然新换的沙发会带着旧沙发肚子里的黑影
   K.apply = function (D, shell, items) {
     const m = D.m, U = K.uniforms; let [at, vi, miss] = shellTo(D, shell);
     const seg = {}; for (; vi < m.vn.length; vi++) { const k = m.vs[vi]; (seg[k] = seg[k] || []).push([at, m.vn[vi]]); at += m.vn[vi]; }

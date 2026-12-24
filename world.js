@@ -124,6 +124,16 @@
     return cv;
   }
 
+  var fract = function (x) { return x - Math.floor(x); }, coarse = function () { try { return matchMedia('(pointer: coarse)').matches; } catch (e) { return false; } };
+  function facadeFS(sh, gi) { sh.fragmentShader = 'varying vec4 vFa; varying vec4 vFs; float fh(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); } float bx(float x, float a, float w) { float hw = w * 0.5 + 1e-4; return clamp((x - a) / hw * 0.5 + 0.5, 0.0, 1.0); }\n' + sh.fragmentShader.replace('#include <map_fragment>', `
+        { vec3 wall = diffuseColor.rgb; float g = float(GLS); wall *= mix(vec3(0.62, 0.55, 0.46), vec3(0.86, 0.78, 0.68), vFs.x);
+          if (vFa.z > 0.5) { float n = fh(floor(vFa.xy / 3.5) + vFs.xy * 91.0), e = fh(floor(vFa.xy / 7.0) + vFs.zw * 57.0); diffuseColor.rgb = mix(vec3(0.42, 0.39, 0.35), wall, 0.4) * (0.72 + 0.35 * n) * (e > 0.8 ? 0.62 : 1.0); }
+          else { float bay = mix(2.8, 5.2, vFs.y), fl = 3.4; vec2 c = vec2(vFa.x / bay + 40.0, vFa.y / fl), f = fract(c), id = floor(c), w = fwidth(c);
+            float hw = mix(mix(0.22, 0.44, vFs.z), 0.47, g), hh = mix(mix(0.20, 0.32, vFs.w), 0.43, g); if (vFs.w > 0.72 && g < 0.5) hw = 0.5;
+            float m = (bx(f.x, 0.5 - hw, w.x) - bx(f.x, 0.5 + hw, w.x)) * (bx(f.y, 0.5 - hh, w.y) - bx(f.y, 0.5 + hh, w.y)); m = mix(m, 4.0 * hw * hh, clamp(max(w.x, w.y) * 1.6 - 0.5, 0.0, 1.0));
+            float r1 = mix(fh(id + vFs.xy * 37.0), 0.5, clamp(max(w.x, w.y) * 1.5, 0.0, 1.0)); vec3 gl = mix(vec3(0.045, 0.06, 0.075), vec3(0.20, 0.27, 0.33), r1 * r1) + vec3(0.05, 0.07, 0.09) * clamp(vFa.y / 160.0, 0.0, 1.0); if (r1 > 0.86 && g < 0.5) gl = wall * 0.55;
+            float slab = bx(f.y, 0.90, w.y) * (1.0 - clamp(w.y * 2.0, 0.0, 1.0)); wall *= 1.0 - 0.28 * slab * step(0.45, vFs.x); wall *= 0.93 + 0.12 * fh(vec2(id.y, vFs.x * 20.0));
+            diffuseColor.rgb = mix(wall, gl, m) * mix(0.55, 1.0, smoothstep(0.0, 9.0, vFa.y)); } }`.replace('GLS', gi ? '1' : '0')); }
   function build(T, lin) {
     var group = new T.Group(), city = new T.Group(); city.position.y = GY; group.add(city);
     var night = [], litBK = [], warm = lin(0xffd9a0), ambU = { value: 0.34 };
@@ -165,14 +175,22 @@
     var m4 = new T.Matrix4(), q = new T.Quaternion(), up = new T.Vector3(0, 1, 0), col = new T.Color();
     lists.forEach(function (L, gi) {
       var mat = new T.MeshLambertMaterial({ color: 0xffffff, map: fac[gi][0], emissiveMap: fac[gi][1], emissive: warm, emissiveIntensity: 0 });
-      amb(mat, function (sh) { sh.vertexShader = sh.vertexShader.replace('#include <uv_vertex>', '#include <uv_vertex>\n#ifdef USE_INSTANCING\n vec3 isc = vec3(length(instanceMatrix[0].xyz), length(instanceMatrix[1].xyz), length(instanceMatrix[2].xyz));\n float wide = abs(normal.x) > 0.5 ? isc.z : isc.x;\n vUv = abs(normal.y) > 0.5 ? vec2(0.004) : vec2(uv.x * max(1.0, floor(wide / 4.0 + 0.5)) / 6.0, uv.y * max(1.0, floor(isc.y / 3.25 + 0.5)) / 8.0);\n#endif'); });
+      amb(mat, function (sh) { sh.vertexShader = 'varying vec4 vFa; varying vec4 vFs;\n' + sh.vertexShader.replace('#include <uv_vertex>', '#include <uv_vertex>\n#ifdef USE_INSTANCING\n vec3 isc = vec3(length(instanceMatrix[0].xyz), length(instanceMatrix[1].xyz), length(instanceMatrix[2].xyz));\n float wide = abs(normal.x) > 0.5 ? isc.z : isc.x;\n vUv = abs(normal.y) > 0.5 ? vec2(0.004) : vec2(uv.x * max(1.0, floor(wide / 4.0 + 0.5)) / 6.0, uv.y * max(1.0, floor(isc.y / 3.25 + 0.5)) / 8.0);\n vec3 ip = instanceMatrix[3].xyz; vFs = fract(sin(vec4(dot(ip.xz, vec2(12.98, 78.23)), dot(ip.xz, vec2(39.34, 11.13)), dot(ip.xz, vec2(73.15, 52.23)), dot(ip.xz, vec2(27.61, 94.67)))) * 43758.5453); vFa = vec4((uv.x - 0.5) * wide, position.y * isc.y + isc.y * 0.5, abs(normal.y) > 0.5 ? 1.0 : 0.0, isc.y); if (vFa.z > 0.5) vFa.xy = position.xz * isc.xz;\n#endif');
+        // 立面在着色器里现算：每栋楼的开间、窗宽、窗高、横带都不一样，玻璃深浅逐窗变化，远了自动糊成平均色，不再是一片白格子
+        facadeFS(sh, gi); });
+      mat.customProgramCacheKey = function () { return 'fc' + gi; };
       var im = new T.InstancedMesh(new T.BoxGeometry(1, 1, 1), mat, L.length);
       L.forEach(function (b, i) { q.setFromAxisAngle(up, b.rot); m4.compose(new T.Vector3(b.x, b.h / 2, b.z), q, new T.Vector3(b.w, b.h, b.d)); im.setMatrixAt(i, m4); col.setHex(b.c).convertSRGBToLinear(); im.setColorAt(i, col); });
       im.frustumCulled = false; city.add(im); night.push([mat, gi ? 0.9 : 0.75]);
     });
 
+    // 树：别墅院子、运河边、路边。远看是一团团深绿，城市立刻不像沙盘
+    (function () { var tr = [], n = coarse() ? 1200 : 6500, i, k = 0; for (i = 0; i < n * 6 && tr.length < n; i++) { var a = r() * 6.283, d = 120 + Math.pow(r(), 0.7) * 1700, tt = Math.cos(a) * d, nn = Math.sin(a) * d, zz = zone(tt, nn); if (zz !== 'jum' && zz !== 'bank' && !(zz === 'lots' && r() < 0.15) && !(zz === 'quoz' && r() < 0.08)) continue; if (distCanal(tt, nn) < 62) continue; if (fract(tt * 0.013) > 0.7 && r() < 0.6) continue; var cl = 1 + Math.floor(r() * 3), c2; for (c2 = 0; c2 < cl; c2++) tr.push([tt + (r() - 0.5) * 9, nn + (r() - 0.5) * 9, 1.5 + r() * 2.3]); }
+      var g = new T.IcosahedronGeometry(1, 1), gp = g.attributes.position; for (i = 0; i < gp.count; i++) { var s1 = 0.72 + 0.5 * fract(Math.sin(gp.getX(i) * 12.9 + gp.getY(i) * 78.2 + gp.getZ(i) * 37.7) * 4375.5); gp.setXYZ(i, gp.getX(i) * s1, gp.getY(i) * s1, gp.getZ(i) * s1); } g.computeVertexNormals(); var mat = amb(new T.MeshLambertMaterial({ color: 0xffffff })), im = new T.InstancedMesh(g, mat, tr.length); tr.forEach(function (b, i) { var p = W(b[0], b[1]); q.setFromAxisAngle(up, b[2] * 7); m4.compose(new T.Vector3(p[0], b[2] * 0.75, p[1]), q, new T.Vector3(b[2], b[2] * (0.75 + (i % 5) * 0.1), b[2])); im.setMatrixAt(i, m4); col.setHex([0x4a5a34, 0x3f4f2e, 0x5b6840, 0x66704a, 0x47553a][i % 5]).convertSRGBToLinear(); im.setColorAt(i, col); }); im.frustumCulled = false; city.add(im); })();
+
     // 单体建筑
-    var single = function (geo, glass, tint, fl, bays) { var a = fac[glass ? 1 : 0][0].clone(), b = fac[glass ? 1 : 0][1].clone(); a.needsUpdate = b.needsUpdate = true; a.repeat.set(bays / 6, fl / 8); b.repeat.set(bays / 6, fl / 8); var mat = new T.MeshLambertMaterial({ color: lin(tint), map: a, emissiveMap: b, emissive: warm, emissiveIntensity: 0 }); amb(mat); night.push([mat, 0.85]); return new T.Mesh(geo, mat); };
+    var single = function (geo, glass, tint, fl, bays) { var a = fac[glass ? 1 : 0][0].clone(), b = fac[glass ? 1 : 0][1].clone(); a.needsUpdate = b.needsUpdate = true; a.repeat.set(bays / 6, fl / 8); b.repeat.set(bays / 6, fl / 8); var mat = new T.MeshLambertMaterial({ color: lin(tint), map: a, emissiveMap: b, emissive: warm, emissiveIntensity: 0 }), sd = [fract(tint * 0.137), 0.25 + 0.5 * fract(tint * 0.311), 0.3 + 0.5 * fract(tint * 0.717), 0.2 + 0.5 * fract(tint * 0.537)].map(function (x) { return x.toFixed(4); }).join();
+      amb(mat, function (sh) { sh.vertexShader = 'varying vec4 vFa; varying vec4 vFs;\n' + sh.vertexShader.replace('#include <uv_vertex>', '#include <uv_vertex>\n vFs = vec4(' + sd + '); vFa = vec4(dot(position.xz, abs(normal.x) > 0.5 ? vec2(0.0, 1.0) : vec2(1.0, 0.0)), position.y, abs(normal.y) > 0.5 ? 1.0 : 0.0, 100.0); if (vFa.z > 0.5) vFa.xy = position.xz;'); facadeFS(sh, glass ? 1 : 0); }); var ck = 'sg' + sd + (glass ? 1 : 0); mat.customProgramCacheKey = function () { return ck; }; night.push([mat, 0.85]); return new T.Mesh(geo, mat); };
     var pm = {}, plain = function (c) { return pm[c] || (pm[c] = amb(new T.MeshLambertMaterial({ color: lin(c) }))); };
     var at = function (o, t, n, y, rot) { var p = W(t, n); o.position.set(p[0], y || 0, p[1]); o.rotation.y = Math.PI / 4 + (rot || 0); city.add(o); return o; };
     var tower = function (t, n, w, h, d, glass, tint, rot, y) { var g = new T.BoxGeometry(w, h, d); g.translate(0, h / 2, 0); var m = single(g, glass, tint, Math.round(h / 3.25), Math.round(w / 4)); return at(m, t, n, y || 0, rot); };
@@ -215,7 +233,7 @@
       ms.forEach(function (m) {
         if (m.userData.cx) return; m.userData.cx = 1; var prev = m.onBeforeCompile, pk = m.customProgramCacheKey ? m.customProgramCacheKey() : '';
         m.onBeforeCompile = function (sh, r) { if (prev) prev(sh, r); sh.uniforms.cityExp = expU; sh.vertexShader = 'varying float vCyD;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\nvCyD = length(mvPosition.xyz);');
-          sh.fragmentShader = 'uniform float cityExp; varying float vCyD;\n' + sh.fragmentShader.replace('#include <tonemapping_fragment>', 'float cyD = step(cityExp, 0.99), cyH = (1.0 - exp(-vCyD * 0.00042)) * 0.8 + 0.06; vec3 cyC = gl_FragColor.rgb; cyC = mix(cyC, vec3(dot(cyC, vec3(0.3, 0.55, 0.15))), 0.42 * cyD); cyC = mix(cyC, mix(cyC * 1.3, vec3(0.80, 0.86, 0.95), cyH), cyD); gl_FragColor.rgb = cyC * cityExp * mix(1.0, 1.3, cyD);\n#include <tonemapping_fragment>'); };
+          sh.fragmentShader = 'uniform float cityExp; varying float vCyD;\n' + sh.fragmentShader.replace('#include <tonemapping_fragment>', 'float cyD = step(cityExp, 0.99), cyH = (1.0 - exp(-vCyD * 0.00036)) * 0.74 + 0.05; vec3 cyC = gl_FragColor.rgb; cyC = mix(cyC, vec3(dot(cyC, vec3(0.3, 0.55, 0.15))), 0.34 * cyD); cyC = mix(cyC, mix(cyC * 1.3, vec3(0.78, 0.83, 0.90), cyH), cyD); gl_FragColor.rgb = cyC * cityExp * mix(1.0, 1.12, cyD);\n#include <tonemapping_fragment>'); };
         m.customProgramCacheKey = function () { return 'cx|' + pk + '|' + (prev ? String(prev) : ''); };
       });
     });
