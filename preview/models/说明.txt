@@ -1,0 +1,9 @@
+把真实 3D 模型放进这个文件夹，页面会自动用它替换程序化的家具外形。
+
+1. 模型格式用 GLB（不要 Draco 或 Meshopt 压缩），单位和朝向不限，页面会按目录里的尺寸自动缩放、落地、居中。
+2. 模型正面请朝 +Z，上方朝 +Y。
+3. 在 manifest.json 里登记：键是家具编号，值是文件名。例如：
+   { "sofa-arc-18": "sofa-arc-18.glb", "bed-cream": "bed-cream.glb" }
+4. 家具编号见 furniture.js 里目录部分，例如 sofa-arc-18、sofa-lobe-18、sofa-lobe-23、sofa-tuft-23、
+   ct-oval-trav、ct-drum、tvc-walnut-225、din-round、desk-oak、bed-cream、bed-char、con-walnut、con-marble。
+5. 直接双击 index.html 打开时浏览器不允许读取本地模型，需要用发布的链接或本地服务器查看。
