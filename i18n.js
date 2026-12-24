@@ -5,6 +5,7 @@
     // ---- 页面与工具条
     ['哈布图尔塔软装漫游', 'Furnishing Walkthrough', 'جولة الأثاث'],
     ['哈布图尔塔软装漫游 · 测试版', 'Al Habtoor Tower · Furnishing Walkthrough', 'برج الحبتور · جولة الأثاث'],
+    ['▶ 电影漫游', '▶ Film tour', '▶ جولة سينمائية'], ['自动运镜走一遍，从白天到日落再到夜景', 'A guided film through the home, from daylight to sunset to night', 'جولة مصوّرة في المنزل من النهار إلى الغروب ثم الليل'],
     ['走进去', 'Walk', 'تجوّل'], ['俯瞰', 'Overview', 'نظرة عامة'], ['摆位', 'Arrange', 'ترتيب'], ['跟随', 'Follow', 'متابعة'],
     ['光线', 'Light', 'الإضاءة'], ['户型图', 'Plan', 'المخطط'], ['画质 自动', 'HD · Auto', 'الجودة · تلقائي'], ['画质 高清', 'HD · Max', 'الجودة · عالية'], ['画质 流畅', 'HD · Fast', 'الجودة · سريعة'], ['画质：自动会在掉帧时让一步；高清锁定最高画质；流畅最省电', 'Picture quality: Auto steps down only if frames drop; Max locks the best picture; Fast saves power', 'جودة الصورة: «تلقائي» يخفّض عند تباطؤ الإطارات فقط، «عالية» تثبّت أفضل صورة، «سريعة» توفّر الطاقة'], ['选配清单', 'Package list', 'قائمة الباقة'], ['关闭', 'Close', 'إغلاق'], ['选款', 'Options', 'الخيارات'],
     ['3D 漫游视图', '3D walkthrough view', 'عرض ثلاثي الأبعاد'], ['户型', 'Unit', 'الوحدة'], ['整套方案', 'Scheme', 'التصميم'], ['视角', 'View', 'طريقة العرض'],

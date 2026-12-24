@@ -134,6 +134,15 @@ body.dock #hint{display:none}
 body.dock #prompt,body.dock #placeBar{bottom:252px}
 body.dock #panel{bottom:252px}
 body.dock #joy{bottom:262px}
+#tourFade{position:fixed;inset:0;background:#0d0a08;opacity:0;pointer-events:none;transition:opacity .5s ease;z-index:6}
+#tourCap{position:fixed;inset-inline-start:5vw;bottom:calc(7vh + 26px);z-index:7;opacity:0;pointer-events:none;color:#fff;text-shadow:0 1px 14px rgba(0,0,0,.45);display:flex;flex-direction:column;gap:6px}
+#tourCap span{font:600 11px/1 var(--display);letter-spacing:.28em;color:#f0dcb8}#tourCap b{font:600 clamp(28px,4vw,54px)/1.05 var(--display)}
+body::before,body::after{content:"";position:fixed;left:0;right:0;height:0;background:#0d0a08;z-index:6;pointer-events:none;transition:height .8s ease}body::before{top:0}body::after{bottom:0}
+body.tour::before,body.tour::after{height:7vh}
+body.tour .bar,body.tour #mini,body.tour #hint,body.tour #joy,body.tour #prompt,body.tour #panel,body.tour #dock,body.tour #menu,body.tour #toast{opacity:0!important;pointer-events:none!important}
+body.tour{cursor:none}body.tour #view{cursor:none}
+body.tour #tourCap.in{animation:tcap 5.2s ease both}
+@keyframes tcap{0%{opacity:0;transform:translateY(10px)}14%{opacity:1;transform:none}72%{opacity:1}100%{opacity:0}}
 @media (pointer:coarse){#joy{display:block}#hint{display:none}#prompt,#placeBar{bottom:16px}}
 @media (max-width:640px){
 .bar{top:8px;left:8px;right:8px;gap:6px}.brand{padding:6px 8px;gap:6px 10px}.brand .eyebrow{display:none}
@@ -146,6 +155,7 @@ body.dock #prompt,body.dock #placeBar{bottom:214px}body.dock #joy{bottom:222px}#
 <body>
 <canvas id="view" tabindex="0" aria-label="3D 漫游视图"></canvas>
 <div id="vig"></div>
+<div id="tourFade"></div><div id="tourCap"><span data-noi18n>AL HABTOOR TOWER</span><b></b></div>
 
 <div class="bar">
   <div class="brand glass">
@@ -173,6 +183,7 @@ body.dock #prompt,body.dock #placeBar{bottom:214px}body.dock #joy{bottom:222px}#
     <label class="btn xtra" id="dayBox" style="align-items:center;gap:6px;cursor:default" title="自然光线：左边夜晚，右边正午">光线<input type="range" id="dayRange" min="0" max="100" value="100" style="width:54px;accent-color:#d9b98a" aria-label="自然光线，从夜晚到正午"></label>
     <button class="btn xtra" id="btnMap" aria-pressed="true">户型图</button>
     <button class="btn xtra" id="btnQ" title="画质：自动会在掉帧时让一步；高清锁定最高画质；流畅最省电">画质 自动</button>
+    <button class="btn" id="btnTour" title="自动运镜走一遍，从白天到日落再到夜景">▶ 电影漫游</button>
     <button class="btn solid" id="btnList">选配清单</button>
     <div class="seg" id="langBtns" role="group" aria-label="Language" data-noi18n><button data-lang="en" aria-pressed="true">EN</button><button data-lang="ar" aria-pressed="false" lang="ar">عربي</button></div>
     <button class="btn" id="btnMore" aria-expanded="false">更多</button>

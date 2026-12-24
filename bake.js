@@ -7,7 +7,7 @@
   const one = (() => { const t = new T.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1, T.RGBAFormat); t.needsUpdate = true; return t; })();
   const vol1 = T.DataTexture3D ? (() => { const t = new T.DataTexture3D(new Uint8Array([90, 90, 90, 255]), 1, 1, 1); t.format = T.RGBAFormat; t.needsUpdate = true; return t; })() : null;
   // uBk: x 开关, y 白天, z 灯光, w 贴图最大值；uBx* 反射探针所在房间的盒子
-  const UN = K.uniforms = { tBkD: { value: one }, tBkL: { value: one }, tBkVD: { value: vol1 }, tBkVL: { value: vol1 }, uBk: { value: new T.Vector4(0, 1, 0.5, 1) }, uBkDc: { value: new T.Color(1, 1, 1) }, uBkLc: { value: new T.Color(0.5, 0.5, 0.5) }, uBkM: { value: new T.Vector4(1, 1, 1, 1) }, uBkO: { value: new T.Vector3() }, uBkS: { value: new T.Vector3(1, 1, 1) }, uBx0: { value: new T.Vector3() }, uBx1: { value: new T.Vector3() }, uBxP: { value: new T.Vector4(0, 0, 0, 0) } };
+  const UN = K.uniforms = { tBkD: { value: one }, tBkL: { value: one }, tBkVD: { value: vol1 }, tBkVL: { value: vol1 }, uBk: { value: new T.Vector4(0, 1, 0.5, 1) }, uBkDc: { value: new T.Color(1, 1, 1) }, uBkLc: { value: new T.Color(0.5, 0.5, 0.5) }, uBkM: { value: new T.Vector4(1, 1, 1, 1) }, uBkO: { value: new T.Vector3() }, uBkS: { value: new T.Vector3(1, 1, 1) }, uBx0: { value: new T.Vector3() }, uBx1: { value: new T.Vector3() }, uBxP: { value: new T.Vector4(0, 0, 0, 0) }, tRfl: { value: one }, tRflD: { value: one }, uRfl: { value: new T.Vector4(0, 1, 1, 0) }, uRflM: { value: new T.Matrix4() } };
   K.install = function (gl2, hi) {
     if (!gl2 || !vol1 || K.ok) return; K.ok = true;
     // 所有标准材质共用一套取光代码；各材质自己写的 onBeforeCompile 照常执行
@@ -21,6 +21,17 @@
 #ifdef STANDARD
 uniform sampler2D tBkD; uniform sampler2D tBkL; uniform highp sampler3D tBkVD; uniform highp sampler3D tBkVL; uniform vec4 uBk; uniform vec3 uBkDc; uniform vec3 uBkLc; uniform vec4 uBkM; uniform vec3 uBkO; uniform vec3 uBkS;
 centroid varying vec3 vBkD; centroid varying vec3 vBkL; centroid varying vec3 vBkU; centroid varying vec3 vBkN;
+#ifdef HBT_REFL
+uniform sampler2D tRfl; uniform highp sampler2D tRflD; uniform vec4 uRfl; uniform highp mat4 uRflM;
+// 地面倒影：镜像画面 + 命中距离。离地越远的东西倒影越柔，桌脚贴地处清楚；每块砖有一点点不平，倒影在砖缝处会错开
+vec4 hbtRefl(vec3 p, float gloss) {
+  vec2 id = floor(p.xz / vec2(1.2, 0.6)), tl = (fract(sin(vec2(dot(id, vec2(12.98, 78.2)), dot(id, vec2(39.3, 11.1)))) * 43758.5) - 0.5) * 0.004 * gloss;
+  vec2 s = gl_FragCoord.xy * uRfl.yz; s.x = 1.0 - s.x; float dc = length(cameraPosition - p);
+  vec4 h = uRflM * vec4(vec3(s, texture2D(tRflD, s).r) * 2.0 - 1.0, 1.0); float d = clamp(length(h.xyz / h.w - p), 0.0, 60.0), k = d / (d + dc);
+  s += tl * k + vec2(sin(p.z * 9.0 + p.x * 3.0), sin(p.x * 7.0 - p.z * 4.0)) * 0.0007 * k; float rad = mix(0.030, 0.0065, gloss) * k * uRfl.w, lod = log2(max(rad, 1.0)); vec2 o = uRfl.yz * 2.0 * max(rad * 0.6, 0.5); 
+  float a = fract(52.98 * fract(dot(gl_FragCoord.xy, vec2(0.0671, 0.00584)))) * 6.2832; vec2 qa = vec2(cos(a), sin(a)) * o, qb = vec2(-qa.y, qa.x); vec3 c = vec3(0.0);
+  c += textureLod(tRfl, s + qa, lod).rgb; c += textureLod(tRfl, s - qa, lod).rgb; c += textureLod(tRfl, s + qb, lod).rgb; c += textureLod(tRfl, s - qb, lod).rgb; return vec4(min(c * 0.25, vec3(6.0)), k); }
+#endif
 vec3 hbtV1(highp sampler3D t, vec3 q, vec3 n) { // 六向辐照度，沿 z 方向叠成六段
   vec3 n2 = n * n, s = step(vec3(0.0), n); float lz = clamp(q.z, uBk.y, 1.0 - uBk.y);
   vec3 a = texture(t, vec3(q.xy, (lz + 1.0 - s.x) / 6.0)).rgb, b = texture(t, vec3(q.xy, (lz + 3.0 - s.y) / 6.0)).rgb, c = texture(t, vec3(q.xy, (lz + 5.0 - s.z) / 6.0)).rgb;
@@ -43,6 +54,9 @@ vec3 hbtQ = (vBkP - uBkO) + 0.7, hbtR = uBkS + 1.4 - hbtQ; if (uBk.x > 0.5 && mi
 vec3 hq = clamp((vBkP + normalize(vBkN) * 0.3 - uBkO) / uBkS, vec3(0.0), vec3(1.0)); hq.z = clamp(hq.z, uBk.y, 1.0 - uBk.y) / 6.0; float hd = texture(tBkVD, hq).a, hl = texture(tBkVL, hq).a; float hy = hd * hd * uBkM.x * dot(uBkDc, vec3(0.3, 0.55, 0.15)) + hl * hl * uBkM.y * dot(uBkLc, vec3(0.3, 0.55, 0.15)) + 0.08; hy = mix(hy, dot(he, vec3(0.3, 0.55, 0.15)), 0.06);
 float hx = (hy + 0.03) / 0.75; he *= pow(hx, -0.46) * pow(max(hx, 0.8) / 0.8, -0.30); }
   if (vBkP.y > uBkO.y + uBkS.y + 0.028) reflectedLight.directDiffuse *= 0.0; irradiance = he * PI;
+#ifdef HBT_REFL
+  if (uRfl.x > 0.5 && vBkN.y > 0.9) { float gl = 1.0 - smoothstep(0.1, 0.45, material.specularRoughness), nv = clamp(dot(geometry.normal, geometry.viewDir), 0.0, 1.0), F = min(mix(0.03, 0.10, gl) + mix(0.30, 0.95, gl) * pow(1.0 - nv, 3.6), 0.85); reflectedLight.indirectSpecular += hbtRefl(vBkP, gl).rgb * F; irradiance *= 1.0 - F; radiance = vec3(0.0); }
+#endif
 #if defined(USE_ENVMAP)
   iblIrradiance = vec3(0.0);
   hbtSO = clamp(dot(he, vec3(0.3, 0.55, 0.15)) / uBk.w, 0.12, 1.25); radiance *= hbtSO;
