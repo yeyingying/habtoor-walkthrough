@@ -185,8 +185,8 @@
       var front = t0 - 27; tower(front, n0, Wd * 0.52, H * 0.62, 24, true, 0x8fa9b8, Math.PI / 2); var arch = new T.Mesh(new T.CylinderGeometry(Wd * 0.26, Wd * 0.26, 24, 24, 1, false, 0, Math.PI), plain(0xe6d5b0)); arch.rotation.z = Math.PI / 2; var ag = new T.Group(); ag.add(arch); at(ag, front, n0, H * 0.62, 0); ag.scale.y = 0.45;
     });
     // 酒店朝本楼这面的大屏：深色屏幕、蓝色边框、红色 V 字（实景里 23 户型阳台正对着它）
-    (function () { var c = document.createElement('canvas'); c.width = 256; c.height = 224; var g = c.getContext('2d'); g.fillStyle = '#0b0d18'; g.fillRect(0, 0, 256, 224); g.strokeStyle = '#2b5cff'; g.lineWidth = 6; g.strokeRect(5, 5, 246, 214);
-      g.lineJoin = 'miter'; g.strokeStyle = '#ffffff'; g.lineWidth = 26; g.beginPath(); g.moveTo(78, 62); g.lineTo(128, 168); g.lineTo(178, 62); g.stroke(); g.strokeStyle = '#e0202c'; g.lineWidth = 15; g.beginPath(); g.moveTo(78, 62); g.lineTo(128, 168); g.lineTo(178, 62); g.stroke();
+    (function () { var c = document.createElement('canvas'); c.width = 256; c.height = 224; var g = c.getContext('2d'); g.fillStyle = '#39424a'; g.fillRect(0, 0, 256, 224); g.strokeStyle = '#cdbf9f'; g.lineWidth = 8; g.strokeRect(5, 5, 246, 214);
+      g.lineJoin = 'miter'; g.strokeStyle = '#ffffff'; g.lineWidth = 26; g.beginPath(); g.moveTo(78, 62); g.lineTo(128, 168); g.lineTo(178, 62); g.stroke();
       var tx = new T.CanvasTexture(c); tx.encoding = T.sRGBEncoding; var m = new T.Mesh(new T.PlaneGeometry(30, 26), new T.MeshBasicMaterial({ map: tx, fog: false })); at(m, 175 - 15.8, -8, 150); m.rotation.y = -Math.PI / 4; })();
     // 三栋住宅塔楼：竖向线条的米色高楼，顶部逐级收进
     [[120, -90, 300], [215, -98, 300], [310, -92, 216]].forEach(function (h) {
@@ -214,7 +214,8 @@
       var ms = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : [];
       ms.forEach(function (m) {
         if (m.userData.cx) return; m.userData.cx = 1; var prev = m.onBeforeCompile, pk = m.customProgramCacheKey ? m.customProgramCacheKey() : '';
-        m.onBeforeCompile = function (sh, r) { if (prev) prev(sh, r); sh.uniforms.cityExp = expU; sh.fragmentShader = 'uniform float cityExp;\n' + sh.fragmentShader.replace('#include <tonemapping_fragment>', 'gl_FragColor.rgb *= cityExp;\n#include <tonemapping_fragment>'); };
+        m.onBeforeCompile = function (sh, r) { if (prev) prev(sh, r); sh.uniforms.cityExp = expU; sh.vertexShader = 'varying float vCyD;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\nvCyD = length(mvPosition.xyz);');
+          sh.fragmentShader = 'uniform float cityExp; varying float vCyD;\n' + sh.fragmentShader.replace('#include <tonemapping_fragment>', 'float cyD = step(cityExp, 0.99), cyH = (1.0 - exp(-vCyD * 0.00042)) * 0.8 + 0.06; vec3 cyC = gl_FragColor.rgb; cyC = mix(cyC, vec3(dot(cyC, vec3(0.3, 0.55, 0.15))), 0.42 * cyD); cyC = mix(cyC, mix(cyC * 1.3, vec3(0.80, 0.86, 0.95), cyH), cyD); gl_FragColor.rgb = cyC * cityExp * mix(1.0, 1.3, cyD);\n#include <tonemapping_fragment>'); };
         m.customProgramCacheKey = function () { return 'cx|' + pk + '|' + (prev ? String(prev) : ''); };
       });
     });
@@ -222,7 +223,7 @@
       group: group,
       // 现场照片对出来的朝向：两个户型的大窗（游戏里的 +z）都朝西北看海，23 户型的阳台（-x）朝东北看 SZR
       face: function (extra) { city.rotation.y = Math.PI * 0.75 + (extra || 0); },
-      setDay: function (v) { var k = 1 - Math.max(0, Math.min(1, (v - 0.1) / 0.24)); k = k * k * (3 - 2 * k); night.forEach(function (p) { p[0].emissiveIntensity = k * p[1]; }); litBK.forEach(function (m) { m.emissiveIntensity = k * 0.55; }); var d = Math.max(0, Math.min(1, (v - 0.03) / 0.27)); d = d * d * (3 - 2 * d); ambU.value = 0.05 + 0.3 * d; expU.value = 1 - 0.34 * d; }
+      setDay: function (v) { var k = 1 - Math.max(0, Math.min(1, (v - 0.1) / 0.24)); k = k * k * (3 - 2 * k); night.forEach(function (p) { p[0].emissiveIntensity = k * p[1]; }); litBK.forEach(function (m) { m.emissiveIntensity = k * 0.55; }); var d = Math.max(0, Math.min(1, (v - 0.03) / 0.27)); d = d * d * (3 - 2 * d); ambU.value = 0.05 + 0.3 * d; expU.value = 1 - 0.46 * d; }
     };
   }
   root.HBT_WORLD = { build: build };

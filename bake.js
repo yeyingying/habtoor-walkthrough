@@ -39,7 +39,7 @@ ${hi ? `#if defined(USE_NORMALMAP) || defined(USE_BUMPMAP)
     C.lights_fragment_maps += `
 #if defined(STANDARD) && defined(RE_IndirectDiffuse)
 float hbtSO = 1.0;
-vec3 hbtQ = (vBkP - uBkO) + 0.7, hbtR = uBkS + 1.4 - hbtQ; if (uBk.x > 0.5 && min(min(hbtQ.x, hbtQ.z), min(hbtR.x, hbtR.z)) > 0.0) { vec3 hbtN = inverseTransformDirection(geometry.normal, viewMatrix); vec3 he = hbtE(hbtN); { float hy = dot(he, vec3(0.3, 0.55, 0.15)); he *= pow((hy + 0.03) / 0.75, -0.50); } irradiance = he * PI;
+vec3 hbtQ = (vBkP - uBkO) + 0.7, hbtR = uBkS + 1.4 - hbtQ; if (uBk.x > 0.5 && min(min(hbtQ.x, hbtQ.z), min(hbtR.x, hbtR.z)) > 0.0) { vec3 hbtN = inverseTransformDirection(geometry.normal, viewMatrix); vec3 he = hbtE(hbtN); { he += vec3(0.105, 0.098, 0.088); float hy = dot(he, vec3(0.3, 0.55, 0.15)); he *= pow((hy + 0.03) / 0.75, -0.50); } irradiance = he * PI;
 #if defined(USE_ENVMAP)
   iblIrradiance = vec3(0.0);
   hbtSO = clamp(dot(he, vec3(0.3, 0.55, 0.15)) / uBk.w, 0.12, 1.25); radiance *= hbtSO;
