@@ -590,7 +590,9 @@
     skyU.sunDir.value.copy(d); CITY.face(unit.cityRot); CITY.group.position.y = unit.cityY || 0; // 楼层不同，窗外地面的高度也不同
     addReflector(); if (!BK.ok) addShafts(d, H); setDaylight(dayV); crisp(scene); // 这三句之前被上面那句注释吞掉了：地面倒影、窗边光束、换户型后重设日光都没生效
     topL.target.position.set(unit.center[0], 0, unit.center[1]); topL.position.set(unit.center[0] + 0.02, H - 0.12, unit.center[1] + 0.02);
-    if (BK.ok) { let wi = 0; unitG.traverse(o => { if (!o.isMesh || o.geometry.type !== 'BoxGeometry' || (o.material !== WM.wall && o.material !== WM.ceil && o.material !== WM.skirt)) return; const p = o.geometry.parameters, k = 0.0004 * (1 + wi++ % 4) * (o.material === WM.skirt ? 0.5 : 1); if (p.width > 0.05 && p.depth > 0.05) o.scale.set(1 - k / p.width, 1, 1 - k / p.depth); }); } // 墙块互相搭接处的面是重合的，各让开零点几毫米，免得两张光照贴图打架
+    if (BK.ok) { let wi = 0; const wb = []; unitG.traverse(o => { if (!o.isMesh || o.geometry.type !== 'BoxGeometry' || (o.material !== WM.wall && o.material !== WM.ceil && o.material !== WM.skirt)) return; const p = o.geometry.parameters, k = 0.0004 * (1 + wi++ % 4) * (o.material === WM.skirt ? 0.5 : 1); if (p.width > 0.05 && p.depth > 0.05) { o.scale.set(1 - k / p.width, 1, 1 - k / p.depth); if (o.material === WM.wall && !o.rotation.y && !o.rotation.x && !o.rotation.z) wb.push(o); } });
+      // 让开之后墙块之间会露出一条不到一毫米的缝（远看是一串黑点）：对着缝的那一头伸长两毫米半，搭进隔壁那块
+      unitG.updateMatrixWorld(true); const bx = wb.map(o => new T.Box3().setFromObject(o)), G = 0.0022, E = 0.0025; wb.forEach((o, i) => { const A = bx[i], ps = o.geometry.parameters; ['x', 'z'].forEach(u => { const v = u === 'x' ? 'z' : 'x'; let lo = 0, hi = 0; bx.forEach((B, j) => { if (j === i || Math.min(A.max[v], B.max[v]) - Math.max(A.min[v], B.min[v]) < 0.02 || Math.min(A.max.y, B.max.y) - Math.max(A.min.y, B.min.y) < 0.05) return; if (Math.abs(B.min[u] - A.max[u]) < G) hi = E; if (Math.abs(A.min[u] - B.max[u]) < G) lo = E; }); if (lo || hi) { const L = u === 'x' ? ps.width : ps.depth; o.scale[u] += (lo + hi) / L; o.position[u] += (hi - lo) / 2; } }); }); } // 墙块互相搭接处的面是重合的，各让开零点几毫米，免得两张光照贴图打架
     packShell(); bakeShell = BK.ok ? BK.prep(BK.collect(unitG, true, o => o === labelG || o === gridG || o === tableG || (o.isMesh && o.material === WM.slab)), 0.1851) : [];
     // 家具
     const saved = fresh ? null : store.get(key);
@@ -822,7 +824,8 @@
     return [cl(tx / (box.max.x - box.min.x)), t && my > 0.05 ? cl(t[2] / my) : 1, cl(tz / (box.max.z - box.min.z))];
   }
   function addItem(def) {
-    const c0 = CAT[def.type]; if (!c0) return null; let c = c0;
+    const c0 = CAT[def.type]; if (!c0) return null; let c = c0; const SP = window.HBT_SOFT;
+    if (SP && SP.isLazy && SP.isLazy(def.type) && !SP.has(def.type)) SP.need(def.type).then(ok => { const old = ok && items.find(x => x.def === def); if (!old) return; const sel = selected === old; removeItem(old); const n = addItem(def); collide(); shKick(30); if (sel && n) select(n, true); }); // 精细模型还没下载完：先用简模顶上，到了原位换
     const g = c.build(); if (def.chair && c0.cat === '餐桌椅') swapChairs(g, def.chair); crisp(g);
     const B = def.base && def.base !== def.type && CAT[def.base], sEx = B && c0.swap ? exactScale(g, c0, B) : null;
     g.position.set(def.x, 0, def.z); g.rotation.y = def.rot || 0; unitG.add(g);
@@ -837,11 +840,30 @@
     packItem(it);
     if (!c0.fixed && custom(def)) finApply(it);
     it.bake = BK.ok ? BK.prep(BK.collect(g, false), /地毯/.test(c0.name) ? 0.1101 : 0.0751) : [];
+    if (bkEmpty) setTimeout(bkBlobs, 0);
     return it;
   }
   // ---------- 烘焙光照：按现在摆的是哪一套方案取对应的数据；挪过、换过款的家具改用体积取光 ----------
   let bkSig = '', bkN = 0, bkEmpty = false;
-  const bkBlobs = () => items.forEach(it => it.g.children.forEach(o => { if (o.geometry === blobG) o.visible = !(it.bk >= 0) || bkEmpty; }));
+  // 换款、挪动之后地面用的是空房间的光：按每件家具的真实外形现算一张落地遮蔽图（桌脚、床裙、沙发底各是各的形状），铺在它脚下
+  const ctG = blobG.clone(); ctG.boundingBox = new T.Box3(new T.Vector3(-0.01, 0, -0.01), new T.Vector3(0.01, 0, 0.01)); ctG.userData = { shared: true }; { const u = ctG.attributes.uv; for (let i = 0; i < u.count; i++) u.setY(i, 1 - u.getY(i)); } // 不参与量尺寸、选框
+  const ctM = {}, ctTab = (() => { const C = 0.04, t = []; for (let d = 0; d < 26; d++) { const D = Math.max(d - 0.25, 0.25) * C, a = []; for (let k = 0; k < 32; k++) { const f = y => y * y / (y * y + D * D), l = Math.floor(f(k * C) * 32), h = Math.max(l + 1, Math.round(f((k + 1) * C) * 32)); let m = 0; for (let b = l; b < Math.min(h, 32); b++) m |= 1 << b; a.push(m); } t.push(a); } return t; })();
+  function contactMap(it) {
+    const C = 0.04, R = 24, inv = new T.Matrix4(), M4 = new T.Matrix4(), L = []; it.g.updateMatrixWorld(true); inv.copy(it.g.matrixWorld).invert(); let x0 = 9, x1 = -9, z0 = 9, z1 = -9;
+    it.g.traverse(o => { if (!o.isMesh || o.isInstancedMesh || o.geometry === blobG || o.userData.contact || !o.geometry.attributes.position || !o.visible) return; if (o.material && o.material.transparent) return; const p = o.geometry.attributes.position, q = new Float32Array(p.count * 3), e = M4.multiplyMatrices(inv, o.matrixWorld).elements; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), X = e[0] * x + e[4] * y + e[8] * z + e[12], Z = e[2] * x + e[6] * y + e[10] * z + e[14]; q[i * 3] = X; q[i * 3 + 1] = e[1] * x + e[5] * y + e[9] * z + e[13]; q[i * 3 + 2] = Z; if (X < x0) x0 = X; if (X > x1) x1 = X; if (Z < z0) z0 = Z; if (Z > z1) z1 = Z; } L.push([q, o.geometry.index ? o.geometry.index.array : null]); });
+    if (!L.length || x1 - x0 > 5 || z1 - z0 > 5) return null; x0 -= 0.8; z0 -= 0.8; x1 += 0.8; z1 += 0.8; const W = Math.ceil((x1 - x0) / C), H = Math.ceil((z1 - z0) / C), V = new Int32Array(W * H), put = (x, y, z) => { if (y < 1.28 && y > -0.05) V[((z - z0) / C | 0) * W + ((x - x0) / C | 0)] |= 1 << Math.max(0, y / C | 0); };
+    L.forEach(([q, I]) => { const n = I ? I.length : q.length / 3; for (let i = 0; i + 2 < n; i += 3) { const a = (I ? I[i] : i) * 3, b = (I ? I[i + 1] : i + 1) * 3, c = (I ? I[i + 2] : i + 2) * 3, ux = q[b] - q[a], uy = q[b + 1] - q[a + 1], uz = q[b + 2] - q[a + 2], vx = q[c] - q[a], vy = q[c + 1] - q[a + 1], vz = q[c + 2] - q[a + 2], m = Math.min(160, Math.ceil(Math.sqrt(Math.max(ux * ux + uy * uy + uz * uz, vx * vx + vy * vy + vz * vz, (ux - vx) ** 2 + (uy - vy) ** 2 + (uz - vz) ** 2)) / 0.03)); for (let s = 0; s < m; s++) for (let t = 0; s + t < m; t++) { const g = (s + 0.33) / m, h = (t + 0.33) / m; put(q[a] + ux * g + vx * h, q[a + 1] + uy * g + vy * h, q[a + 2] + uz * g + vz * h); } } });
+    const px = new Uint8Array(W * H * 4), A = 20, dir = []; for (let a = 0; a < A; a++) dir.push([Math.cos((a + 0.5) * 6.28318 / A), Math.sin((a + 0.5) * 6.28318 / A)]);
+    for (let z = 0; z < H; z++) for (let x = 0; x < W; x++) { let s = 0; for (let a = 0; a < A; a++) { const dx = dir[a][0], dz = dir[a][1]; let m = 0; for (let k = 0; k < R; k++) { const X = Math.round(x + dx * k), Z = Math.round(z + dz * k); if (X < 0 || Z < 0 || X >= W || Z >= H) break; let v = V[Z * W + X]; const t = ctTab[k]; while (v) { const b = 31 - Math.clz32(v & -v); m |= t[b]; v &= v - 1; } if (m === -1) break; } m -= (m >>> 1) & 0x55555555; m = (m & 0x33333333) + ((m >>> 2) & 0x33333333); s += Math.imul((m + (m >>> 4)) & 0x0F0F0F0F, 0x01010101) >>> 24; }
+      const e = Math.min(x, z, W - 1 - x, H - 1 - z) / 8, o = Math.pow(s / (A * 32), 1.12) * Math.min(1, e); const j = (z * W + x) * 4; px[j] = px[j + 1] = px[j + 2] = 255; px[j + 3] = Math.round(o * 255); }
+    const tx = new T.DataTexture(px, W, H, T.RGBAFormat); tx.magFilter = tx.minFilter = T.LinearFilter; tx.needsUpdate = true; return { m: new T.MeshBasicMaterial({ map: tx, color: 0x2a1b0f, transparent: true, opacity: 0.84, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -30 }), x: x0 + W * C / 2, z: z0 + H * C / 2, w: W * C, d: H * C };
+  }
+  function contactOf(it) { // 同一款只算一次；一次只算一件，不卡画面
+    if (it.ct !== undefined || it.cat.flat || it.cat.wall) return false; const k = it.def.type + '|' + it.g.scale.toArray().map(v => v.toFixed(3)) + '|' + (it.def.chair || '') + '|' + (window.HBT_SOFT && HBT_SOFT.has(it.def.type) ? 1 : 0); if (ctM[k] === undefined) ctM[k] = contactMap(it); const c = it.ct = ctM[k]; if (!c) return true;
+    const m = new T.Mesh(ctG, c.m); m.frustumCulled = false; m.scale.set(c.w, 1, c.d); m.position.set(c.x, 0.0212, c.z); m.renderOrder = 1; m.raycast = () => { }; m.userData.contact = true; it.g.add(m); return true;
+  }
+  let ctT = 0; const contacts = () => { ctT = 0; if (!bkEmpty) return; const it = items.find(i => i.ct === undefined && !i.cat.flat && !i.cat.wall); if (!it) return; contactOf(it); bkBlobs(); shKick(2); if (!ctT) ctT = setTimeout(contacts, 24); };
+  const bkBlobs = () => { items.forEach(it => it.g.children.forEach(o => { if (o.userData.contact) o.visible = bkEmpty; else if (o.geometry === blobG) o.visible = !(it.ct && bkEmpty) && (!(it.bk >= 0) || bkEmpty); })); if (bkEmpty && !ctT && items.some(i => i.ct === undefined && !i.cat.flat && !i.cat.wall)) ctT = setTimeout(contacts, 24); };
   function bakeSync(force) {
     if (!BK.ok || !unit) return; if (!force && ++bkN % 12) return;
     items.forEach(it => { if (it.bk >= 0) { const r = BK.cur.m.items[it.bk]; if (Math.abs(it.g.position.x - r.x) > 0.012 || Math.abs(it.g.position.z - r.z) > 0.012 || Math.abs(Math.sin((it.g.rotation.y - r.rot) / 2)) > 0.004) { BK.release(it); } } });
@@ -1568,10 +1590,10 @@
   // ---------- 后期：环境光遮蔽、选中描边、抗锯齿（只在俯瞰视角开启；脚本没加载到就退回普通渲染）----------
   // ---------- 成片调色：锐化、对比曲线、高光偏暖暗部偏冷、暗角、细颗粒。放在所有后期的最后一步 ----------
   const GradeShader = {
-    uniforms: { tDiffuse: { value: null }, res: { value: new T.Vector2(1, 1) }, time: { value: 0 }, sharp: { value: 0.38 } },
+    uniforms: { tDiffuse: { value: null }, res: { value: new T.Vector2(1, 1) }, time: { value: 0 }, sharp: { value: 0.38 }, wb: { value: 1 } },
     vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
     fragmentShader: [
-      'uniform sampler2D tDiffuse; uniform vec2 res; uniform float time; uniform float sharp; varying vec2 vUv;',
+      'uniform sampler2D tDiffuse; uniform vec2 res; uniform float time; uniform float sharp; uniform float wb; varying vec2 vUv;',
       'float h(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }',
       'void main() {',
       '  vec2 px = 1.0 / res; vec4 c = texture2D(tDiffuse, vUv);',
@@ -1579,26 +1601,28 @@
       '  vec3 col = clamp(c.rgb + (c.rgb - n) * sharp, 0.0, 1.0);',
       '  col = mix(col, col * col * (3.0 - 2.0 * col), ' + (BK.ok ? '0.42' : '0.26') + ');',
       '  float l = dot(col, vec3(0.2126, 0.7152, 0.0722));',
-      '  col += vec3(0.012, 0.005, -0.010) * smoothstep(0.5, 1.0, l) + vec3(-0.006, 0.0, 0.010) * (1.0 - smoothstep(0.0, 0.4, l));',
+      '  col += mix(vec3(0.012, 0.005, -0.010), vec3(-0.016, 0.006, 0.026), wb) * smoothstep(0.5, 1.0, l) + vec3(-0.006, 0.0, 0.010) * (1.0 - smoothstep(0.0, 0.4, l));',
       '  col = mix(vec3(l), col, ' + (BK.ok ? '0.92' : '1.05') + ');',
-      '  col *= ' + (BK.ok ? 'vec3(1.0)' : 'vec3(1.02, 0.995, 0.978)') + ';',
+      '  col *= ' + (BK.ok ? 'mix(vec3(1.0), vec3(0.985, 1.003, 1.026), wb)' : 'vec3(1.02, 0.995, 0.978)') + ';',
       '  vec2 d = vUv - 0.5; col *= mix(0.93, 1.0, smoothstep(0.80, 0.18, dot(d, d) * 1.9));',
       '  col += (h(vUv * res + time * 61.0) - 0.5) * 0.014;',
       '  gl_FragColor = vec4(col, c.a);',
       '}'].join('\n')
   };
+  const cl01 = v => Math.max(0, Math.min(1, v));
   const grades = [], mkGrade = () => { const g = new T.ShaderPass(GradeShader); grades.push(g); return g; };
   // 环境光遮蔽那一遍用的是覆盖材质：玻璃、天花、带蒙皮的人物不参与
   const aoWrap = s => { const ro = s.renderOverride.bind(s); s.renderOverride = function (a, b, c, d, e) { const vis = noAO.map(m => m.visible), am = avatar.mesh, av = am && am.visible; noAO.forEach(m => { m.visible = false; }); if (am) am.visible = false; labelG.visible = false; ro(a, b, c, d, e); noAO.forEach((m, i) => { m.visible = vis[i]; }); if (am) am.visible = av; labelG.visible = view === 'build'; }; };
   // 接触阴影：书压在桌面上、花瓶底、椅脚、靠垫缝这些几厘米内的暗部。烘焙的光照网格有 5～7 厘米，细处由这一遍补上
+  const ACU = BK.ok ? BK.uniforms.uAcc : { value: 0 };
   const contactAO = (p, far) => { const m = p.ssaoMaterial, s = m.fragmentShader, i = s.indexOf('void main()'); if (i < 0) return;
-    m.fragmentShader = s.slice(0, i) + `float ign(vec2 q) { return fract(52.9829189 * fract(dot(q, vec2(0.06711056, 0.00583715)))); }
+    m.uniforms.uAcc = ACU; m.fragmentShader = s.slice(0, i) + `float ign(vec2 q) { return fract(52.9829189 * fract(dot(q, vec2(0.06711056, 0.00583715)))); } uniform float uAcc;
 void main() {
   float dp = getDepth(vUv); if (dp > 0.99999) { gl_FragColor = vec4(1.0); return; }
   float z = getViewZ(dp); if (z < -14.0) { gl_FragColor = vec4(1.0); return; }
   vec3 P = getViewPosition(vUv, dp, z), N = normalize(getViewNormal(vUv)); float fw = 1.0 - smoothstep(9.0, 14.0, -z);
   { vec2 px = 1.5 / resolution; vec3 a1 = normalize(getViewNormal(vUv + vec2(px.x, 0.0))), a2 = normalize(getViewNormal(vUv - vec2(px.x, 0.0))); if (dot(a1, a2) > 0.97 && dot(N, a1) < 0.9) N = a1; a1 = normalize(getViewNormal(vUv + vec2(0.0, px.y))); a2 = normalize(getViewNormal(vUv - vec2(0.0, px.y))); if (dot(a1, a2) > 0.97 && dot(N, a1) < 0.9) N = a1; } // 两块墙接缝处露出的半毫米侧边不算
-  vec2 pr = vec2(cameraProjectionMatrix[0][0], cameraProjectionMatrix[1][1]) * 0.5 / -z; float a0 = ign(gl_FragCoord.xy) * 6.2831853, sA = 0.0, sB = 0.0;
+  vec2 pr = vec2(cameraProjectionMatrix[0][0], cameraProjectionMatrix[1][1]) * 0.5 / -z; float a0 = (ign(gl_FragCoord.xy) + uAcc) * 6.2831853, sA = 0.0, sB = 0.0;
   for (int i = 0; i < 14; i++) { float f = (float(i) + 0.5) / 14.0, r = 0.004 + 0.24 * f * f, a = a0 + float(i) * 2.3999632; vec2 u = vUv + vec2(cos(a), sin(a)) * r * pr; if (u.x < 0.0 || u.y < 0.0 || u.x > 1.0 || u.y > 1.0) continue;
     float d2 = getDepth(u); vec3 v = getViewPosition(u, d2, getViewZ(d2)) - P; float vv = dot(v, v), vn = dot(v, N) - 0.0016 * -z, l = sqrt(vv) + 1e-4;
     float k = max(vn / l, 0.0); sA += k * max(1.0 - vv / 0.0049, 0.0); sB += k * max(1.0 - vv / 0.0625, 0.0); }
@@ -1617,7 +1641,7 @@ void main() {
       composer.addPass(mkGrade());
     } catch (e) { composer = null; }
   })();
-  let walkC = null, fxaa2 = null, walkHQ = null, fxaa3 = null, hq = true, shN = 0, shBoost = 90, prDirty = false, hqBeauty = null, hqChk = 0; const perf = { n: 0, t: 0, skip: 120 }, shKick = n => { shBoost = Math.max(shBoost, n || 30); };
+  let walkC = null, fxaa2 = null, walkHQ = null, fxaa3 = null, hq = true, shN = 0, shBoost = 90, prDirty = false, hqBeauty = null, hqChk = 0; const perf = { n: 0, t: 0, skip: 120 }, ACC = { n: -1, still: 0, max: 72, a: null, b: null, k: '', m: null, sc: null, cam: null }, accReset = () => { ACC.n = -1; ACC.still = 0; }, shKick = n => { accReset(); shBoost = Math.max(shBoost, n || 30); };
   // 走动视角的画面直接用多重采样渲染（真的抗锯齿，边缘清楚）；以前靠后期抹边，整幅画面会跟着发糊。不支持的浏览器才退回后期抹边
   const msaa = !!(renderer.capabilities.isWebGL2 && T.WebGLMultisampleRenderTarget), smpN = () => (renderer.getPixelRatio() > 1.6 ? 2 : 4);
   const mkRT = (ms, extra) => { const o = Object.assign({ minFilter: T.LinearFilter, magFilter: T.LinearFilter, format: T.RGBAFormat }, extra || {}); const r = ms ? new T.WebGLMultisampleRenderTarget(4, 4, o) : new T.WebGLRenderTarget(4, 4, o); if (ms) r.samples = smpN(); r.texture.encoding = T.sRGBEncoding; return r; };
@@ -1643,9 +1667,32 @@ void main() {
     } catch (e) { walkC = null; walkHQ = null; }
   })();
   const setSmp = () => { if (!msaa) return; const n = smpN(), L = []; if (walkC) L.push(walkC.renderTarget1, walkC.renderTarget2); if (hqBeauty) L.push(hqBeauty); L.forEach(r => { if (r.samples !== n) { r.samples = n; r.dispose(); } }); };
+  // ---------- 停下来就越看越细：人一站定，把几十帧（每帧错开不到一个像素、太阳也挪一点点）叠成一张 ----------
+  // 叠完以后锯齿、阴影边、倒影和角落暗部里的颗粒全部磨平，然后停止重画，显卡也歇着；一动就立刻回到实时画面
+  function accOK() {
+    if (!walkHQ || !hq || orbit() || view !== 'first' || TR.on || placing || path || player.moving > 0.01 || drag || !BK.on || probeDirty || shBoost > 0 || waters.some(w => w.on === undefined ? w.t <= 1.2 : w.on)) return false;
+    const c = camera.matrixWorld.elements, s = c.map(v => v.toFixed(5)).join() + camera.fov.toFixed(3) + canvas.width + 'x' + canvas.height + dayV + (ring.visible ? ring.position.x.toFixed(3) + ring.position.z.toFixed(3) + ring.material.opacity + ring.material.color.getHex() : '') + items.length + (marker.visible ? 1 : 0); if (s !== ACC.k) { ACC.k = s; accReset(); return false; } return ++ACC.still > 5;
+  }
+  const hal = (i, b) => { let f = 1, r = 0; while (i > 0) { f /= b; r += f * (i % b); i = Math.floor(i / b); } return r; };
+  function accInit(W, H) {
+    if (!ACC.m) { ACC.m = new T.ShaderMaterial({ uniforms: { a: { value: null }, b: { value: null }, w: { value: 1 }, o: { value: 0 } }, depthTest: false, depthWrite: false, vertexShader: 'varying vec2 v; void main() { v = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }', fragmentShader: 'uniform sampler2D a, b; uniform float w, o; varying vec2 v; void main() { vec4 c = texture2D(a, v); if (o > 0.5) { float n = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))); gl_FragColor = vec4(c.rgb + (n - 0.5) / 255.0, 1.0); } else gl_FragColor = vec4(mix(texture2D(b, v).rgb, c.rgb, w), 1.0); }' }); ACC.m.toneMapped = false; ACC.sc = new T.Scene(); const q = new T.Mesh(new T.PlaneGeometry(2, 2), ACC.m); q.frustumCulled = false; ACC.sc.add(q); ACC.cam = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1); }
+    if (!ACC.a) { const o = { type: T.FloatType, format: T.RGBAFormat, minFilter: T.NearestFilter, magFilter: T.NearestFilter, depthBuffer: false, stencilBuffer: false }; ACC.a = new T.WebGLRenderTarget(W, H, o); ACC.b = new T.WebGLRenderTarget(W, H, o); }
+    if (ACC.a.width !== W || ACC.a.height !== H) { ACC.a.setSize(W, H); ACC.b.setSize(W, H); }
+  }
+  function accShow() { const oe = renderer.outputEncoding, sh = renderer.shadowMap.autoUpdate; ACC.m.uniforms.a.value = ACC.a.texture; ACC.m.uniforms.o.value = 1; renderer.setRenderTarget(null); renderer.render(ACC.sc, ACC.cam); }
+  function accStep() {
+    const W = canvas.width, H = canvas.height; accInit(W, H); if (ACC.n < 0) ACC.n = 0;
+    if (ACC.n >= ACC.max) { if (++ACC.idle % 30 === 0) accShow(); renderer.shadowMap.needsUpdate = false; return; }
+    const i = ACC.n, sp = sun.position.clone(), st = sun.target ? sun.target.position : null; ACC.idle = 0;
+    if (i > 0) { camera.setViewOffset(W, H, hal(i, 2) - 0.5, hal(i, 3) - 0.5, W, H); const an = i * 2.3999632, r = Math.sqrt((i % 24 + 0.5) / 24) * 0.0085 * (st ? sp.distanceTo(st) : sp.length()); const d = st ? sp.clone().sub(st).normalize() : sp.clone().normalize(), u = new T.Vector3(-d.z, 0, d.x).normalize(), v = new T.Vector3().crossVectors(d, u); sun.position.addScaledVector(u, Math.cos(an) * r).addScaledVector(v, Math.sin(an) * r); sun.updateMatrixWorld(true); }
+    ACU.value = (i * 0.61803399) % 1; renderer.shadowMap.needsUpdate = true;
+    try { planar(); walkHQ.renderToScreen = false; walkHQ.render(); } finally { walkHQ.renderToScreen = true; if (i > 0) { camera.clearViewOffset(); sun.position.copy(sp); sun.updateMatrixWorld(true); } ACU.value = 0; }
+    const M = ACC.m.uniforms; M.a.value = walkHQ.readBuffer.texture; M.b.value = ACC.a.texture; M.w.value = 1 / (i + 1); M.o.value = 0; renderer.setRenderTarget(ACC.b); renderer.render(ACC.sc, ACC.cam); const t = ACC.a; ACC.a = ACC.b; ACC.b = t; ACC.n++; accShow();
+  }
   function render() {
+    if (BK.ok && walkHQ) { try { if (ACC.force || accOK()) { grades.forEach(g => { g.uniforms.time.value = (ACC.n % 40) / 40; g.uniforms.wb.value = cl01(dayV * 1.6 - 0.5); }); accStep(); return; } } catch (err) { ACC.max = 0; ACC.force = false; if (window.console) console.warn('acc', err.message); } }
     if (BK.ok) { if (!orbit()) planar(); else BK.uniforms.uRfl.value.x = 0; }
-    const tm = (performance.now() % 4000) / 4000; grades.forEach(g => { g.uniforms.time.value = tm; });
+    const tm = (performance.now() % 4000) / 4000; grades.forEach(g => { g.uniforms.time.value = tm; g.uniforms.wb.value = BK.ok ? cl01(dayV * 1.6 - 0.5) : 0; });
     if (walkHQ && hq && !orbit()) { try { const gl = hqChk > 0 ? renderer.getContext() : null; if (gl && hqChk === 3) gl.getError(); walkHQ.render(); if (gl && --hqChk === 0 && gl.getError()) { walkHQ = null; hqBeauty = null; } return; } catch (e) { walkHQ = null; } }
     if (walkC && !orbit()) { try { walkC.render(); return; } catch (e) { walkC = null; } }
     if (composer && orbit()) {
@@ -1743,14 +1790,14 @@ void main() {
     if (player.state === 'walk') collide();
     if (placing && ptr.has && !ptr.touch && !drag) { const p = floorPoint(); if (p) { placing.it.g.position.x = p[0]; placing.it.g.position.z = p[1]; } }
     const k = reduced ? 1 : Math.min(1, dt * 6);
-    items.forEach(it => { if (!it.parts.doors || !it.parts.doors.length) return; const tgt = it.open ? 1 : 0; if (Math.abs(it.t - tgt) < 0.001) return; it.t += (tgt - it.t) * k; it.parts.doors.forEach(d => { d.pivot.rotation[d.axis] = d.open * it.t; }); });
-    sliders.forEach(sd => { const tg = Math.hypot(player.x - sd.cx, player.z - sd.cz) < 1.6 ? 1 : 0; if (Math.abs(sd.t - tg) < 0.001) return; sd.t += (tg - sd.t) * k; const p = sd.p0 + (sd.p1 - sd.p0) * sd.t, off = 0.06 * Math.min(1, sd.t * 4); if (sd.ax) { sd.pane.position.z = p; sd.pane.position.x = sd.fx + off; } else { sd.pane.position.x = p; sd.pane.position.z = sd.fx + off; } });
-    autoDoors.forEach(a => { const tg = Math.hypot(player.x - a.x, player.z - a.z) < (a.r || 1.3) ? 1 : 0; if (a.t !== tg) { a.t += (tg - a.t) * Math.min(1, dt * 7); if (Math.abs(a.t - tg) < 0.01) a.t = tg; a.pv.rotation.y = a.base + a.ang * a.t; } });
+    items.forEach(it => { if (!it.parts.doors || !it.parts.doors.length) return; const tgt = it.open ? 1 : 0; if (Math.abs(it.t - tgt) < 0.001) return; accReset(); it.t += (tgt - it.t) * k; it.parts.doors.forEach(d => { d.pivot.rotation[d.axis] = d.open * it.t; }); });
+    sliders.forEach(sd => { const tg = Math.hypot(player.x - sd.cx, player.z - sd.cz) < 1.6 ? 1 : 0; if (Math.abs(sd.t - tg) < 0.001) return; accReset(); sd.t += (tg - sd.t) * k; const p = sd.p0 + (sd.p1 - sd.p0) * sd.t, off = 0.06 * Math.min(1, sd.t * 4); if (sd.ax) { sd.pane.position.z = p; sd.pane.position.x = sd.fx + off; } else { sd.pane.position.x = p; sd.pane.position.z = sd.fx + off; } });
+    autoDoors.forEach(a => { const tg = Math.hypot(player.x - a.x, player.z - a.z) < (a.r || 1.3) ? 1 : 0; if (a.t !== tg) { accReset(); a.t += (tg - a.t) * Math.min(1, dt * 7); if (Math.abs(a.t - tg) < 0.01) a.t = tg; a.pv.rotation.y = a.base + a.ang * a.t; } });
     for (let i = 0; i < waters.length; i++) waters[i].update(dt);
     poseFigure(dt); if (TR.on) { near = null; $('prompt').style.display = 'none'; } else findNear(); updateRing(); updateCamera(dt); updateCut(dt); if (dockOn && dockSel !== selected) { if (selected && !selected.cat.fixed && CATS.indexOf(selected.cat.cat) >= 0) dockCat = selected.cat.cat; renderDock(); }
     // 影子：屋里的东西基本不动，不必每帧重画两张大阴影图。摆放和俯视、跟随视角里人物在走时每帧画；其余每 8 帧画一次
     shN = (shN + 1) % 8; renderer.shadowMap.needsUpdate = shBoost > 0 || orbit() || shN === 0 || (view === 'follow' && (sp > 0 || player.moving > 0.02 || shN % 3 === 0)); if (shBoost > 0) shBoost--;
-    render(); if (!firstFrame && (!BK.ok || BK.on || BK.failed || performance.now() > 12000)) { firstFrame = true; (window.HBT_PERF || {}).first = performance.now(); setTimeout(wantAvatar, 1500); const L = $('loading'); if (L) { L.classList.add('done'); setTimeout(() => L.remove(), 700); } setTimeout(() => $('hint').classList.add('gone'), 16000); } if ((frameN = (frameN + 1) % 3) === 0) { try { miniDraw(); } catch (err) { } } requestAnimationFrame(frame);
+    render(); if (!firstFrame && (!BK.ok || BK.on || BK.failed || performance.now() > 12000)) { firstFrame = true; (window.HBT_PERF || {}).first = performance.now(); setTimeout(wantAvatar, 1500); if (!coarse && window.HBT_SOFT && HBT_SOFT.need) setTimeout(() => { const L = Object.keys(CAT).filter(k => HBT_SOFT.isLazy(k)); let i = 0; const nx = () => { if (i < L.length) HBT_SOFT.need(L[i++]).then(() => setTimeout(nx, 250)); }; nx(); }, 5000); const L = $('loading'); if (L) { L.classList.add('done'); setTimeout(() => L.remove(), 700); } setTimeout(() => $('hint').classList.add('gone'), 16000); } if ((frameN = (frameN + 1) % 3) === 0) { try { miniDraw(); } catch (err) { } } requestAnimationFrame(frame);
   }
 
   window.addEventListener('pointerup', () => shKick(40)); window.addEventListener('keydown', e => { if (/^(Key[EF]|Enter|Space)$/.test(e.code)) shKick(40); });
@@ -1794,6 +1841,6 @@ void main() {
   }
   (function () { const r = document.getElementById('dayRange'); if (r) r.addEventListener('input', e => { setDaylight(+e.target.value / 100); if (BK.on) probeDirty = 25; }); })();
   if (/[?&]tour\b/.test(location.search)) { const w = setInterval(() => { if (firstFrame) { clearInterval(w); setTimeout(() => tourStart(true), 1200); } }, 200); }
-  window.HBT_DEBUG = { BK, PR, TR, TOURS, tourStart, tourStop, probes: () => { renderer.shadowMap.needsUpdate = true; probeBake(); }, probeAt, get probeN() { return probes.length; }, render: () => render(), resize: () => resize(), bakeSync, orbitOff: () => setView("first"), get bakeShell() { return bakeShell; }, get unitG() { return unitG; }, get unit() { return unit; }, select: it => select(it), restyle: (it, k) => restyle(it, k), finish: (it, o) => { Object.assign(it.def, o); finApply(it); save(); }, get hq() { return hq; }, set hq(v) { hq = !!v; perf.n = perf.t = 0; perf.lock = true; }, setQ, q: () => ({ mode: qMode, pr: renderer.getPixelRatio(), hq: hq && !!walkHQ, msaa, smp: msaa ? smpN() : 0, lock: !!perf.lock }), setDaylight, three: { scene, sun, topL, hemi, renderer, camera, get ssao() { return ssao; }, get composer() { return composer; } }, openDock, closeDock, thumb, showMenu, tall: () => tall,walkTo, findPath, primary, state: () => ({ yaw: +camYaw.toFixed(3), pitch: +livePitch.toFixed(3), dist: +liveDist.toFixed(2), view, n: items.length, path: path && path.length, sel: selected && selected.def.type, near: near && (near.cat ? near.cat.name : 'fixture') }), player, setView, buildUnit, select, items: () => items, cam: (y, p, d) => { camYaw = y; camPitch = p; if (d) camDist = d; }, act: doAction, startPlace, endPlace, openPanel };
+  window.HBT_DEBUG = { BK, PR, ACC, still: n => { accReset(); ACC.force = true; for (let i = 0; i < n; i++) render(); ACC.force = false; accReset(); }, TR, TOURS, tourStart, tourStop, probes: () => { renderer.shadowMap.needsUpdate = true; probeBake(); }, probeAt, get probeN() { return probes.length; }, render: () => render(), resize: () => resize(), bakeSync, orbitOff: () => setView("first"), get bakeShell() { return bakeShell; }, get unitG() { return unitG; }, get unit() { return unit; }, select: it => select(it), restyle: (it, k) => restyle(it, k), finish: (it, o) => { Object.assign(it.def, o); finApply(it); save(); }, get hq() { return hq; }, set hq(v) { hq = !!v; perf.n = perf.t = 0; perf.lock = true; }, setQ, q: () => ({ mode: qMode, pr: renderer.getPixelRatio(), hq: hq && !!walkHQ, msaa, smp: msaa ? smpN() : 0, lock: !!perf.lock }), setDaylight, three: { scene, sun, topL, hemi, renderer, camera, get ssao() { return ssao; }, get composer() { return composer; } }, openDock, closeDock, thumb, showMenu, tall: () => tall,walkTo, findPath, primary, state: () => ({ yaw: +camYaw.toFixed(3), pitch: +livePitch.toFixed(3), dist: +liveDist.toFixed(2), view, n: items.length, path: path && path.length, sel: selected && selected.def.type, near: near && (near.cat ? near.cat.name : 'fixture') }), player, setView, buildUnit, select, items: () => items, cam: (y, p, d) => { camYaw = y; camPitch = p; if (d) camDist = d; }, act: doAction, startPlace, endPlace, openPanel };
   requestAnimationFrame(frame);
 });
