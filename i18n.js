@@ -2,6 +2,8 @@
 (function () {
   'use strict';
   var D = [
+    // ---- 生活互动（第六轮）
+    ['做饭', 'Cook', 'اطبخ'], ['灶台', 'Hob', 'الموقد'], ['打开冰箱', 'Open the fridge', 'افتح الثلاجة'], ['关上冰箱', 'Close the fridge', 'أغلق الثلاجة'], ['关火', 'Turn off the hob', 'أطفئ الموقد'], ['单椅', 'Armchair', 'كرسي مفرد'], ['换台', 'Change channel', 'غيّر القناة'], ['洗手', 'Wash hands', 'اغسل يديك'], ['洗水果、洗盘子', 'Wash fruit and plates', 'اغسل الفاكهة والأطباق'], ['转动书架', 'Turn the bookshelf', 'أدر المكتبة'], ['关掉电视', 'Turn off the TV', 'أطفئ التلفاز'], ['淋浴', 'Shower', 'استحمّ'],
     // ---- 页面与工具条
     ['哈布图尔塔软装漫游', 'Furnishing Walkthrough', 'جولة الأثاث'],
     ['哈布图尔塔软装漫游 · 测试版', 'Al Habtoor Tower · Furnishing Walkthrough', 'برج الحبتور · جولة الأثاث'],
@@ -21,7 +23,7 @@
     ['洗澡', 'Take a shower', 'استحمّ'], ['关水', 'Turn off the water', 'أغلق الماء'], ['开水龙头', 'Turn on the tap', 'افتح الصنبور'], ['关水龙头', 'Turn off the tap', 'أغلق الصنبور'], ['使用马桶', 'Use the toilet', 'استخدم المرحاض'], ['冲水起身', 'Flush and stand up', 'اسحب السيفون وانهض'],
     ['淋浴间', 'Shower', 'الدش'], ['洗手台', 'Washbasin', 'حوض الغسيل'], ['厨房水槽', 'Kitchen sink', 'حوض المطبخ'], ['马桶', 'Toilet', 'المرحاض'],
     ['换款 · 换色', 'Change style or colour', 'تغيير الطراز أو اللون'], ['款式', 'Style', 'الطراز'], ['面料', 'Upholstery', 'القماش'], ['颜色', 'Colour', 'اللون'], ['木色', 'Wood finish', 'لون الخشب'], ['石材', 'Stone', 'الحجر'],
-    ['换成别的款式，尺寸不变', 'Switch to another design; the size stays the same', 'اختر تصميمًا آخر مع بقاء المقاس كما هو'], ['恢复原款原色', 'Back to the original design and colour', 'العودة إلى التصميم واللون الأصليين'], ['同尺寸换款', 'Alternative design, same size', 'تصميم بديل بالمقاس نفسه'],
+    ['换成别的款式，尺寸不变', 'Switch to another design; the size stays the same', 'اختر تصميمًا آخر مع بقاء المقاس كما هو'], ['恢复原款原色', 'Back to the original design and colour', 'العودة إلى التصميم واللون الأصليين'], ['换款', 'Alternative design', 'تصميم بديل'], ['同尺寸换款', 'Alternative design, same size', 'تصميم بديل بالمقاس نفسه'],
     ['圈绒', 'Bouclé', 'بوكليه'], ['粗纺', 'Tweed', 'تويد'], ['平纹布', 'Plain weave', 'نسيج سادة'], ['丝绒', 'Velvet', 'مخمل'], ['皮革', 'Leather', 'جلد'],
     ['奶白', 'Cream', 'كريمي'], ['米灰', 'Greige', 'رمادي مائل للبيج'], ['燕麦', 'Oatmeal', 'شوفاني'], ['驼色', 'Camel', 'جملي'], ['焦糖', 'Caramel', 'كراميل'], ['锈红', 'Rust', 'صدئي'], ['酒红', 'Burgundy', 'عنّابي'], ['橄榄绿', 'Olive', 'زيتوني'], ['鼠尾草绿', 'Sage', 'أخضر مريمي'], ['雾蓝', 'Dusty blue', 'أزرق ضبابي'], ['藏蓝', 'Navy', 'كحلي'], ['浅灰', 'Light grey', 'رمادي فاتح'], ['炭灰', 'Charcoal', 'فحمي'],
     ['胡桃木', 'Walnut', 'جوز'], ['橡木', 'Oak', 'بلوط'], ['浅橡木', 'Light oak', 'بلوط فاتح'], ['白蜡木', 'Ash', 'خشب الدردار'], ['乌木', 'Ebony', 'أبنوس'],

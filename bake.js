@@ -8,12 +8,26 @@
   const vol1 = T.DataTexture3D ? (() => { const t = new T.DataTexture3D(new Uint8Array([90, 90, 90, 255]), 1, 1, 1); t.format = T.RGBAFormat; t.needsUpdate = true; return t; })() : null;
   // uBk: x 开关, y 白天, z 灯光, w 贴图最大值；uBx* 反射探针所在房间的盒子
   const UN = K.uniforms = { tBkD: { value: one }, tBkL: { value: one }, tBkVD: { value: vol1 }, tBkVL: { value: vol1 }, uBk: { value: new T.Vector4(0, 1, 0.5, 1) }, uBkDc: { value: new T.Color(1, 1, 1) }, uBkLc: { value: new T.Color(0.5, 0.5, 0.5) }, uBkM: { value: new T.Vector4(1, 1, 1, 1) }, uBkO: { value: new T.Vector3() }, uBkS: { value: new T.Vector3(1, 1, 1) }, uBx0: { value: new T.Vector3() }, uBx1: { value: new T.Vector3() }, uBxP: { value: new T.Vector4(0, 0, 0, 0) }, uAcc: { value: 0 }, tRfl: { value: one }, tRflD: { value: one }, uRfl: { value: new T.Vector4(0, 1, 1, 0) }, uRflM: { value: new T.Matrix4() } };
+  // ---- 毫米级细节：每类材料一张细节图（R 高度、G 光泽差异、B 缝隙明暗），离得近才看得出来，远了由 mipmap 自己抹平 ----
+  const dtT = {}, dtIm = {}, flat = (() => { const t = new T.DataTexture(new Uint8Array([128, 128, 128, 255]), 1, 1, T.RGBAFormat); t.needsUpdate = true; return t; })();
+  function dtTex(k) { if (dtT[k]) return dtT[k]; const u = dtT[k] = { value: flat }, im = new Image(); im.onload = () => { const t = new T.Texture(im); t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = 8; t.needsUpdate = true; u.value = t; if (K.onDetail) K.onDetail(); }; (window.HBT_GATE ? HBT_GATE.p : Promise.resolve()).then(() => { im.src = 'tex/dt-' + k + '.jpg'; }); return u; }
+  // d = { k 种类, s 每米重复几次, b 凹凸（毫米）, g 光泽差异, c 缝隙明暗, m 贴图对比, m0 贴图平均亮度, uv 1＝跟着贴图方向走（木纹、洞石） }
+  function detail(s, sh) {
+    const d = s.userData.dt, uv = d.uv && s.map, rep = s.map ? s.map.repeat.x || 1 : 1; sh.uniforms.tDt = dtTex(d.k); sh.uniforms.uDtA = { value: new T.Vector4(uv ? d.s / rep : d.s, (d.b || 0) * 0.001, d.g || 0, d.c || 0) }; sh.uniforms.uDtB = { value: new T.Vector2(d.m || 0, d.m0 || 0.5) };
+    sh.fragmentShader = '#define HBT_DT\n' + sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D tDt; uniform vec4 uDtA; uniform vec2 uDtB;')
+      .replace('#include <map_fragment>', '#include <map_fragment>\n' + (s.map ? 'if (uDtB.x != 0.0) diffuseColor.rgb *= clamp(pow(max(dot(texelColor.rgb, vec3(0.3, 0.55, 0.15)), 0.004) / uDtB.y, uDtB.x), 0.25, 1.7);\n' : ''))
+      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+vec2 dtQ, dtX, dtY; { ${uv ? (d.uv === 2 ? 'dtQ = vUv.yx; dtX = dFdx(vUv).yx; dtY = dFdy(vUv).yx;' : 'dtQ = vUv; dtX = dFdx(vUv); dtY = dFdy(vUv);') : 'vec3 an = abs(vBkN), px = dFdx(vBkP), py = dFdy(vBkP); if (an.x > max(an.y, an.z)) { dtQ = vBkP.zy; dtX = px.zy; dtY = py.zy; } else if (an.y > an.z) { dtQ = vBkP.xz; dtX = px.xz; dtY = py.xz; } else { dtQ = vBkP.xy; dtX = px.xy; dtY = py.xy; }'} dtQ *= uDtA.x; dtX *= uDtA.x; dtY *= uDtA.x; }
+vec3 dtC = textureGrad(tDt, dtQ, dtX, dtY).rgb; diffuseColor.rgb *= max(1.0 + (dtC.b - 0.5) * 2.0 * uDtA.w, 0.05); roughnessFactor = clamp(roughnessFactor + (dtC.g - 0.5) * uDtA.z, 0.045, 1.0);`)
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+{ float hx = (textureGrad(tDt, dtQ + dtX, dtX, dtY).r - dtC.r) * uDtA.y, hy = (textureGrad(tDt, dtQ + dtY, dtX, dtY).r - dtC.r) * uDtA.y; vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition), dR1 = cross(sy, normal), dR2 = cross(normal, sx); float dDt = dot(sx, dR1); normal = normalize(abs(dDt) * normal - sign(dDt) * (hx * dR1 + hy * dR2)); }`);
+  }
   K.install = function (gl2, hi) {
     if (!gl2 || !vol1 || K.ok) return; K.ok = true;
     // 所有标准材质共用一套取光代码；各材质自己写的 onBeforeCompile 照常执行
     const P = T.MeshStandardMaterial.prototype;
-    Object.defineProperty(P, 'onBeforeCompile', { configurable: true, get() { const s = this; if (!s._hbtW) { s._hbtW = function (sh, r) { if (s._hbtF) s._hbtF.call(s, sh, r); for (const k in UN) sh.uniforms[k] = UN[k]; }; } return s._hbtW; }, set(f) { if (f !== this._hbtW) { this._hbtF = f; } } });
-    P.customProgramCacheKey = function () { return 'hb' + (this._hbtF ? this._hbtF.toString() : ''); };
+    Object.defineProperty(P, 'onBeforeCompile', { configurable: true, get() { const s = this; if (!s._hbtW) { s._hbtW = function (sh, r) { if (s._hbtF) s._hbtF.call(s, sh, r); for (const k in UN) sh.uniforms[k] = UN[k]; if (hi && s.userData.dt) detail(s, sh); }; } return s._hbtW; }, set(f) { if (f !== this._hbtW) { this._hbtF = f; } } });
+    P.customProgramCacheKey = function () { return 'hb' + (this._hbtF ? this._hbtF.toString() : '') + (hi && this.userData.dt ? '|dt' + (this.map ? this.userData.dt.uv || 0 : 0) + (this.map ? 1 : 0) : ''); };
     C.envmap_common_pars_fragment = '\n#ifdef STANDARD\ncentroid varying vec3 vBkP;\n#endif\n' + C.envmap_common_pars_fragment;
     C.uv2_pars_vertex += '\n#ifdef STANDARD\nattribute vec4 aBkD; attribute vec4 aBkL; attribute vec3 aBkU; centroid varying vec3 vBkD; centroid varying vec3 vBkL; centroid varying vec3 vBkU; centroid varying vec3 vBkP; centroid varying vec3 vBkN; uniform vec4 uBkM;\n#endif\n';
     C.project_vertex += '\n#ifdef STANDARD\n{ vec4 bkp = vec4(transformed, 1.0); vec3 bkn = objectNormal;\n#ifdef USE_INSTANCING\nbkp = instanceMatrix * bkp; bkn = mat3(instanceMatrix) * bkn;\n#endif\nvBkP = (modelMatrix * bkp).xyz; vBkN = mat3(modelMatrix) * bkn; vBkD = aBkD.rgb * aBkD.rgb * uBkM.x; vBkL = aBkL.rgb * aBkL.rgb * uBkM.y; vBkU = aBkU; }\n#endif\n';
@@ -41,8 +55,8 @@ vec3 hbtE(vec3 nW) {
   vec3 g = normalize(vBkN), p = vBkP + g * 0.1;
   if (vBkU.z < 0.25) return hbtVol(p, nW) * (1.0 - 0.80 * min(vBkU.x, 0.85));
   vec3 e; if (vBkU.z < 0.75) e = vBkD * uBkDc + vBkL * uBkLc; else { vec3 d = texture2D(tBkD, vBkU.xy).rgb, l = texture2D(tBkL, vBkU.xy).rgb; e = d * d * uBkM.x * uBkDc + l * l * uBkM.y * uBkLc; }
-${hi ? `#if defined(USE_NORMALMAP) || defined(USE_BUMPMAP)
-  { vec3 a = hbtVol(p, nW), b = hbtVol(p, g); e *= clamp((a + 0.02) / (b + 0.02), 0.45, 1.8); }
+${hi ? `#if defined(USE_NORMALMAP) || defined(USE_BUMPMAP) || defined(HBT_DT)
+  { vec3 a = hbtVol(p, nW), b = hbtVol(p, g), q = (a + 0.02) / (b + 0.02); e *= clamp(q * sqrt(q), 0.35, 2.0); }
 #endif` : ''}
   return e; }
 #endif
@@ -141,11 +155,19 @@ if (uBxP.w > 0.5) { vec3 rd = reflectVec + vec3(1e-5), pc = clamp(vBkP, uBx0 + 0
   // 家具：类型、位置、朝向都和烘焙时一样才用逐顶点的；挪过、换过款的改从体积里取光
   const same = (it, r) => it.def.type === r.type && Math.abs(it.g.position.x - r.x) < 0.012 && Math.abs(it.g.position.z - r.z) < 0.012 && Math.abs(Math.sin((it.g.rotation.y - r.rot) / 2)) < 0.004;
   K.match = (D, items) => { let n = 0; D.m.items.forEach(r => { if (items.some(i => same(i, r))) n++; }); return n / D.m.items.length; };
+  // 两段墙对接的地方，贴图最边上那一格取到了墙体里面的黑，会露出一条竖缝：端头的取样点往里收 6 厘米
+  function tuck(g, a, ext) {
+    const p = g.attributes.position, q = g.attributes.normal, n = p.count; ['x', 'z'].forEach(u => { const E = ext[u]; if (!E) return; const k = u === 'x' ? 0 : 2, mv = [], H = E[2] / 2, d = Math.min(0.45, 0.06 / E[2]);
+      for (let i = 0; i < n; i++) { const c = p.array[i * 3 + k]; if (Math.abs(q.array[i * 3 + k]) > 0.5 || !((c < -H + 0.004 && E[0]) || (c > H - 0.004 && E[1]))) continue;
+        let b = -1; for (let j = 0; j < n; j++) if (j !== i && Math.abs(p.array[j * 3 + k] - c) > 0.5 * E[2] && Math.abs(p.array[j * 3 + 1] - p.array[i * 3 + 1]) < 1e-4 && Math.abs(p.array[j * 3 + 2 - k] - p.array[i * 3 + 2 - k]) < 1e-4 && q.array[i * 3] * q.array[j * 3] + q.array[i * 3 + 1] * q.array[j * 3 + 1] + q.array[i * 3 + 2] * q.array[j * 3 + 2] > 0.9) { b = j; break; }
+        if (b >= 0) mv.push([i, a[i * 3] + (a[b * 3] - a[i * 3]) * d, a[i * 3 + 1] + (a[b * 3 + 1] - a[i * 3 + 1]) * d]); }
+      mv.forEach(m => { a[m[0] * 3] = m[1]; a[m[0] * 3 + 1] = m[2]; }); });
+  }
   function shellTo(D, shell) {
     const m = D.m; let at = 0, vi = 0, li = 0, miss = 0;
     shell.forEach(e => {
       const n = e.o.geometry.attributes.position.count;
-      if (e.mode === 'l') { const uv = m.uv[li], ok = m.ln[li] === n && uv && uv.length === n * 2; li++; let g = e.o.geometry; if (g.userData.shared) { g = e.o.geometry = g.clone(); g.userData = {}; } if (!ok) { miss++; konst(g, 0); return; } const a = new Float32Array(n * 3); for (let i = 0; i < n; i++) { a[i * 3] = uv[i * 2]; a[i * 3 + 1] = uv[i * 2 + 1]; a[i * 3 + 2] = 1; } g.setAttribute('aBkU', new T.BufferAttribute(a, 3)); return; }
+      if (e.mode === 'l') { const uv = m.uv[li], ok = m.ln[li] === n && uv && uv.length === n * 2; li++; let g = e.o.geometry; if (g.userData.shared) { g = e.o.geometry = g.clone(); g.userData = {}; } if (!ok) { miss++; konst(g, 0); return; } const a = new Float32Array(n * 3); for (let i = 0; i < n; i++) { a[i * 3] = uv[i * 2]; a[i * 3 + 1] = uv[i * 2 + 1]; a[i * 3 + 2] = 1; } if (e.o.userData.ext) tuck(g, a, e.o.userData.ext); g.setAttribute('aBkU', new T.BufferAttribute(a, 3)); return; }
       const w = m.vn[vi]; if (m.vs[vi] === 'shell' && w === n) setV(e.o, D, at, n); else miss++; at += w; vi++;
     });
     return [at, vi, miss];

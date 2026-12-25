@@ -48,7 +48,7 @@
   // ---------- 天空与城市 ----------
   const worldG = new T.Group(); scene.add(worldG); const cityT0 = performance.now(), CITY = HBT_WORLD.build(T, lin); window.HBT_PERF.city = performance.now() - cityT0; const bgSky = lin(0xecd8bc), bgStudio = lin(0xd8d0c4); let tableG = null;
   // 黄昏天空：按仰角渐变，带太阳和光晕；远处是低于视线的城市
-  const skyU = { sunDir: { value: new T.Vector3(0.3, 0.42, 0.85).normalize() }, uDay: { value: 1 }, uFogC: { value: scene.fog.color } }; let dayV = 1; const sunWarm = new T.Color(0xffb06a).convertSRGBToLinear(), sunNoon = new T.Color(0xfff2de).convertSRGBToLinear(), hemiDay = new T.Color(0xffe8cc).convertSRGBToLinear(), hemiNight = new T.Color(0x8ea0c8).convertSRGBToLinear(), fogNight = new T.Color(0x0b0f1a).convertSRGBToLinear(), fogDusk = new T.Color(0xe9c8a4).convertSRGBToLinear(), fogNoon = new T.Color(0xcfdbe6).convertSRGBToLinear();
+  const skyU = { sunDir: { value: new T.Vector3(0.3, 0.42, 0.85).normalize() }, uDay: { value: 1 }, uFogC: { value: scene.fog.color } }; let dayV = 1, PANO = null; const sunWarm = new T.Color(0xffb06a).convertSRGBToLinear(), sunNoon = new T.Color(0xfff2de).convertSRGBToLinear(), hemiDay = new T.Color(0xffe8cc).convertSRGBToLinear(), hemiNight = new T.Color(0x8ea0c8).convertSRGBToLinear(), fogNight = new T.Color(0x0b0f1a).convertSRGBToLinear(), fogDusk = new T.Color(0xe9c8a4).convertSRGBToLinear(), fogNoon = new T.Color(0xcfdbe6).convertSRGBToLinear();
   (function world() {
     const sky = new T.Mesh(new T.SphereGeometry(16500, 48, 24), new T.ShaderMaterial({
       uniforms: skyU, side: T.BackSide, depthWrite: false, fog: false,
@@ -76,6 +76,7 @@
         }` }));
     worldG.add(sky);
     worldG.add(CITY.group);
+    if (window.HBT_PANO && !/[?&]nopano/.test(location.search)) PANO = window.HBT_PANO(T, renderer, worldG, CITY.group, coarse, () => { try { accReset(); shKick(10); } catch (e) { } if (typeof probeSoon === 'function') probeSoon(); });
   })();
 
   // ---------- 材质 ----------
@@ -122,9 +123,9 @@
   const imgFl = (u, old) => { if (!BK.ok) return old; const t = new T.Texture(); t.wrapS = t.wrapT = T.RepeatWrapping; t.encoding = T.sRGBEncoding; t.anisotropy = 16; t.image = old.image; t.needsUpdate = true; const im = new Image(); im.onload = () => { t.image = im; t.needsUpdate = true; }; im.src = u; return t; }; // 地面用整张石材、木地板贴图；图没到之前先垫旧的
   const WM = {
     wall: std({ color: BK.ok ? 0xe7ddd0 : 0xf4f1ec, roughness: 0.93, bumpMap: MAT.noise(), bumpScale: 0.0005 }), cab: std({ color: 0xcbc3b9, roughness: 0.14, envMapIntensity: 1.25 }), cabw: std({ color: 0xcbc3b9, roughness: 0.14, envMapIntensity: 1.25 }),
-    stone: std({ color: 0xf5f4f0, roughness: 0.2 }), skirt: std({ color: 0x9a9084, roughness: 0.42 }), mat: std({ color: 0x8c8274, roughness: 0.95 }), plate: std({ color: 0x7d6349, roughness: 0.34, metalness: 0.85 }), plateD: std({ color: 0x5a4733, roughness: 0.3, metalness: 0.85 }), frost: new T.MeshStandardMaterial({ color: 0xf2f6f6, transparent: true, opacity: 0.62, roughness: 0.55, depthWrite: false }), bathf: std({ map: bathT, roughness: 0.6 }), btile: std({ map: btileT, color: 0xe9ecee, roughness: 0.34, envMapIntensity: 0.9 }), wood: std({ map: imgFl('tex/floor-oak.jpg', woodT), roughness: 0.5 }), appl: std({ color: 0x2a2725, roughness: 0.35, metalness: 0.4 }), ceil: std({ color: BK.ok ? 0xefe8dd : 0xf7f2ea, roughness: 0.95, emissive: 0xf3e6d2, emissiveIntensity: 0.16 }),
+    stone: std({ color: 0xf5f4f0, roughness: 0.2 }), skirt: std({ color: 0x9a9084, roughness: 0.42 }), mat: std({ color: 0x8c8274, roughness: 0.95 }), plate: std({ color: 0x7d6349, roughness: 0.34, metalness: 0.85 }), plateD: std({ color: 0x5a4733, roughness: 0.3, metalness: 0.85 }), frost: new T.MeshStandardMaterial({ color: 0xf2f6f6, transparent: true, opacity: 0.62, roughness: 0.55, depthWrite: false }), bathf: std({ map: bathT, roughness: 0.6 }), btile: std({ map: btileT, color: 0xe9ecee, roughness: 0.34, envMapIntensity: 0.9 }), wood: std({ map: imgFl('tex/floor-oak.webp', woodT), roughness: 0.5 }), appl: std({ color: 0x2a2725, roughness: 0.35, metalness: 0.4 }), ceil: std({ color: BK.ok ? 0xefe8dd : 0xf7f2ea, roughness: 0.95, emissive: 0xf3e6d2, emissiveIntensity: 0.16 }),
     frame: std({ color: 0xf2efe9, roughness: 0.45, metalness: 0.08 }), railM: std({ color: 0xc9ccce, roughness: 0.3, metalness: 0.9 }), door: oakG, doorE: oakG,
-    tile: std({ map: imgFl('tex/floor-stone.jpg', travT), color: 0xdcd2c6, roughness: 0.12, envMapIntensity: 0.6 }), // 实景和效果图的地面是暖米色抛光砖，不是发白的
+    tile: std({ map: imgFl('tex/floor-stone.webp', travT), color: 0xdcd2c6, roughness: 0.12, envMapIntensity: 0.6 }), // 实景和效果图的地面是暖米色抛光砖，不是发白的
     deck: std({ map: deckT, roughness: 0.85 }),
     glass: std({ color: 0xd5e6ee, transparent: true, opacity: 0.13, roughness: 0.05, depthWrite: false, envMapIntensity: 1.6 }),
     handle: std({ color: 0xb9a47f, roughness: 0.3, metalness: 1 }),
@@ -134,6 +135,9 @@
     steel: std({ color: 0xc8c8c6, roughness: 0.3, metalness: 1 }), steelD: std({ color: 0x8e8e8c, roughness: 0.4, metalness: 1 }),
     ring: new T.MeshBasicMaterial({ color: 0x8a8580 }), ghost: new T.MeshBasicMaterial({ colorWrite: false, depthWrite: false })
   };
+  if (BK.ok) BK.onDetail = () => { try { accReset(); shKick(2); } catch (e) { } }; window.HBT_ONTEX = () => { try { accReset(); shKick(2); } catch (e) { } };
+  const DT = (o, k, s, b, g, c, uv) => { [].concat(o).forEach(m => { if (m) m.userData.dt = { k, s, b, g, c, uv }; }); };
+  DT([WM.wall, WM.ceil], 'wall', 3.2, 0.30, 0.10, 0.045); DT([WM.tile, WM.stone], 'stone', 2.2, 0.03, 0.10, 0.10); DT([WM.wood], 'smu', 1.6, 0.05, 0.34, 0.10); DT(oakG, 'wood', 5, 0.25, 0.4, 0.34, 2); DT([WM.cab, WM.cabw, WM.steel, WM.steelD, WM.railM, WM.handle, WM.plate, WM.plateD, WM.appl, WM.btile], 'smu', 2.4, 0.04, 0.16, 0.04); DT([WM.skirt, WM.frame, WM.base], 'smu', 3, 0.08, 0.22, 0.05); DT([WM.drape, WM.mat], 'fib', 18, 0.7, 0, 0.28); DT([WM.deck, WM.slab, WM.bathf], 'cer', 6, 0.35, 0.3, 0.22);
   // 玻璃：透过去的只压暗一点点，照出来的屋里倒影单独加上去（夜里窗上能看到灯光和家具的影子）
   if (BK.ok) WM.glass.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <tonemapping_fragment>', 'vec3 gsp = (reflectedLight.indirectSpecular * 1.25 + reflectedLight.directSpecular) + reflectedLight.indirectDiffuse * 0.02; float gal = clamp(0.07 + max(gsp.r, max(gsp.g, gsp.b)) * 0.5, 0.07, 0.6); gl_FragColor = vec4(gsp / gal, gal);\n#include <tonemapping_fragment>'); };
   ['wall', 'ceil', 'tile', 'wood', 'bathf', 'btile', 'skirt', 'frame', 'base', 'cab', 'cabw'].forEach(k => { if (WM[k]) giMat(WM[k]); });
@@ -159,14 +163,13 @@
     const g = new T.Group(), dir = { n: [0, -1], s: [0, 1], w: [-1, 0], e: [1, 0] }[front], dx = s[2] - s[0], dz = s[3] - s[1], w = dir[0] ? dz : dx, dep = dir[0] ? dx : dz;
     g.position.set((s[0] + s[2]) / 2 + dir[0] * dep / 2, y0, (s[1] + s[3]) / 2 + dir[1] * dep / 2); g.rotation.y = Math.atan2(dir[0], dir[1]);
     const P = (bw, bh, bd, mat, x, y, z) => { const b = mesh(new T.BoxGeometry(bw, bh, bd), mat, x, y, z || bd / 2, false); b.raycast = () => { }; g.add(b); return b; };
-    const bar = (len, x, y, vertical) => { const b = mesh(new T.CylinderGeometry(0.009, 0.009, len, 12), AM.steel, x, y, 0.038, false); if (!vertical) b.rotation.z = PI / 2; b.raycast = () => { }; g.add(b); [-1, 1].forEach(k => P(0.012, 0.012, 0.036, AM.steel, vertical ? x : x + k * (len / 2 - 0.03), vertical ? y + k * (len / 2 - 0.03) : y, 0.018)); };
+    const bar = (len, x, y, vertical, to) => { const n0 = g.children.length, b = mesh(new T.CylinderGeometry(0.009, 0.009, len, 12), AM.steel, x, y, 0.038, false); if (!vertical) b.rotation.z = PI / 2; b.raycast = () => { }; g.add(b); [-1, 1].forEach(k => P(0.012, 0.012, 0.036, AM.steel, vertical ? x : x + k * (len / 2 - 0.03), vertical ? y + k * (len / 2 - 0.03) : y, 0.018)); if (to) g.children.slice(n0).forEach(c => { c.position.x -= to.position.x; to.add(c); }); };
     if (kind === 'oven') { // 灶台下面的嵌入式烤箱
       body.material = AM.glass; [0.006, h - 0.006].forEach(y => P(w, 0.012, 0.006, AM.steel, 0, y)); [-1, 1].forEach(k => P(0.012, h, 0.006, AM.steel, k * (w / 2 - 0.006), h / 2));
       P(w - 0.03, 0.085, 0.006, AM.steel, 0, h - 0.06); P(0.1, 0.03, 0.008, AM.disp, 0, h - 0.06); [-0.2, 0.2].forEach(x => { const k = mesh(new T.CylinderGeometry(0.016, 0.016, 0.02, 20), AM.dark, x, h - 0.06, 0.014, false); k.rotation.x = PI / 2; k.raycast = () => { }; g.add(k); });
       bar(w - 0.14, 0, h - 0.15); P(w - 0.18, h - 0.34, 0.003, AM.dark, 0, (h - 0.2) / 2 + 0.02);
     } else if (kind === 'fridgeInt') { // 内嵌冰箱：门板和橱柜同色，只露出门缝和拉手
-      body.material = WM.cab; P(w, 0.005, 0.003, AM.dark, 0, h * 0.34); P(w, 0.005, 0.003, AM.dark, 0, h * 0.87); [-1, 1].forEach(k => P(0.004, h, 0.003, AM.dark, k * (w / 2 - 0.002), h / 2));
-      bar(0.5, w / 2 - 0.07, h * 0.6, true); bar(0.3, w / 2 - 0.07, h * 0.2, true);
+      body.material = WM.cab; const fx = fridgeUnit(g, w, h, dep, body, bar, [dx, dz]), ax = (s[0] + s[2]) / 2 + dir[0] * dep / 2, az = (s[1] + s[3]) / 2 + dir[1] * dep / 2; fixtures.push({ x: ax + dir[0] * 0.5, z: az + dir[1] * 0.5, r: 0.55, tx: ax, tz: az, act: fx.act, label: fx.label });
     } else if (dep < 0.06) { // 高柜里叠放的烤箱和微波炉
       body.material = AM.glass; const split = h * 0.58;
       [0.006, split, h - 0.006].forEach(y => P(w, 0.012, 0.006, AM.steel, 0, y)); [-1, 1].forEach(k => P(0.012, h, 0.006, AM.steel, k * (w / 2 - 0.006), h / 2));
@@ -188,7 +191,8 @@
   const CD = { seam: std({ color: 0x6f6456, roughness: 0.6 }), kick: std({ color: 0x2c2926, roughness: 0.6 }) };
   // 吊柜下面：白色防溅墙板，加一条柜底灯带把墙板从上往下打亮（实景厨房就是这样）
   const splashT = flTex(64, (g, s) => { const gr = g.createLinearGradient(0, 0, 0, s); gr.addColorStop(0, '#ffffff'); gr.addColorStop(0.35, '#9a9a9a'); gr.addColorStop(1, '#3a3a3a'); g.fillStyle = gr; g.fillRect(0, 0, s, s); });
-  const splashM = new T.MeshStandardMaterial({ color: 0xf3f2ef, roughness: 0.22, emissive: 0xfff0d8, emissiveMap: splashT, emissiveIntensity: 0.6 }), ledM = new T.MeshBasicMaterial({ color: 0xfff3dd });
+  const splashM = new T.MeshStandardMaterial({ color: 0x49443b, roughness: 0.22, emissive: 0xfff0d8, emissiveMap: splashT, emissiveIntensity: 0.03 }), ledM = new T.MeshBasicMaterial({ color: 0xfff3dd }); splashM.userData.bakeEm = 0.6; // 烘焙时墙面灯按实际亮度发光，画面里压暗，不然一片死白
+
   function splash(s, y0, face) {
     const g = new T.Group(), dir = { n: [0, -1], s: [0, 1], w: [-1, 0], e: [1, 0] }[face], dx = s[2] - s[0], dz = s[3] - s[1], w = dir[0] ? dz : dx, dep = dir[0] ? dx : dz, bot = 0.92;
     g.position.set((s[0] + s[2]) / 2 + dir[0] * dep / 2, 0, (s[1] + s[3]) / 2 + dir[1] * dep / 2); g.rotation.y = Math.atan2(dir[0], dir[1]);
@@ -211,9 +215,9 @@
     const gr = g.createLinearGradient(0, 0, 0, s); gr.addColorStop(0, '#f3f7f9'); gr.addColorStop(0.55, '#dde5e8'); gr.addColorStop(1, '#c9d2d6'); g.fillStyle = gr; g.fillRect(0, 0, s, s);
     const hl = g.createLinearGradient(0, s, s, 0); hl.addColorStop(0.3, 'rgba(255,255,255,0)'); hl.addColorStop(0.46, 'rgba(255,255,255,0.5)'); hl.addColorStop(0.54, 'rgba(255,255,255,0.12)'); hl.addColorStop(0.62, 'rgba(255,255,255,0.38)'); hl.addColorStop(0.72, 'rgba(255,255,255,0)'); g.fillStyle = hl; g.fillRect(0, 0, s, s); });
   // 五金和镜子用半金属：全金属会把米色环境整个映上去，五金发棕、镜子发黄，实景是亮银色
-  const BM = { cer: std({ color: 0xf8f8f5, roughness: 0.1, envMapIntensity: 1.2 }), seat: std({ color: 0xf4f4f1, roughness: 0.28 }), chrome: std({ color: 0xeef1f3, roughness: 0.2, metalness: 0.55, envMapIntensity: 1.6 }), mirror: new T.MeshStandardMaterial({ map: mirT, color: 0xe6eef2, roughness: 0.06, metalness: 0.3, envMapIntensity: 1.2, emissive: 0xdfeaf0, emissiveMap: mirT, emissiveIntensity: 0.42 }), glow: new T.MeshBasicMaterial({ color: 0xffe6bf }), towel: std({ color: 0xf3efe8, roughness: 0.95 }), amber: std({ color: 0x6b4a2a, roughness: 0.18, transparent: true, opacity: 0.85 }), bronze: std({ color: 0x9a7b55, roughness: 0.35, metalness: 0.9 }), black: std({ color: 0x1b1b1c, roughness: 0.4 }) };
+  const BM = { cer: std({ color: 0xf8f8f5, roughness: 0.1, envMapIntensity: 1.2 }), seat: std({ color: 0xf4f4f1, roughness: 0.28 }), chrome: std({ color: 0xeef1f3, roughness: 0.2, metalness: 0.55, envMapIntensity: 1.6 }), mirror: new T.MeshStandardMaterial({ map: mirT, color: 0xe6eef2, roughness: 0.06, metalness: 0.3, envMapIntensity: 1.2, emissive: 0xdfeaf0, emissiveMap: mirT, emissiveIntensity: 0.42 }), glow: new T.MeshBasicMaterial({ color: 0xffe6bf }), towel: std({ color: 0xf3efe8, roughness: 0.95 }), amber: std({ color: 0x6b4a2a, roughness: 0.18, transparent: true, opacity: 0.85 }), bronze: std({ color: 0x9a7b55, roughness: 0.35, metalness: 0.9 }), black: std({ color: 0x1b1b1c, roughness: 0.4 }) }; DT([BM.towel], 'fib', 14, 1.6, 0, 0.4); DT([BM.cer, BM.seat, BM.black], 'smu', 2.4, 0.03, 0.10, 0.02); DT([BM.chrome, BM.bronze], 'smu', 5, 0.01, 0.2, 0.03);
   // ---------- 卫浴互动：淋浴能洗、水龙头能开、马桶能坐能冲 ----------
-  const waters = [];
+  const waters = []; let fridgeDoors = [];
   let AC = null, noiseBuf = null; const sounds = {};
   function sfx(id, kind, on) { // 水声用一段白噪声滤出来：淋浴是高频的沙沙声，龙头窄一些，冲水是一阵由亮到闷的水声
     try {
@@ -224,6 +228,8 @@
       const s = AC.createBufferSource(); s.buffer = noiseBuf; s.loop = true; const fl = AC.createBiquadFilter(), g = AC.createGain(), t = AC.currentTime; g.gain.value = 0;
       if (kind === 'shower') { fl.type = 'highpass'; fl.frequency.value = 1400; g.gain.setTargetAtTime(0.05, t, 0.25); }
       else if (kind === 'tap') { fl.type = 'bandpass'; fl.frequency.value = 3200; fl.Q.value = 0.6; g.gain.setTargetAtTime(0.035, t, 0.1); }
+      else if (kind === 'sizzle') { fl.type = 'highpass'; fl.frequency.value = 4200; g.gain.setTargetAtTime(0.032, t, 0.5); const lf = AC.createOscillator(), lg = AC.createGain(); lf.frequency.value = 7.3; lg.gain.value = 0.009; lf.connect(lg); lg.connect(g.gain); lf.start(); s.onended = () => lf.stop(); }
+      else if (kind === 'thud' || kind === 'seal') { fl.type = 'lowpass'; fl.frequency.value = kind === 'thud' ? 170 : 520; g.gain.setValueAtTime(kind === 'thud' ? 0.5 : 0.12, t + (kind === 'thud' ? 0.42 : 0)); g.gain.setTargetAtTime(0, t + (kind === 'thud' ? 0.44 : 0.02), 0.05); s.stop(t + 1); s.connect(fl); fl.connect(g); g.connect(AC.destination); s.start(); return; }
       else { fl.type = 'lowpass'; fl.frequency.setValueAtTime(2600, t); fl.frequency.exponentialRampToValueAtTime(280, t + 3.4); g.gain.setTargetAtTime(0.11, t, 0.08); g.gain.setTargetAtTime(0, t + 2.6, 0.5); s.stop(t + 5.5); }
       s.connect(fl); fl.connect(g); g.connect(AC.destination); s.start(); if (kind !== 'flush') sounds[id] = { s, g };
     } catch (e) { }
@@ -304,11 +310,11 @@
         const glM = gl.material = WM.glass.clone(), c0 = glM.color.clone(), cW = new T.Color(1, 1, 1);
         const fx = { id: 'fx' + (fxN++), on: false, t: 0, fog: 0, exitLabel: '关水' }, door = toW(dx0, -0.5), inn = toW(hx + 0.05, hz + 0.02);
         fx.stop = () => { if (!fx.on) return; fx.on = false; wg.visible = false; sfx(fx.id, 'shower', false); };
-        fx.leave = fx.stop;
+        fx.pose = 'shower'; fx.camPitch = 0.16; fx.camYaws = [125, 105, 145, 85, 165, 65]; fx.leave = () => { fx.stop(); robe(false); useCamBack(fx); };
         fx.update = dt => {
           if (!fx.on && fx.fog < 0.005) { if (fx.fog) { fx.fog = 0; glM.opacity = 0.13; glM.roughness = 0.05; glM.color.copy(c0); steam.forEach(q => { q.material.opacity = 0; }); } return; }
           fx.t += dt; fx.fog += ((fx.on ? 1 : 0) - fx.fog) * Math.min(1, dt * (fx.on ? 0.45 : 0.3)); shKick(2);
-          glM.opacity = 0.13 + 0.55 * fx.fog; glM.roughness = 0.05 + 0.6 * fx.fog; glM.color.copy(c0).lerp(cW, fx.fog);
+          glM.opacity = 0.13 + 0.34 * fx.fog; glM.roughness = 0.05 + 0.6 * fx.fog; glM.color.copy(c0).lerp(cW, fx.fog);
           steam.forEach((q, i) => { const ph = (fx.t * 0.16 + i / 7) % 1; q.position.set(hx + 0.1 + Math.sin(i * 2.4 + fx.t * 0.3) * 0.28, 0.35 + ph * 1.9, hz + 0.1 + Math.cos(i * 1.7) * 0.2); q.scale.setScalar(0.55 + ph * 0.9); q.material.opacity = Math.sin(ph * PI) * 0.2 * fx.fog; });
           if (!fx.on) return;
           for (let i = 0; i < N; i++) { const d = dr[i], fr = (fx.t * d[3] * 1.2 + d[2]) % 1, y = 2.075 - fr * 2.06, rad = d[1] * (0.1 + 0.17 * fr), x = hx + Math.cos(d[0]) * rad, z = hz + Math.sin(d[0]) * rad, o = i * 6; pos[o] = x; pos[o + 1] = y; pos[o + 2] = z; pos[o + 3] = x; pos[o + 4] = y - 0.11; pos[o + 5] = z; }
@@ -316,7 +322,7 @@
           for (let i = 0; i < SP; i++) { const a = Math.random() * 6.2832, rr = Math.sqrt(Math.random()) * 0.3; sp[i * 3] = hx + Math.cos(a) * rr; sp[i * 3 + 1] = 0.015 + Math.random() * 0.07; sp[i * 3 + 2] = hz + Math.sin(a) * rr; }
           sg.attributes.position.needsUpdate = true;
         };
-        fx.act = () => { if (fx.on) return standUp(); const go = () => { player.state = 'use'; player.on = null; player.useFx = fx; player.back = door; player.x = inn[0]; player.z = inn[1]; player.yaw = g.rotation.y + PI; camYaw = view === 'first' ? player.yaw : Math.atan2(inn[0] - door[0], inn[1] - door[1]); fx.on = true; fx.t = 0; wg.visible = true; sfx(fx.id, 'shower', true); }; if (Math.hypot(door[0] - player.x, door[1] - player.z) > 1.0) walkTo(door[0], door[1], go); else go(); };
+        fx.act = () => { if (fx.on) return standUp(); const go = () => { player.state = 'use'; player.on = null; player.useFx = fx; player.back = door; player.x = inn[0]; player.z = inn[1]; player.yaw = g.rotation.y + PI; camYaw = view === 'first' ? player.yaw : Math.atan2(inn[0] - door[0], inn[1] - door[1]); fx.on = true; fx.t = 0; wg.visible = true; sfx(fx.id, 'shower', true); wantAvatar(); robe(true); useCam(fx); }; if (Math.hypot(door[0] - player.x, door[1] - player.z) > 1.0) walkTo(door[0], door[1], go); else go(); };
         fx.label = () => '洗澡<small>　淋浴间</small>';
         waters.push(fx); fixtures.push({ x: door[0], z: door[1], r: 0.6, tx: inn[0], tz: inn[1], act: fx.act, label: fx.label });
       }
@@ -332,7 +338,7 @@
         cy(0.022, 0.025, 0.03, BM.chrome, x, top + 0.015, zf); cy(0.014, 0.015, 0.15, BM.chrome, x, top + 0.09, zf); pipe([[x, top + 0.16, zf], [x, top + 0.182, zf + 0.05], [x, top + 0.168, zf + 0.11], [x, top + 0.138, zf + 0.132]], 0.0095, BM.chrome);
         const lv = cy(0.005, 0.005, 0.06, BM.chrome, x + 0.028, top + 0.178, zf, 10); lv.rotation.z = PI / 2 - 0.35; cy(0.016, 0.016, 0.012, BM.chrome, x, top + 0.172, zf);
       });
-      { const zf = zb + 0.085, fx = tapFx(xs.map(x => tapStream(g, x, top + 0.13, 0.802, zf + 0.132)), '洗手台'), at = toW(0, dep / 2 + 0.4), tg = toW(0, 0); fixtures.push({ x: at[0], z: at[1], r: 0.55, tx: tg[0], tz: tg[1], act: fx.act, label: fx.label }); }
+      { const zf = zb + 0.085, fx = tapFx(xs.map(x => tapStream(g, x, top + 0.13, 0.802, zf + 0.132)), '洗手台'), at = toW(0, dep / 2 + 0.4), tg = toW(0, 0); xs.forEach(x => { const q = toW(x, zf + 0.132 + 0.012), st = toW(x, dep / 2 + 0.17), bk = toW(x, dep / 2 + 0.42), wx = washStation(fx, { pose: 'wash', exit: '关水', at: st, back: bk, yaw: Math.atan2(q[0] - st[0], q[1] - st[1]), hand: new T.Vector3(q[0], 0.945, q[1]), F: [(q[0] - st[0]) / Math.hypot(q[0] - st[0], q[1] - st[1]), (q[1] - st[1]) / Math.hypot(q[0] - st[0], q[1] - st[1])], bot: 0.805, label: () => '洗手<small>　洗手台</small>' }); fixtures.push({ x: bk[0], z: bk[1], r: 0.55, tx: q[0], tz: q[1], act: wx.begin, label: wx.label }); }); }
       const mw = Math.min(w - 0.12, n * 0.82), mx = 0; bx(mw + 0.05, 0.85, 0.006, BM.glow, mx, 1.55, zb + 0.012).castShadow = false; bx(mw, 0.8, 0.014, BM.mirror, mx, 1.55, zb + 0.022);
       const ax = n === 1 ? w / 2 - 0.1 : 0; cy(0.027, 0.03, 0.12, BM.amber, ax, top + 0.06, zb + 0.09); cy(0.007, 0.007, 0.045, BM.black, ax, top + 0.142, zb + 0.09, 10); bx(0.008, 0.008, 0.04, BM.black, ax, top + 0.165, zb + 0.108);
       if (n === 2 || w >= 1.0) { const tx = n === 1 ? -(w / 2 - 0.16) : 0; [0, 1, 2].forEach(k => sdf([['b', tx, top + 0.022 + k * 0.04, 0.05, 0.115 - k * 0.004, 0.018, 0.08, 0.016, 0]], BM.towel, 0.01)); }
@@ -440,7 +446,7 @@
   }
   // 一件家具整件并：会开合的柜门、电视屏幕、可以单独换面的餐桌台面留着不并
   function packItem(it) {
-    const held = new Set(), P = it.parts, F = it.fin; (P.doors || []).forEach(d => held.add(d.pivot)); if (P.screen) held.add(P.screen.mesh); if (F && F.top) F.top.ms.forEach(o => held.add(o));
+    const held = new Set(), P = it.parts, F = it.fin; (P.doors || []).forEach(d => held.add(d.pivot)); if (P.spin) held.add(P.spin); if (P.screen) held.add(P.screen.mesh); if (F && F.top) F.top.ms.forEach(o => held.add(o));
     if (!pack(it.g, true, held) || !F) return;
     const by = m0 => { const a = []; it.g.traverse(o => { if (o.isMesh && o.material === m0) a.push(o); }); return a; };
     ['soft', 'wood', 'stone'].forEach(k => { if (F[k]) F[k].ms = by(F[k].m0); });
@@ -449,7 +455,7 @@
   function packShell() {
     // 墙体只投影不显示的那一层（每面墙一块）也并成一块；它们登记在 noAO 里，并完把名单换成新的
     const gh = new Set(noAO.filter(m => m.isMesh && m.material === WM.ghost && m.parent === unitG));
-    const held = new Set([].concat(noAO.filter(m => !gh.has(m)), ceilMeshes, occluders, shafts, tall.map(e => e.m), sliders.map(s => s.pane), autoDoors.map(d => d.pv))); if (refl) held.add(refl);
+    const held = new Set([].concat(noAO.filter(m => !gh.has(m)), ceilMeshes, occluders, shafts, tall.map(e => e.m), sliders.map(s => s.pane), autoDoors.map(d => d.pv), fridgeDoors)); if (refl) held.add(refl);
     perf.packed = pack(unitG, false, held);
     noAO = noAO.filter(m => m.parent); unitG.children.forEach(c => { if (c.isMesh && c.material === WM.ghost && noAO.indexOf(c) < 0) noAO.push(c); });
   }
@@ -457,7 +463,7 @@
   // ---------- 搭建户型 ----------
   let bakeShell = [];
   function buildUnit(key, fresh) {
-    shKick(90); perf.skip = 120; perf.n = perf.t = 0; waters.forEach(w => w.stop()); waters.length = 0; if (player) { player.useFx = null; player.back = null; }
+    shKick(90); perf.skip = 120; perf.n = perf.t = 0; waters.forEach(w => w.stop()); waters.length = 0; fridgeDoors = []; tvIt = null; UP.fx = null; UP.w = 0; if (player) { player.useFx = null; player.back = null; }
     if (placing) endPlace(false);
     while (unitG.children.length) { const c = unitG.children[0]; unitG.remove(c); disposeTree(c); }
     unit = U[key]; tall = []; path = null; pending = null; dragIt = null; focus[0] = (unit.focus || unit.center)[0]; focus[1] = (unit.focus || unit.center)[1]; topH = Math.min(44, unit.span * 1.3 * Math.max(1, 0.95 / (window.innerWidth / Math.max(1, window.innerHeight)))); liveDist = (unit.camDist || 12) * Math.max(1, 1.25 / (window.innerWidth / Math.max(1, window.innerHeight))); // 竖屏手机视野窄，俯瞰要拉远才能看全整套房
@@ -504,8 +510,11 @@
       const w = solids[i], parts = ns ? [[w[0], w[1], a0, w[3]], [a1, w[1], w[2], w[3]], [a0, w[1], a1, w[3], { y0: 2.1 }]] : [[w[0], w[1], w[2], a0], [w[0], a1, w[2], w[3]], [w[0], a0, w[2], a1, { y0: 2.1 }]];
       solids.splice(i, 1, ...parts.filter(p => p[2] - p[0] > 0.02 && p[3] - p[1] > 0.02)); d.cut = { mid: ns ? (w[1] + w[3]) / 2 : (w[0] + w[2]) / 2, a0, w: w.slice(0, 4) };
     });
+    // 水槽开孔：台面在盆口四周拆成四块，下面的柜体顶上让出盆的深度
+    const KS = unit.kitchen && sinkRect(unit.kitchen); if (KS) solids = [].concat(...solids.map(s => { const o = s[4] || {}; if (o.mat !== 'stone' || KS[0] < s[0] || KS[1] < s[1] || KS[2] > s[2] || KS[3] > s[3]) return [s]; return [[s[0], s[1], s[2], KS[1], o], [s[0], KS[3], s[2], s[3], o], [s[0], KS[1], KS[0], KS[3], o], [KS[2], KS[1], s[2], KS[3], o]].filter(q => q[2] - q[0] > 0.001 && q[3] - q[1] > 0.001); }));
     solids.forEach(s => {
       const o = s[4] || {}, y0 = o.y0 || 0, h = o.h || (H - y0), m = boxAt(s[0], s[1], s[2], s[3], y0, h, WM[o.mat || 'wall']);
+      if (KS && o.mat === 'cabw' && !y0 && KS[0] >= s[0] && KS[1] >= s[1] && KS[2] <= s[2] && KS[3] <= s[3]) { const lo = 0.655, w = [s[2] - s[0], s[3] - s[1]]; m.geometry.dispose(); m.geometry = new T.BoxGeometry(w[0], lo, w[1]); m.position.y = lo / 2; const t = 0.02; [[s[0], s[1], s[2], s[1] + t], [s[0], s[3] - t, s[2], s[3]], [s[0], s[1] + t, s[0] + t, s[3] - t], [s[2] - t, s[1] + t, s[2], s[3] - t]].forEach(q => unitG.add(boxAt(q[0], q[1], q[2], q[3], lo, h - lo, WM[o.mat]))); }
       const ds = o.g ? { cx: o.g[0], cz: o.g[1], along: 'b' } : wdesc(s[0], s[1], s[2], s[3]); unitG.add(m); if (!s[4] && s[2] - s[0] > 0.05 && s[3] - s[1] > 0.05) { const wx = (s[0] + s[2]) / 2, wz = (s[1] + s[3]) / 2, inWood = unit.floors.some(f => f[4] === 'wood' && wx > f[0] - 0.3 && wx < f[2] + 0.3 && wz > f[1] - 0.3 && wz < f[3] + 0.3), sk = boxAt(s[0] - 0.011, s[1] - 0.011, s[2] + 0.011, s[3] + 0.011, 0, 0.09, inWood ? oakG : WM.skirt); sk.castShadow = false; sk.raycast = () => { }; unitG.add(sk); } if (o.mat === 'appl' && o.front) unitG.add(appliance(s, y0, h, o.front, m, o.kind)); if (o.df) unitG.add(cabinetDeco(s, y0, h, o.df)); if (o.mat === 'cab' && y0 >= 1.3 && o.df) { const sp = splash(s, y0, o.df); unitG.add(sp); noAO.push(sp.children[1]); } if (o.fx) { m.visible = false; if (o.fx !== 'hide') unitG.add(bathFixture(o.fx, s, o.front)); }
       if (!o.nc && (!o.mat || h > 1.5)) { m.castShadow = false; const gh = boxAt(s[0], s[1], s[2], s[3], y0, h, WM.ghost); gh.receiveShadow = false; gh.raycast = () => { }; unitG.add(gh); noAO.push(gh); }
       if (!o.mat) {
@@ -516,7 +525,7 @@
           const ao = blob(x1 - x0, z1 - z0, (x0 + x1) / 2, (z0 + z1) / 2); ao.material = aoM; ao.position.y = 0.007; ao.userData.glass = true; if (!BK.ok) unitG.add(ao);
         }
       }
-      else if (y0 >= 1 || h > 1.5) reg(m, y0, h, ds, { cutH: 0.9 });
+      else if ((y0 >= 1 || h > 1.5) && o.kind !== 'fridgeInt') reg(m, y0, h, ds, { cutH: 0.9 });
       if (!o.nc && y0 < 1) colliders.push({ x: (s[0] + s[2]) / 2, z: (s[1] + s[3]) / 2, w: s[2] - s[0], d: s[3] - s[1], rot: 0 });
       if (h > 1.8 && !o.nc) occluders.push(m);
     });
@@ -587,12 +596,12 @@
     unit.rooms.forEach(r => { const s = label(HBT_T(r[0])); s.position.set(r[1], 1.7, r[2]); labelG.add(s); });
     const d = sunDirFor(dayV);
     sun.target.position.set(unit.center[0], 0, unit.center[1]); sun.position.copy(sun.target.position).addScaledVector(d, 40);
-    skyU.sunDir.value.copy(d); CITY.face(unit.cityRot); CITY.group.position.y = unit.cityY || 0; // 楼层不同，窗外地面的高度也不同
+    skyU.sunDir.value.copy(d); CITY.face(unit.cityRot); CITY.group.position.y = unit.cityY || 0; if (PANO) PANO.unit(unit.key); // 楼层不同，窗外地面的高度也不同
     addReflector(); if (!BK.ok) addShafts(d, H); setDaylight(dayV); crisp(scene); // 这三句之前被上面那句注释吞掉了：地面倒影、窗边光束、换户型后重设日光都没生效
     topL.target.position.set(unit.center[0], 0, unit.center[1]); topL.position.set(unit.center[0] + 0.02, H - 0.12, unit.center[1] + 0.02);
     if (BK.ok) { let wi = 0; const wb = []; unitG.traverse(o => { if (!o.isMesh || o.geometry.type !== 'BoxGeometry' || (o.material !== WM.wall && o.material !== WM.ceil && o.material !== WM.skirt)) return; const p = o.geometry.parameters, k = 0.0004 * (1 + wi++ % 4) * (o.material === WM.skirt ? 0.5 : 1); if (p.width > 0.05 && p.depth > 0.05) { o.scale.set(1 - k / p.width, 1, 1 - k / p.depth); if (o.material === WM.wall && !o.rotation.y && !o.rotation.x && !o.rotation.z) wb.push(o); } });
       // 让开之后墙块之间会露出一条不到一毫米的缝（远看是一串黑点）：对着缝的那一头伸长两毫米半，搭进隔壁那块
-      unitG.updateMatrixWorld(true); const bx = wb.map(o => new T.Box3().setFromObject(o)), G = 0.0022, E = 0.0025; wb.forEach((o, i) => { const A = bx[i], ps = o.geometry.parameters; ['x', 'z'].forEach(u => { const v = u === 'x' ? 'z' : 'x'; let lo = 0, hi = 0; bx.forEach((B, j) => { if (j === i || Math.min(A.max[v], B.max[v]) - Math.max(A.min[v], B.min[v]) < 0.02 || Math.min(A.max.y, B.max.y) - Math.max(A.min.y, B.min.y) < 0.05) return; if (Math.abs(B.min[u] - A.max[u]) < G) hi = E; if (Math.abs(A.min[u] - B.max[u]) < G) lo = E; }); if (lo || hi) { const L = u === 'x' ? ps.width : ps.depth; o.scale[u] += (lo + hi) / L; o.position[u] += (hi - lo) / 2; } }); }); } // 墙块互相搭接处的面是重合的，各让开零点几毫米，免得两张光照贴图打架
+      unitG.updateMatrixWorld(true); const bx = wb.map(o => new T.Box3().setFromObject(o)), G = 0.0022, E = 0.0025; wb.forEach((o, i) => { const A = bx[i], ps = o.geometry.parameters; ['x', 'z'].forEach(u => { const v = u === 'x' ? 'z' : 'x'; let lo = 0, hi = 0; bx.forEach((B, j) => { if (j === i || Math.min(A.max[v], B.max[v]) - Math.max(A.min[v], B.min[v]) < 0.02 || Math.min(A.max.y, B.max.y) - Math.max(A.min.y, B.min.y) < 0.05) return; if ((A.max[v] - A.min[v]) * (A.max.y - A.min.y) > (B.max[v] - B.min[v]) * (B.max.y - B.min.y) * 1.01) return; if (Math.abs(B.min[u] - A.max[u]) < G) hi = E; if (Math.abs(A.min[u] - B.max[u]) < G) lo = E; }); if (lo || hi) { const L = u === 'x' ? ps.width : ps.depth; (o.userData.ext = o.userData.ext || {})[u] = [lo > 0, hi > 0, L]; o.scale[u] += (lo + hi) / L; o.position[u] += (hi - lo) / 2; } }); }); } // 墙块互相搭接处的面是重合的，各让开零点几毫米，免得两张光照贴图打架
     packShell(); bakeShell = BK.ok ? BK.prep(BK.collect(unitG, true, o => o === labelG || o === gridG || o === tableG || (o.isMesh && o.material === WM.slab)), 0.1851) : [];
     // 家具
     const saved = fresh ? null : store.get(key);
@@ -737,28 +746,47 @@
     unitG.add(g); colliders.push({ x: g.position.x, z: g.position.z, w: w[2] - w[0], d: w[3] - w[1], rot: 0 });
   }
   // 台面上的日常小物：水壶、咖啡机、调料罐、砧板、果盘、小盆栽、洗手液
-  const KP = { steel: std({ color: 0xd9dcde, roughness: 0.22, metalness: 1 }), dark: std({ color: 0x24211f, roughness: 0.4 }), wood: std({ color: 0xb58a58, roughness: 0.6 }), cer: std({ color: 0xf2efe9, roughness: 0.3 }), glass: std({ color: 0xe9efe9, roughness: 0.08, transparent: true, opacity: 0.45 }), green: std({ color: 0x5f7d4a, roughness: 0.8 }), lemon: std({ color: 0xe6c64a, roughness: 0.6 }), orange: std({ color: 0xd9822f, roughness: 0.6 }), apple: std({ color: 0x8fae4c, roughness: 0.5 }), amber: std({ color: 0x6b4a2a, roughness: 0.2 }), terra: std({ color: 0xcdb49a, roughness: 0.8 }) };
+  const KP = { steel: std({ color: 0xd9dcde, roughness: 0.22, metalness: 1 }), dark: std({ color: 0x24211f, roughness: 0.4 }), wood: std({ color: 0xb58a58, roughness: 0.6 }), board: std({ color: 0xb98f5e, roughness: 0.55 }), cer: std({ color: 0xf2efe9, roughness: 0.3 }), glass: std({ color: 0xe9efe9, roughness: 0.08, transparent: true, opacity: 0.45 }), green: std({ color: 0x5f7d4a, roughness: 0.8 }), lemon: std({ color: 0xe6c64a, roughness: 0.6 }), orange: std({ color: 0xd9822f, roughness: 0.6 }), apple: std({ color: 0x8fae4c, roughness: 0.5 }), amber: std({ color: 0x6b4a2a, roughness: 0.2 }), terra: std({ color: 0xcdb49a, roughness: 0.8 }), stem: std({ color: 0x4a3420, roughness: 0.8 }), leaf: std({ color: 0x4f7a35, roughness: 0.42, side: T.DoubleSide }), leaf2: std({ color: 0x6f9447, roughness: 0.45, side: T.DoubleSide }), soil: std({ color: 0x3a2b20, roughness: 0.95 }) };
+  DT(KP.board, 'wood', 7, 0.18, 0.3, 0.45, 2); DT([KP.terra], 'cer', 6, 0.12, 0.2, 0.2, 2);
   function kitchenProp(kind, x, z, ry) {
     const g = new T.Group(), y = 0.921; g.position.set(x, y, z); g.rotation.y = ry || 0;
     const P = (geo, mat, px, py, pz) => { const m = mesh(geo, mat, px || 0, py || 0, pz || 0, true); m.raycast = () => { }; g.add(m); return m; }, C = (r0, r1, h, mat, px, py, pz) => P(new T.CylinderGeometry(r0, r1, h, 24), mat, px, py + h / 2, pz), S = (r, mat, px, py, pz) => P(new T.SphereGeometry(r, 16, 12), mat, px, py, pz);
     if (kind === 'kettle') { C(0.06, 0.078, 0.16, KP.steel, 0, 0, 0); C(0.05, 0.06, 0.012, KP.dark, 0, 0.16, 0); S(0.012, KP.dark, 0, 0.184, 0); const sp = P(new T.CylinderGeometry(0.012, 0.02, 0.09, 12), KP.steel, 0.085, 0.115, 0); sp.rotation.z = -0.9; const hd = P(new T.TorusGeometry(0.055, 0.009, 8, 20, PI), KP.dark, -0.07, 0.1, 0); hd.rotation.z = PI / 2; C(0.085, 0.085, 0.012, KP.dark, 0, -0.001, 0); }
     else if (kind === 'coffee') { P(new T.BoxGeometry(0.2, 0.3, 0.26), KP.dark, 0, 0.15, 0); P(new T.BoxGeometry(0.2, 0.02, 0.14), KP.steel, 0, 0.012, 0.19); P(new T.BoxGeometry(0.14, 0.06, 0.06), KP.steel, 0, 0.2, 0.15); C(0.028, 0.024, 0.05, KP.cer, 0, 0.022, 0.19); }
     else if (kind === 'jars') { [[-0.11, 0.07, 0.15], [0, 0.058, 0.12], [0.1, 0.05, 0.095]].forEach((q, i) => { C(q[1] * 0.8, q[1] * 0.8, q[2], i === 1 ? KP.cer : KP.glass, q[0], 0, 0); C(q[1] * 0.84, q[1] * 0.84, 0.018, KP.wood, q[0], q[2], 0); if (i !== 1) C(q[1] * 0.72, q[1] * 0.72, q[2] * 0.6, i ? KP.terra : KP.wood, q[0], 0.004, 0); }); }
-    else if (kind === 'board') { const b = P(new T.BoxGeometry(0.36, 0.02, 0.24), KP.wood, 0, 0.011, 0); b.rotation.y = 0.2; S(0.03, KP.lemon, -0.06, 0.05, 0.02).scale.set(1.2, 1, 1); S(0.03, KP.lemon, 0.02, 0.05, -0.04).scale.set(1.2, 1, 1); const kn = P(new T.BoxGeometry(0.18, 0.004, 0.022), KP.steel, 0.07, 0.024, 0.06); kn.rotation.y = -0.5; }
-    else if (kind === 'bowl') { const bw = P(new T.LatheGeometry([[0.001, 0], [0.07, 0.004], [0.13, 0.04], [0.15, 0.085], [0.142, 0.085], [0.12, 0.045], [0.06, 0.016], [0.001, 0.014]].map(q => new T.Vector2(q[0], q[1])), 32), KP.cer, 0, 0, 0); bw.material = KP.cer; [[0, 0.07, 0, KP.orange], [0.07, 0.075, 0.02, KP.apple], [-0.06, 0.075, 0.04, KP.orange], [0.01, 0.08, -0.07, KP.lemon], [-0.03, 0.115, -0.01, KP.apple]].forEach(q => S(0.04, q[3], q[0], q[1], q[2])); }
-    else if (kind === 'plant') { C(0.055, 0.045, 0.09, KP.terra, 0, 0, 0); C(0.05, 0.05, 0.008, KP.dark, 0, 0.084, 0); for (let i = 0; i < 22; i++) { const a = i * 2.39996, rr = 0.012 + (i % 5) * 0.011, hh = 0.11 + (i % 7) * 0.018, st = P(new T.CylinderGeometry(0.0022, 0.0028, hh - 0.08, 5), KP.green, Math.cos(a) * rr * 0.7, 0.085 + (hh - 0.08) / 2, Math.sin(a) * rr * 0.7), lf = S(0.03, KP.green, Math.cos(a) * (rr + 0.022), hh + 0.004, Math.sin(a) * (rr + 0.022)); st.castShadow = false; lf.scale.set(1, 0.16, 0.6); lf.rotation.set(0, -a, 0.35 + (i % 3) * 0.2); } }
+    else if (kind === 'board') { // 圆角木砧板、两只柠檬、一把真有刀刃和木柄的刀
+      const sh = new T.Shape(), a = 0.18, b = 0.12, R = 0.022; sh.moveTo(-a + R, -b); sh.lineTo(a - R, -b); sh.absarc(a - R, -b + R, R, -PI / 2, 0); sh.lineTo(a, b - R); sh.absarc(a - R, b - R, R, 0, PI / 2); sh.lineTo(-a + R, b); sh.absarc(-a + R, b - R, R, PI / 2, PI); sh.lineTo(-a, -b + R); sh.absarc(-a + R, -b + R, R, PI, PI * 1.5); const hl = new T.Path(); hl.absarc(a - 0.028, b - 0.028, 0.009, 0, PI * 2, true); sh.holes.push(hl); const bg = new T.ExtrudeGeometry(sh, { depth: 0.014, bevelEnabled: true, bevelSize: 0.003, bevelThickness: 0.003, bevelSegments: 3, curveSegments: 10 }); bg.rotateX(-PI / 2); const bd = P(bg, KP.board, 0, 0.0035, 0); bd.rotation.y = 0.2;
+      [[-0.075, 0.03, 0.6], [-0.01, -0.045, -0.5]].forEach(q => { const l = fruit('lemon'); l.position.set(q[0], 0.049, q[1]); l.rotation.set(0, q[2], PI / 2 - 0.1); g.add(l); });
+      const kn = new T.Group(); kn.position.set(0.075, 0.0215, 0.045); kn.rotation.y = -0.5; g.add(kn); const ks = new T.Shape(); ks.moveTo(0, 0); ks.lineTo(0, 0.026); ks.quadraticCurveTo(-0.09, 0.027, -0.135, 0.002); ks.quadraticCurveTo(-0.07, -0.003, 0, 0); const kg = new T.ExtrudeGeometry(ks, { depth: 0.0014, bevelEnabled: false, curveSegments: 18 }); kg.rotateX(-PI / 2); const K = (geo, m, x, y, z) => { const q = mesh(geo, m, x, y, z, true); q.raycast = () => { }; kn.add(q); return q; }; K(kg, KP.steel, 0, 0, 0); const hd = K(new T.CylinderGeometry(0.0095, 0.0085, 0.105, 16), KP.stem, 0.055, 0.004, -0.013); hd.rotation.z = PI / 2; hd.scale.set(0.62, 1, 1.15); [0.025, 0.055, 0.085].forEach(x => K(new T.CylinderGeometry(0.0022, 0.0022, 0.0132, 10), KP.steel, x, 0.004, -0.013)); }
+    else if (kind === 'bowl') { // 手拉胚浅碗：碗沿有厚度，盛苹果、橙子、柠檬
+      P(new T.LatheGeometry([[0.0005, 0], [0.052, 0], [0.056, 0.004], [0.056, 0.008], [0.09, 0.022], [0.128, 0.052], [0.147, 0.086], [0.1475, 0.0895], [0.145, 0.0905], [0.1425, 0.089], [0.1235, 0.057], [0.088, 0.029], [0.05, 0.016], [0.0005, 0.0135]].map(q => new T.Vector2(q[0], q[1])), 64), KP.cer, 0, 0, 0);
+      [['orange', 0, 0.053, 0.002, 0], ['apple', 0.076, 0.069, 0.022, 0.25], ['orange', -0.058, 0.066, 0.047, 0.2], ['lemon', 0.012, 0.064, -0.078, 1.45], ['green', -0.066, 0.071, -0.036, -0.2], ['apple', 0.012, 0.118, 0.016, 0.35], ['orange', 0.024, 0.066, 0.076, 0.1]].forEach((q, i) => { const o = fruit(q[0]); o.position.set(q[1], q[2], q[3]); o.rotation.set(q[4] * 0.6, i * 1.9, q[4]); g.add(o); }); }
+    else if (kind === 'plant') { // 罗勒：陶盆、泥土、对生的弧形叶片，中脉折起、叶尖下垂
+      P(new T.LatheGeometry([[0.0005, 0], [0.042, 0], [0.045, 0.004], [0.056, 0.076], [0.061, 0.078], [0.063, 0.082], [0.063, 0.096], [0.061, 0.099], [0.056, 0.098], [0.054, 0.082], [0.0005, 0.081]].map(q => new T.Vector2(q[0], q[1])), 48), KP.terra, 0, 0, 0);
+      const so = P(new T.CircleGeometry(0.0545, 32), KP.soil, 0, 0.086, 0); so.rotation.x = -PI / 2; let s = 5; const r = () => { s = (s * 16807) % 2147483647; return s / 2147483647; }, LP = [[], []], LI = [[], []];
+      const leaf = (k, x, y, z, yaw, pit, len) => { const P0 = LP[k], I0 = LI[k], b0 = P0.length / 3, nU = 8, nV = 4, wd = len * 0.30, cy = Math.cos(yaw), sy = Math.sin(yaw); for (let i = 0; i <= nU; i++) { const u = i / nU, w = wd * Math.pow(Math.sin(PI * Math.pow(u, 0.72)), 0.85) * (1 - 0.2 * u) + 0.0006, an = pit - u * 1.25, lx = len * (Math.sin(pit) - Math.sin(an) + u * Math.cos(pit) * 0.9) * 0.75, ly = len * (Math.sin(pit) * u - u * u * 0.42); for (let j = -nV; j <= nV; j++) { const v = j / nV, zz = v * w, yy = ly + Math.abs(v) * w * 0.55 - v * v * w * 0.32 + Math.sin(u * 14 + Math.abs(v) * 2) * 0.0009 * Math.abs(v); P0.push(x + cy * (u * len * 0.86) - sy * zz, y + yy, z + sy * (u * len * 0.86) + cy * zz); } } const m = nV * 2 + 1; for (let i = 0; i < nU; i++) for (let j = 0; j < m - 1; j++) { const p = b0 + i * m + j; I0.push(p, p + 1, p + m, p + 1, p + m + 1, p + m); } };
+      for (let q = 0; q < 11; q++) { const a = q * 2.4, r0 = 0.034 * Math.sqrt((q + 0.3) / 11), hh = 0.085 + r() * 0.07, tx = Math.cos(a) * (r0 * 1.9), tz = Math.sin(a) * (r0 * 1.9), x0 = Math.cos(a) * r0, z0 = Math.sin(a) * r0, c = new T.CatmullRomCurve3([new T.Vector3(x0, 0.082, z0), new T.Vector3((x0 + tx) / 2 * 0.98, 0.086 + hh * 0.55, (z0 + tz) / 2), new T.Vector3(tx, 0.086 + hh, tz)]); P(new T.TubeGeometry(c, 8, 0.0015, 6), KP.leaf2, 0, 0, 0).castShadow = false; const n = 3 + Math.floor(hh / 0.045); for (let i = 1; i <= n; i++) { const t = 0.32 + 0.68 * i / n, p = c.getPoint(t), top = i === n, ya = a + i * PI / 2; (top ? [0, PI / 2, PI, PI * 1.5] : [0, PI]).forEach(d => leaf(top ? 1 : (r() > 0.4 ? 0 : 1), p.x, p.y, p.z, ya + d + (r() - 0.5) * 0.4, top ? 0.95 : 0.55 + r() * 0.25, top ? 0.022 + r() * 0.008 : 0.034 + r() * 0.016)); } }
+      [KP.leaf, KP.leaf2].forEach((m, k) => { const q = new T.BufferGeometry(); q.setAttribute('position', new T.Float32BufferAttribute(LP[k], 3)); q.setIndex(LI[k]); q.computeVertexNormals(); P(q, m, 0, 0, 0); }); }
     else if (kind === 'soap') { C(0.026, 0.028, 0.12, KP.amber, 0, 0, 0); C(0.008, 0.008, 0.04, KP.dark, 0, 0.12, 0); P(new T.BoxGeometry(0.04, 0.008, 0.012), KP.dark, 0.015, 0.165, 0); P(new T.BoxGeometry(0.1, 0.012, 0.07), KP.cer, 0.09, 0.007, 0); P(new T.BoxGeometry(0.08, 0.02, 0.05), KP.green, 0.09, 0.022, 0); }
     return g;
   }
+  function sinkRect(k) { const z = k.sinkAlong === 'z', a = z ? 0.185 : 0.25, b = z ? 0.245 : 0.185; return [k.sink[0] - a, k.sink[1] - b, k.sink[0] + a, k.sink[1] + b]; }
+  function basinGeo(w, d, h, r) { // 朝里的盆：直壁 → 圆角 → 微微往中间低的盆底
+    const pf = [[0, 0], [0.001, -h * 0.5], [0.003, -(h - r)]]; for (let i = 1; i <= 6; i++) { const t = i / 6 * PI / 2; pf.push([0.003 + r * (1 - Math.cos(t)), -(h - r) - r * Math.sin(t)]); } const ring = q => { const o = [], a = w / 2 - q, b = d / 2 - q, R = Math.max(0.006, 0.03 - q * 0.3); [[a - R, b - R, 0], [-(a - R), b - R, 1], [-(a - R), -(b - R), 2], [a - R, -(b - R), 3]].forEach(c => { for (let i = 0; i <= 6; i++) { const t = (c[2] + i / 6) * PI / 2; o.push([c[0] + Math.cos(t) * R, c[1] + Math.sin(t) * R]); } }); return o; };
+    const P = [], I = [], U = [], L = pf.map(p => ring(p[0]).map(q => [q[0], p[1], q[1]])); { const b = L[L.length - 1]; [0.6, 0.25, 0.02].forEach(k => L.push(b.map(q => [q[0] * k, q[1] - 0.004 * (1 - k), q[2] * k]))); } const n = L[0].length; L.forEach(l => l.forEach(q => { P.push(q[0], q[1], q[2]); U.push(q[0] + q[1], q[2] + q[1]); })); for (let j = 0; j < L.length - 1; j++) for (let i = 0; i < n; i++) { const a = j * n + i, b = j * n + (i + 1) % n; I.push(a, b, a + n, b, b + n, a + n); }
+    const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(U, 2)); g.setIndex(I); g.computeVertexNormals(); return g; }
   function addKitchen(k) {
     if (!k) return; (k.props || []).forEach(p => unitG.add(kitchenProp(p[2], p[0], p[1], p[3]))); const y = 0.921, a = (x0, z0, x1, z1, yy, h, m) => unitG.add(boxAt(x0, z0, x1, z1, yy, h, m, false));
     a(k.hob[0] - 0.28, k.hob[1] - 0.23, k.hob[0] + 0.28, k.hob[1] + 0.23, y, 0.008, WM.appl);
     [[-0.13, -0.1], [0.13, -0.1], [-0.13, 0.1], [0.13, 0.1]].forEach(p => { const r = new T.Mesh(new T.RingGeometry(0.05, 0.062, 24), WM.ring); r.rotation.x = -PI / 2; r.position.set(k.hob[0] + p[0], y + 0.0095, k.hob[1] + p[1]); unitG.add(r); });
     const sz = k.sinkAlong === 'z', sw = sz ? 0.2 : 0.27, sdp = sz ? 0.27 : 0.2, td = k.tapDir || [0, k.tap], tx0 = k.sink[0] + td[0] * 0.25, tz0 = k.sink[1] + td[1] * 0.25;
-    a(k.sink[0] - sw, k.sink[1] - sdp, k.sink[0] + sw, k.sink[1] + sdp, y, 0.006, WM.steel); a(k.sink[0] - sw + 0.035, k.sink[1] - sdp + 0.035, k.sink[0] + sw - 0.035, k.sink[1] + sdp - 0.035, y + 0.002, 0.006, WM.steelD); unitG.add(mesh(new T.CylinderGeometry(0.022, 0.022, 0.004, 20), WM.steel, k.sink[0], y + 0.009, k.sink[1], false));
+{ const R = sinkRect(k), bw = R[2] - R[0], bd = R[3] - R[1], cx = (R[0] + R[2]) / 2, cz = (R[1] + R[3]) / 2, st = std({ color: 0xc9ccce, roughness: 0.34, metalness: 0.75, side: T.DoubleSide }); DT(st, 'smu', 5, 0.03, 0.3, 0.05);
+      const b = new T.Mesh(basinGeo(bw - 0.001, bd - 0.001, 0.2, 0.028), st); b.position.set(cx, 0.881, cz); b.receiveShadow = true; b.raycast = () => { }; unitG.add(b); // 台下盆：四壁和盆底倒圆角
+      unitG.add(mesh(new T.CylinderGeometry(0.042, 0.042, 0.004, 32), WM.steel, cx, 0.6835, cz, false)); unitG.add(mesh(new T.CylinderGeometry(0.030, 0.030, 0.004, 32), WM.steelD, cx, 0.6855, cz, false)); for (let i = 0; i < 9; i++) { const q = i ? i * PI / 4 : 0, rr = i ? 0.018 : 0; unitG.add(mesh(new T.CylinderGeometry(0.0032, 0.0032, 0.001, 8), AM.dark, cx + Math.cos(q) * rr, 0.6879, cz + Math.sin(q) * rr, false)); } }
     unitG.add(mesh(new T.CylinderGeometry(0.022, 0.025, 0.03, 20), WM.steel, tx0, y + 0.015, tz0, false)); unitG.add(mesh(new T.TubeGeometry(new T.CatmullRomCurve3([[0, 0], [0, 0.26], [0.05, 0.345], [0.13, 0.35], [0.18, 0.3], [0.185, 0.24]].map(p => new T.Vector3(tx0 - td[0] * p[0], y + p[1], tz0 - td[1] * p[0]))), 24, 0.012, 10), WM.steel, 0, 0, 0, false));
     { const lv = mesh(new T.CylinderGeometry(0.006, 0.006, 0.08, 10), WM.steel, tx0 + Math.abs(td[1]) * 0.045, y + 0.06, tz0 + Math.abs(td[0]) * 0.045, false); if (td[1]) lv.rotation.z = PI / 2 - 0.5; else lv.rotation.x = PI / 2 - 0.5; unitG.add(lv); }
-    { const fx = tapFx([tapStream(unitG, tx0 - td[0] * 0.185, y + 0.232, y + 0.006, tz0 - td[1] * 0.185)], '厨房水槽'); fixtures.push({ x: k.sink[0] - td[0] * 0.75, z: k.sink[1] - td[1] * 0.75, r: 0.6, tx: k.sink[0], tz: k.sink[1], act: fx.act, label: fx.label }); }
+    { const fx = tapFx([tapStream(unitG, tx0 - td[0] * 0.185, y + 0.232, 0.686, tz0 - td[1] * 0.185)], '厨房水槽'); const ed = k.edge, hx = tx0 - td[0] * 0.185, hz = tz0 - td[1] * 0.185, st = td[0] ? [ed[0] - td[0] * 0.17, hz] : [hx, ed[0] - td[1] * 0.17], bk = [st[0] - td[0] * 0.25, st[1] - td[1] * 0.25], yw = Math.atan2(td[0], td[1]), hand = new T.Vector3(hx - td[0] * 0.012, 0.985, hz - td[1] * 0.012), o = { exit: '关水', at: st, back: bk, yaw: yw, hand, F: [td[0], td[1]], bot: 0.69 }, w1 = washStation(fx, Object.assign({ pose: 'wash', label: () => '洗手<small>　厨房水槽</small>' }, o)), w2 = washStation(fx, Object.assign({ pose: 'item', kinds: ['apple', 'plate', 'lemon'], label: () => '洗水果、洗盘子' }, o)); fixtures.push({ x: bk[0], z: bk[1], r: 0.6, tx: k.sink[0], tz: k.sink[1], act: w1.begin, label: w1.label, alt: w2.begin, altLabel: w2.label });
+      const cs = [k.hob[0], ed[1] + 0.17], ck = cookStation(k, { pose: 'cook', exit: '关火', at: cs, back: [cs[0], cs[1] + 0.25], yaw: PI, camYaws: [70, 85, 55, 100, 40], label: () => '做饭<small>　灶台</small>' }); fixtures.push({ x: cs[0], z: cs[1] + 0.2, r: 0.55, tx: k.hob[0], tz: k.hob[1], act: ck.begin, label: ck.label }); }
     if (k.hood) { a(k.hood[0] - 0.3, k.hood[1] - 0.2, k.hood[0] + 0.3, k.hood[1] + 0.16, 1.44, 0.06, WM.steel); a(k.hood[0] - 0.26, k.hood[1] - 0.14, k.hood[0] + 0.26, k.hood[1] + 0.12, 1.436, 0.004, WM.steelD); }
   }
   function slotPos(s, type) { return (s.by && s.by[type]) || s.pos; } // 同一个位置上的几款长短不同时，可以各给一个摆位
@@ -804,7 +832,7 @@
   function swapChairs(g, k) { const P = g.userData.parts; if (!P || !P.seats || !window.HBT_SWCHAIR) return; P.seats.forEach(s => { const old = g.children.find(o => !o.isMesh && Math.abs(o.position.x - s.x) < 0.02 && Math.abs(o.position.z - s.z) < 0.02); if (!old) return; const c = window.HBT_SWCHAIR(k); c.position.copy(old.position); c.rotation.y = old.rotation.y; g.remove(old); g.add(c); }); }
   function custNote(d) { // 清单里的一行说明，各段用全角空格隔开（翻译时逐段翻）
     const a = [], nm = (list, v) => { const h = list.find(x => x[0] === v); return h ? h[1] : ''; };
-    if (d.base && CAT[d.base]) a.push('同尺寸换款'); if (d.fab) a.push(nm(FIN.fabrics, d.fab)); if (d.col !== undefined) a.push(nm(FIN.colors, d.col)); if (d.wood) a.push(nm(FIN.woods, d.wood)); if (d.stone) a.push(nm(FIN.stones, d.stone)); if (d.top) a.push('桌面' + nm(FIN.tops, d.top)); if (d.chair) a.push(nm(CHAIRS, d.chair));
+    if (d.base && CAT[d.base]) a.push(CAT[d.base].cat === '茶几' ? '换款' : '同尺寸换款'); if (d.fab) a.push(nm(FIN.fabrics, d.fab)); if (d.col !== undefined) a.push(nm(FIN.colors, d.col)); if (d.wood) a.push(nm(FIN.woods, d.wood)); if (d.stone) a.push(nm(FIN.stones, d.stone)); if (d.top) a.push('桌面' + nm(FIN.tops, d.top)); if (d.chair) a.push(nm(CHAIRS, d.chair));
     return a.filter(Boolean).join('　');
   }
   // 可替换产品换上去以后，主体的长、深、高要和方案里原来那件完全一样：量出新模型主体的实际外框，三个方向分别缩放到原尺寸。
@@ -819,8 +847,8 @@
     const t = dims3(B), n = dims3(c0), bc = B.col && B.col[0], cl = v => Math.max(0.6, Math.min(1.7, v));
     let tx = t ? t[0] : bc ? bc[2] : B.w, tz = t ? t[1] : bc ? bc[3] : B.d; const my = cat === '沙发' && n ? n[2] : box.max.y;
     if (cat === '沙发' && bc) { tx = bc[2]; tz = bc[3]; } // 带贵妃位的原款：清单上的深度含贵妃位，直排沙发按主体那一段的深度
-    // 茶几多是一大一小的组合，和原来那件形状不同，没法三个方向都对上：整体等比缩到原来占的那块地方里，不压扁
-    if (cat === '茶几') { const u = Math.max(0.6, Math.min(1.25, Math.min((bc ? bc[2] : B.w) / (box.max.x - box.min.x), (bc ? bc[3] : B.d) / (box.max.z - box.min.z)))); return [u, u, u]; }
+    // 茶几多是一大一小的组合，和原来那件形状不同：按实物尺寸摆，整组超过 1500 × 1000 才等比缩（两边过道、单椅都让得开）
+    if (cat === '茶几') { const u = Math.max(0.6, Math.min(1, 1.5 / (box.max.x - box.min.x), 1.0 / (box.max.z - box.min.z))); return [u, u, u]; }
     return [cl(tx / (box.max.x - box.min.x)), t && my > 0.05 ? cl(t[2] / my) : 1, cl(tz / (box.max.z - box.min.z))];
   }
   function addItem(def) {
@@ -829,7 +857,7 @@
     const g = c.build(); if (def.chair && c0.cat === '餐桌椅') swapChairs(g, def.chair); crisp(g);
     const B = def.base && def.base !== def.type && CAT[def.base], sEx = B && c0.swap ? exactScale(g, c0, B) : null;
     g.position.set(def.x, 0, def.z); g.rotation.y = def.rot || 0; unitG.add(g);
-    if (B) { const s = sEx || fitScale(c0, B); g.scale.set(s[0], s[1], s[2]); c = Object.create(c0); c.w = c0.w * s[0]; c.d = c0.d * s[2]; if (c0.col) c.col = c0.col.map(q => [q[0] * s[0], q[1] * s[2], q[2] * s[0], q[3] * s[2]]); c.size = B.size; const bd = dims3(B); if (sEx && c0.cat === '沙发' && B.col && bd) c.size = '约 ' + Math.round(B.col[0][2] * 1000) + ' × ' + Math.round(B.col[0][3] * 1000) + ' × ' + Math.round(bd[2] * 1000) + ' mm'; } // 原款带贵妃位、换成直排款时：尺寸写主体那一段，不写含贵妃位的深度
+    if (B) { const s = sEx || fitScale(c0, B); g.scale.set(s[0], s[1], s[2]); c = Object.create(c0); c.w = c0.w * s[0]; c.d = c0.d * s[2]; if (c0.col) c.col = c0.col.map(q => [q[0] * s[0], q[1] * s[2], q[2] * s[0], q[3] * s[2]]); c.size = B.size; if (sEx && c0.cat === '茶几') { const bb = new T.Box3().setFromObject(g), q = v => Math.round(v * 100) * 10, sz = (bb.max.x - bb.min.x) > (bb.max.z - bb.min.z) ? ['x', 'z'] : ['z', 'x']; c.size = s[0] > 0.985 ? c0.size : '约 ' + q(bb.max[sz[0]] - bb.min[sz[0]]) + ' × ' + q(bb.max[sz[1]] - bb.min[sz[1]]) + ' × ' + q(Math.min(c0.h || 9, (c0.hh || 0.46) * s[0])) + ' mm'; } const bd = dims3(B); if (sEx && c0.cat === '沙发' && B.col && bd) c.size = '约 ' + Math.round(B.col[0][2] * 1000) + ' × ' + Math.round(B.col[0][3] * 1000) + ' × ' + Math.round(bd[2] * 1000) + ' mm'; } // 原款带贵妃位、换成直排款时：尺寸写主体那一段，不写含贵妃位的深度
     if (def.chair && c0.cat === '餐桌椅') { const nm = CHAIRS.find(x => x[0] === def.chair); if (nm) { if (c === c0) c = Object.create(c0); c.name = c0.name.split(' + 4')[0] + ' + 4 把' + nm[1]; } }
     const it = { def, cat: c, g, parts: g.userData.parts || { seats: [], doors: [], lights: [] }, open: false, lit: false, tvOn: false, t: 0 };
     if (def.on && it.parts.screen) { it.tvOn = true; it.parts.screen.mesh.material = it.parts.screen.on; }
@@ -856,14 +884,20 @@
     const px = new Uint8Array(W * H * 4), A = 20, dir = []; for (let a = 0; a < A; a++) dir.push([Math.cos((a + 0.5) * 6.28318 / A), Math.sin((a + 0.5) * 6.28318 / A)]);
     for (let z = 0; z < H; z++) for (let x = 0; x < W; x++) { let s = 0; for (let a = 0; a < A; a++) { const dx = dir[a][0], dz = dir[a][1]; let m = 0; for (let k = 0; k < R; k++) { const X = Math.round(x + dx * k), Z = Math.round(z + dz * k); if (X < 0 || Z < 0 || X >= W || Z >= H) break; let v = V[Z * W + X]; const t = ctTab[k]; while (v) { const b = 31 - Math.clz32(v & -v); m |= t[b]; v &= v - 1; } if (m === -1) break; } m -= (m >>> 1) & 0x55555555; m = (m & 0x33333333) + ((m >>> 2) & 0x33333333); s += Math.imul((m + (m >>> 4)) & 0x0F0F0F0F, 0x01010101) >>> 24; }
       const e = Math.min(x, z, W - 1 - x, H - 1 - z) / 8, o = Math.pow(s / (A * 32), 1.12) * Math.min(1, e); const j = (z * W + x) * 4; px[j] = px[j + 1] = px[j + 2] = 255; px[j + 3] = Math.round(o * 255); }
-    const tx = new T.DataTexture(px, W, H, T.RGBAFormat); tx.magFilter = tx.minFilter = T.LinearFilter; tx.needsUpdate = true; return { m: new T.MeshBasicMaterial({ map: tx, color: 0x2a1b0f, transparent: true, opacity: 0.84, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -30 }), x: x0 + W * C / 2, z: z0 + H * C / 2, w: W * C, d: H * C };
+    const tx = new T.DataTexture(px, W, H, T.RGBAFormat); tx.magFilter = tx.minFilter = T.LinearFilter; tx.needsUpdate = true; return { m: new T.MeshBasicMaterial({ map: tx, color: 0x2a1b0f, transparent: true, opacity: 0.84, depthWrite: false, side: T.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -30 }), x: x0 + W * C / 2, z: z0 + H * C / 2, w: W * C, d: H * C };
   }
   function contactOf(it) { // 同一款只算一次；一次只算一件，不卡画面
     if (it.ct !== undefined || it.cat.flat || it.cat.wall) return false; const k = it.def.type + '|' + it.g.scale.toArray().map(v => v.toFixed(3)) + '|' + (it.def.chair || '') + '|' + (window.HBT_SOFT && HBT_SOFT.has(it.def.type) ? 1 : 0); if (ctM[k] === undefined) ctM[k] = contactMap(it); const c = it.ct = ctM[k]; if (!c) return true;
-    const m = new T.Mesh(ctG, c.m); m.frustumCulled = false; m.scale.set(c.w, 1, c.d); m.position.set(c.x, 0.0212, c.z); m.renderOrder = 1; m.raycast = () => { }; m.userData.contact = true; it.g.add(m); return true;
+    const m = new T.Mesh(ctG, c.m); m.frustumCulled = false; m.scale.set(c.w, 1, c.d); m.position.set(c.x, 0.0035, c.z); m.renderOrder = 1; m.raycast = () => { }; m.userData.contact = true; it.g.add(m); return true;
   }
+  // 压在地毯上的那一块另铺一片，贴着毯面；铺在石材上的贴着石材，家具脚不会被盖住一截
+  const ctRug = () => { const rugs = items.filter(i => i.cat.flat && /rug/.test(i.def.type)).map(i => new T.Box3().setFromObject(i.g)), v = new T.Vector3(), inv = new T.Matrix4();
+    items.forEach(it => { it.g.children.filter(o => o.userData.rugct).forEach(o => { it.g.remove(o); o.geometry.dispose(); }); if (!it.ct || !bkEmpty) return; const c = it.ct; it.g.updateMatrixWorld(true); inv.copy(it.g.matrixWorld).invert(); const w = new T.Box3(); [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(q => w.expandByPoint(v.set(c.x + q[0] * c.w / 2, 0, c.z + q[1] * c.d / 2).applyMatrix4(it.g.matrixWorld)));
+      rugs.forEach(b => { const x0 = Math.max(w.min.x, b.min.x), x1 = Math.min(w.max.x, b.max.x), z0 = Math.max(w.min.z, b.min.z), z1 = Math.min(w.max.z, b.max.z); if (x1 - x0 < 0.02 || z1 - z0 < 0.02) return; const P = [], U = []; [[x0, z0], [x0, z1], [x1, z1], [x1, z0]].forEach(q => { v.set(q[0], b.max.y + 0.0016, q[1]).applyMatrix4(inv); P.push(v.x, v.y, v.z); U.push((v.x - c.x) / c.w + 0.5, (v.z - c.z) / c.d + 0.5); });
+        const ge = new T.BufferGeometry(); ge.setAttribute('position', new T.Float32BufferAttribute(P, 3)); ge.setAttribute('uv', new T.Float32BufferAttribute(U, 2)); ge.setAttribute('normal', new T.Float32BufferAttribute([0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0], 3)); ge.setIndex([0, 1, 2, 0, 2, 3]); ge.boundingBox = ctG.boundingBox.clone(); const m = new T.Mesh(ge, c.m); m.frustumCulled = false; m.renderOrder = 1; m.raycast = () => { }; m.userData.contact = m.userData.rugct = true; it.g.add(m); }); }); };
+  window.addEventListener('pointerup', () => setTimeout(() => { if (bkEmpty) { ctRug(); shKick(2); } }, 60));
   let ctT = 0; const contacts = () => { ctT = 0; if (!bkEmpty) return; const it = items.find(i => i.ct === undefined && !i.cat.flat && !i.cat.wall); if (!it) return; contactOf(it); bkBlobs(); shKick(2); if (!ctT) ctT = setTimeout(contacts, 24); };
-  const bkBlobs = () => { items.forEach(it => it.g.children.forEach(o => { if (o.userData.contact) o.visible = bkEmpty; else if (o.geometry === blobG) o.visible = !(it.ct && bkEmpty) && (!(it.bk >= 0) || bkEmpty); })); if (bkEmpty && !ctT && items.some(i => i.ct === undefined && !i.cat.flat && !i.cat.wall)) ctT = setTimeout(contacts, 24); };
+  const bkBlobs = () => { ctRug(); items.forEach(it => it.g.children.forEach(o => { if (o.userData.contact) o.visible = bkEmpty; else if (o.geometry === blobG) o.visible = !(it.ct && bkEmpty) && (!(it.bk >= 0) || bkEmpty); })); if (bkEmpty && !ctT && items.some(i => i.ct === undefined && !i.cat.flat && !i.cat.wall)) ctT = setTimeout(contacts, 24); };
   function bakeSync(force) {
     if (!BK.ok || !unit) return; if (!force && ++bkN % 12) return;
     items.forEach(it => { if (it.bk >= 0) { const r = BK.cur.m.items[it.bk]; if (Math.abs(it.g.position.x - r.x) > 0.012 || Math.abs(it.g.position.z - r.z) > 0.012 || Math.abs(Math.sin((it.g.rotation.y - r.rot) / 2)) > 0.004) { BK.release(it); } } });
@@ -873,7 +907,7 @@
     BK.need(key).then(D => { if (unit !== u0 || bakeShell !== sh0 || bkSig !== sig) return; if (!D) { BK.failed = true; if (BK.on) BK.off(); setDaylight(dayV); return; } BK.apply(D, bakeShell, items); topL.visible = false; bkBase = D.m.items.filter(r => !(CAT[r.type] || {}).wall).length; bkBlobs(); setDaylight(dayV); shKick(20); probeDirty = 3; });
   }
   // ---------- 房间反射探针：在客餐厅、卧室正中各拍一张全景，预滤波后当反射源；人在哪个房间就用哪张 ----------
-  let probes = [], probeCur = null, probeDirty = 0; const env0 = scene.environment;
+  function probeSoon() { if (BK.on) probeDirty = 3; } let probes = [], probeCur = null, probeDirty = 0; const env0 = scene.environment;
   let bkBase = 0;
   function probeRooms() { // 相连的分区合成一间
     const z = unit.zones || [], pick = re => { const a = z.filter(r => re.test(r[0])); return a.length ? [Math.min(...a.map(r => r[1])), Math.min(...a.map(r => r[2])), Math.max(...a.map(r => r[3])), Math.max(...a.map(r => r[4]))] : null; };
@@ -906,17 +940,19 @@
     if (p.seats && p.seats.length) a.push({ k: 'sit', label: '坐下' });
     if (p.screen) a.push({ k: 'tv', label: it.tvOn ? '关闭电视' : '打开电视' });
     if (p.doors && p.doors.length) a.push({ k: 'door', label: it.open ? '关上柜门' : '打开柜门' });
+    if (p.spin) a.push({ k: 'spin', label: '转动书架' });
     if (p.lights && p.lights.length) a.push({ k: 'light', label: it.lit ? '关灯' : '开灯' });
     return a;
   }
   function doAction(it, k) {
     const p = it.parts;
-    if (k === 'tv') { it.tvOn = !it.tvOn; p.screen.mesh.material = it.tvOn ? p.screen.on : p.screen.off; }
+    if (k === 'tv') { it.tvOn = !it.tvOn; if (it.tvOn) tvPlay(it, true); else { tvPlay(it, false); p.screen.mesh.material = p.screen.off; } accReset(); }
+    else if (k === 'spin') { it.spinTo = (it.spinTo || 0) + PI * 2; }
     else if (k === 'door') it.open = !it.open;
     else if (k === 'light') { it.lit = !it.lit; p.lights.forEach(l => { l.light.intensity = it.lit ? l.power : 0; l.glow.emissiveIntensity = it.lit ? 1.6 : 0.15; }); }
     else if (k === 'sit') {
       let best = null, bd = 1e9; p.seats.forEach(s => { const w = l2w(it, s.x, s.z), d = Math.hypot(w[0] - player.x, w[1] - player.z); if (d < bd) { bd = d; best = { s, w }; } });
-      const go = () => { if (!it.g.parent) return; player.state = 'sit'; player.on = it; player.x = best.w[0]; player.z = best.w[1]; player.yaw = it.g.rotation.y + best.s.face; player.seatY = best.s.y * it.g.scale.y; if (view === 'first') camYaw = player.yaw; };
+      const go = () => { if (!it.g.parent) return; player.state = 'sit'; player.on = it; player.x = best.w[0]; player.z = best.w[1]; player.yaw = it.g.rotation.y + best.s.face; player.seatY = best.s.y * it.g.scale.y; if (view === 'first') camYaw = player.yaw; if (it.cat.cat === '沙发' || it.cat.cat === '单椅') watch(); else player.tv = null; };
       if (player.state !== 'walk') standUp(); if (Math.hypot(best.w[0] - player.x, best.w[1] - player.z) > 1.1) walkTo(best.w[0], best.w[1], go); else go();
     } else if (k === 'lie') {
       const w = l2w(it, p.lie.x, p.lie.z), go = () => { if (!it.g.parent) return; player.state = 'lie'; player.on = it; player.x = w[0]; player.z = w[1]; player.yaw = it.g.rotation.y; player.seatY = p.lie.y * it.g.scale.y; };
@@ -1038,7 +1074,7 @@
     const AN = window.HBT_AVATAR_ANIM, tgt = st === 'sit' ? 'sit' : (st === 'walk' && mv > 0.08 ? 'walk' : 'idle'), k = reduced ? 1 : Math.min(1, dt * 7);
     ['idle', 'walk', 'sit'].forEach(n => { avatar.w[n] += ((n === tgt ? 1 : 0) - avatar.w[n]) * k; avatar.act[n].setEffectiveWeight(avatar.w[n]); });
     avatar.act.walk.setEffectiveTimeScale(Math.min(1.5, Math.max(0.6, (player.sp || 1.3) / AN.walk.speed))); // 步频跟着移动速度走，脚不打滑
-    avatar.mixer.update(reduced ? 0 : (st === 'lie' ? dt * 0.25 : dt));
+    useUndo(); avatar.mixer.update(reduced ? 0 : (st === 'lie' ? dt * 0.25 : dt));
     // 眨眼：每隔 2.5～6 秒合一下上眼睑，躺下时闭着眼。上眼睑骨头沿自身 x 轴下移约 1.15 厘米正好合上
     if (!avatar.lids) { avatar.lids = ['Bip01_LEyeBlinkTop', 'Bip01_REyeBlinkTop'].map(n => avatar.obj.getObjectByName(n)).filter(Boolean); avatar.lids.forEach(b => { b.userData.x0 = b.position.x; }); avatar.blinkT = 2; avatar.blinkK = 0; }
     avatar.blinkT -= dt; if (avatar.blinkT < -0.16) avatar.blinkT = 2.5 + Math.random() * 3.5;
@@ -1049,10 +1085,181 @@
     const sy = st === 'sit' ? player.seatY + 0.09 - AN.sitHip - (player.seatY - 0.86) : 0;
     avatar.obj.position.y += (sy - avatar.obj.position.y) * k;
     if (avatar.w.sit > 0.02) { const raise = -(fig.inner.position.y + avatar.obj.position.y) * avatar.w.sit; if (Math.abs(raise) > 0.004) { fig.root.updateMatrixWorld(true); legIK(raise); } }
+    usePose(dt);
   }
   // 贴图各向异性过滤开到显卡上限：地砖、地毯、木纹在斜着看的时候不糊
   const maxAniso = renderer.capabilities.getMaxAnisotropy ? renderer.capabilities.getMaxAnisotropy() : 4;
   function crisp(root) { if (coarse) return; root.traverse(o => { if (!o.material) return; [].concat(o.material).forEach(m => { ['map', 'bumpMap', 'normalMap', 'roughnessMap', 'alphaMap'].forEach(k => { const t = m[k]; if (t && t.anisotropy < maxAniso) { t.anisotropy = maxAniso; t.needsUpdate = true; } }); }); }); }
+  // ---------- 使用：洗手、洗水果、做饭、洗澡、开冰箱、看电视 ----------
+  // 手臂两段骨骼反解：手腕落到目标点，肘部朝 pole 方向；再把手掌转到指定朝向（手指方向 + 掌心方向），手指按 curl 弯曲
+  const UP = { w: 0, t: 0, fx: null, touched: new Map() }, uA = new T.Vector3(), uB = new T.Vector3(), uC = new T.Vector3(), uT = new T.Vector3(), u1 = new T.Vector3(), u2 = new T.Vector3(), u3 = new T.Vector3(), uQ = new T.Quaternion(), uI = new T.Quaternion(), uM = new T.Matrix4(), uM2 = new T.Matrix4();
+  const touch = b => { if (!UP.touched.has(b)) UP.touched.set(b, b.quaternion.clone()); }, uTurn = (b, q) => { touch(b); ikTurn(b, q); }, BN = n => avatar.bones['Bip01_' + n] || avatar.obj.getObjectByName('Bip01_' + n);
+  function armIK(s, tgt, pole, w) {
+    const a = BN(s + '_UpperArm'), f = BN(s + '_Forearm'), h = BN(s + '_Hand'); if (!a || !f || !h) return; a.getWorldPosition(uA); f.getWorldPosition(uB); h.getWorldPosition(uC); uT.copy(uC).lerp(tgt, w);
+    const l1 = uA.distanceTo(uB), l2 = uB.distanceTo(uC), d = Math.min(l1 + l2 - 0.006, Math.max(Math.abs(l1 - l2) + 0.02, uA.distanceTo(uT))), cl = v => Math.max(-1, Math.min(1, v));
+    u1.copy(uA).sub(uB).normalize(); u2.copy(uC).sub(uB).normalize(); const a0 = Math.acos(cl(u1.dot(u2))), a1 = Math.acos(cl((l1 * l1 + l2 * l2 - d * d) / (2 * l1 * l2))); u3.crossVectors(u1, u2); if (u3.lengthSq() < 1e-6) u3.crossVectors(u1, pole); u3.normalize(); uTurn(f, uQ.setFromAxisAngle(u3, a1 - a0));
+    h.getWorldPosition(uC); u1.copy(uC).sub(uA).normalize(); u2.copy(uT).sub(uA).normalize(); uTurn(a, uQ.setFromUnitVectors(u1, u2));
+    f.getWorldPosition(uB); u3.copy(uB).sub(uA); u3.addScaledVector(u2, -u3.dot(u2)); u1.copy(pole); u1.addScaledVector(u2, -u1.dot(u2)); if (u3.lengthSq() < 1e-6 || u1.lengthSq() < 1e-6) return; u3.normalize(); u1.normalize(); let an = Math.acos(cl(u3.dot(u1))); if (u3.cross(u1).dot(u2) < 0) an = -an; uTurn(a, uQ.setFromAxisAngle(u2, an * w));
+  }
+  const basis = (m, f, n) => { u1.copy(f).normalize(); u2.copy(n).addScaledVector(u1, -n.dot(u1)).normalize(); u3.crossVectors(u1, u2); return m.makeBasis(u1, u2, u3); };
+  function handAim(s, f, n, w, curl) {
+    const h = BN(s + '_Hand'), m = BN(s + '_Finger2'), i = BN(s + '_Finger1'), k = BN(s + '_Finger4'); if (!h || !m || !i || !k) return; h.updateMatrixWorld(true); h.getWorldPosition(uA); m.getWorldPosition(uB).sub(uA); i.getWorldPosition(uC); k.getWorldPosition(uT); uC.sub(uT); // 食指根 − 小指根
+    const pn = new T.Vector3().crossVectors(uB, uC).multiplyScalar(s === 'L' ? -1 : 1); // 掌心朝外的方向
+    basis(uM, uB.clone(), pn); basis(uM2, f, n); uM2.multiply(uM.transpose()); uQ.setFromRotationMatrix(uM2); uI.identity().slerp(uQ, w); uTurn(h, uI);
+    if (curl) { u3.copy(f).cross(n).normalize(); for (let q = 1; q < 5; q++) ['', '1', '2'].forEach(j => { const b = BN(s + '_Finger' + q + j); if (b) uTurn(b, uQ.setFromAxisAngle(u3, curl * w * (j ? 0.9 : 0.7))); }); }
+  }
+  const vv = (x, y, z) => new T.Vector3(x, y, z);
+  function frameOf() { const F = vv(Math.sin(player.yaw), 0, Math.cos(player.yaw)), R = vv(-F.z, 0, F.x), V = (r, u, f) => vv(R.x * r + F.x * f, u, R.z * r + F.z * f); return { F, R, V, P: (r, u, f) => V(r, u, f).add(vv(player.x, 0, player.z)) }; }
+  const POSE = {
+    // 洗手：两手掌心相对，在水柱下来回搓；中间一段打出泡沫
+    wash(o, t, fx) { const { V } = o, c = fx.hand, out = {}, rub = Math.sin(t * 5.6) * 0.030, tw = Math.sin(t * 1.3) * 0.35; [['L', -1], ['R', 1]].forEach(q => { const k = q[1], f = V(-k * 0.42, -0.30, 0.86), p = c.clone().add(V(k * (0.030 + 0.012 * tw), 0.012 * k * tw, k * rub - 0.01)).addScaledVector(f.clone().normalize(), -0.095); out[q[0]] = { p, f, n: V(-k, 0.25 * k * tw, -0.1), pole: V(k * 0.8, -0.7, -0.35), curl: 0.28 }; }); out.lean = 0.24; out.head = 0.30; return out; },
+    // 洗水果、洗盘子：左手托着，右手绕着擦
+    item(o, t, fx) { const { V } = o, c = fx.hand, r = fx.itemR || 0.04, pl = fx.kind === 'plate', a = t * 3.2; const fl = V(0.55, -0.12, 0.8), fr = pl ? V(-0.75, -0.1, 0.55) : V(-0.55, -0.2, 0.8); return { L: { p: c.clone().add(V(-r * (pl ? 0.92 : 0.7), pl ? 0 : -r * 0.75, 0)).addScaledVector(fl.clone().normalize(), -0.085), f: fl, n: pl ? V(0.35, 0.5, -0.4) : V(0.35, 0.9, 0), pole: V(-0.8, -0.7, -0.3), curl: pl ? 0.75 : 0.5 }, R: { p: c.clone().add(pl ? V(Math.cos(a) * r * 0.42 + 0.02, 0.028, Math.sin(a) * r * 0.42) : V(r * 0.72 + Math.cos(a) * 0.010, r * 0.05 + Math.sin(a) * 0.012, Math.sin(a) * 0.016)).addScaledVector(fr.clone().normalize(), -0.085), f: fr, n: pl ? V(0, -1, 0.15) : V(-0.6, -0.75, 0), pole: V(0.85, -0.6, -0.3), curl: 0.42 }, lean: 0.24, head: 0.32 }; },
+    // 做饭：左手扶锅柄，右手拿锅铲在锅里推
+    cook(o, t, fx) { const { V } = o, a = t * 2.1, tip = fx.panC.clone().add(V(Math.cos(a) * 0.045 + 0.02, 0.022 + 0.008 * Math.sin(t * 4.2), Math.sin(a) * 0.035)), grip = tip.clone().add(V(0.15, 0.165, -0.175)); fx.tip = tip; fx.grip = grip; const fr = V(-0.72, -0.2, 0.62), fl = V(0.10, -0.30, 0.95).normalize(); return { L: { p: fx.handleEnd.clone().addScaledVector(fx.handleDir, -0.02).add(vv(0, 0.022, 0)).addScaledVector(fl, -0.082), f: fl, n: V(0, -1, -0.25), pole: V(-0.75, -0.6, -0.5), curl: 1.15 }, R: { p: grip.clone().add(V(0.062, 0.012, -0.045)), f: fr, n: V(-0.35, -0.85, -0.3), pole: V(0.9, -0.5, -0.3), curl: 1.1 }, lean: 0.15, head: 0.34 }; },
+    // 洗澡：搓头发 → 冲脸 → 擦手臂，循环
+    shower(o, t) {
+      const { V, P } = o, hd = new T.Vector3(); BN('Head').getWorldPosition(hd); const c = t % 18, ph = c < 8 ? 0 : c < 12 ? 1 : 2, nx = (ph + 1) % 3, end = [8, 12, 18][ph], b = Math.max(0, Math.min(1, (c - end + 1) / 1)), sm = b * b * (3 - 2 * b);
+      const mk = i => { const out = {}; [['L', -1], ['R', 1]].forEach(q => { const k = q[1], a = t * 6.5 + (k > 0 ? PI : 0);
+        if (i === 0) { const f = V(-k * 0.62, 0.62, -0.18); out[q[0]] = { p: hd.clone().add(V(k * (0.105 + 0.012 * Math.cos(a)), 0.085 + 0.018 * Math.sin(a), 0.03 + 0.028 * Math.cos(a))).addScaledVector(f.clone().normalize(), -0.07), f, n: V(-k * 0.75, -0.55, 0), pole: V(k * 1, 0.05, 0.45), curl: 0.42 }; }
+        else if (i === 1) { const f = V(-k * 0.12, 1, 0.05), s = Math.sin(t * 4.4) * 0.022; out[q[0]] = { p: hd.clone().add(V(k * 0.048, 0.035 + s, 0.125)).addScaledVector(f.clone().normalize(), -0.10), f, n: V(-k * 0.2, 0, -1), pole: V(k * 0.75, -0.55, 0.45), curl: 0.2 }; }
+        else { const s = 0.5 - 0.5 * Math.cos(t * 2.3); out[q[0]] = k > 0 ? { p: P(-0.055 - 0.03 * s, 1.36 - 0.17 * s, 0.215), f: V(-1, 0.18, -0.25), n: V(0.1, 0, -1), pole: V(0.8, -0.6, 0.4), curl: 0.25 } : { p: P(0.0, 1.07 + 0.05 * Math.sin(t * 2.3), 0.225), f: V(0.95, 0.1, -0.1), n: V(0.1, 0, -1), pole: V(-0.8, -0.6, 0.2), curl: 0.25 }; } }); out.lean = i === 0 ? -0.02 : 0.04; out.head = i === 0 ? 0.12 : i === 1 ? -0.16 : 0.1; return out; };
+      const A = mk(ph); if (sm > 0) { const B = mk(nx); ['L', 'R'].forEach(s => { A[s].p.lerp(B[s].p, sm); ['f', 'n', 'pole'].forEach(k => A[s][k].normalize().lerp(B[s][k].normalize(), sm).add(vv(1e-4, 1e-4, 1e-4))); A[s].curl += (B[s].curl - A[s].curl) * sm; }); A.lean += (B.lean - A.lean) * sm; A.head += (B.head - A.head) * sm; } return A;
+    }
+  };
+  function useUndo() { UP.touched.forEach((q, b) => b.quaternion.copy(q)); UP.touched.clear(); }
+  function usePose(dt) {
+    const fx = player.state === 'use' && player.useFx && player.useFx.pose ? player.useFx : null; if (fx && fx !== UP.fx) { UP.fx = fx; UP.t = 0; } UP.t += dt; UP.w += ((fx ? 1 : 0) - UP.w) * Math.min(1, dt * 6); if (!fx && UP.w < 0.02) { UP.w = 0; UP.fx = null; return; } if (!UP.fx || !avatar.ready) return;
+    const o = frameOf(), w = UP.w * UP.w * (3 - 2 * UP.w), p0 = POSE[UP.fx.pose](o, UP.t, UP.fx); fig.root.updateMatrixWorld(true); // 先弯腰低头，再放手
+    const turn = (n, a) => { const b = BN(n); if (b) uTurn(b, uQ.setFromAxisAngle(o.R, -a * w)); }; turn('Spine', p0.lean * 0.4); turn('Spine1', p0.lean * 0.6); turn('Neck', p0.head * 0.4); turn('Head', p0.head * 0.6);
+    const p = UP.fx.pose === 'shower' ? POSE.shower(o, UP.t) : p0; ['L', 'R'].forEach(s => { const q = p[s]; armIK(s, q.p, q.pole, w); handAim(s, q.f, q.n, w, q.curl); }); shKick(2);
+  }
+  const ROBE = { m: null };
+  function robe(on) { // 西装贴图里又深又灰的部分改成白色毛巾布，手和脸不动
+    if (!avatar.ready) return; if (!ROBE.m) { ROBE.m = []; avatar.obj.traverse(o => { if (o.isMesh) [].concat(o.material).forEach(m => { if (!m || !m.map || !m.map.image || !/body/i.test(m.name || '') || ROBE.m.some(q => q.m === m)) return; const im = m.map.image, w = Math.min(1024, im.width), h = Math.round(w * im.height / im.width), c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); try { g.drawImage(im, 0, 0, w, h); const d = g.getImageData(0, 0, w, h), a = d.data; for (let i = 0; i < a.length; i += 4) { const R = a[i], G = a[i + 1], B = a[i + 2], L = (R + G + B) / 3, sat = (Math.max(R, G, B) - Math.min(R, G, B)) / (Math.max(R, G, B) + 1), k = Math.max(0, Math.min(1, (118 - L) / 26)) * Math.max(0, Math.min(1, (0.42 - sat) / 0.1)); if (k > 0) { const n = ((i * 2654435761) >>> 24) / 255 - 0.5, v = Math.min(246, 196 + L * 0.72 + n * 16); a[i] += (v - R) * k; a[i + 1] += (v * 0.985 - G) * k; a[i + 2] += (v * 0.955 - B) * k; } } g.putImageData(d, 0, 0); } catch (e) { return; } const t = m.map.clone(); t.image = c; t.needsUpdate = true; ROBE.m.push({ m, a: m.map, b: t }); }); }); } ROBE.m.forEach(q => { q.m.map = on ? q.b : q.a; });
+  }
+  // 镜头：开始用的时候切到旁边看得见人的角度（先挑不被墙和柜子挡住的一侧），结束后回到原来的视角
+  function rayClear(x, y, z, dx, dy, dz, far) { let best = far; const box = (x0, y0, z0, x1, y1, z1) => { let a = 0, b = best; const ax = (o, d, l, h) => { if (Math.abs(d) < 1e-6) { if (o < l || o > h) b = -1; return; } let p = (l - o) / d, q = (h - o) / d; if (p > q) { const s = p; p = q; q = s; } if (p > a) a = p; if (q < b) b = q; }; ax(x, dx, x0, x1); ax(y, dy, y0, y1); ax(z, dz, z0, z1); if (b >= a && a < best && a > 0.02) best = a; }; unit.solids.forEach(s => { const o = s[4] || {}, y0 = o.y0 || 0; box(s[0], y0, s[1], s[2], y0 + (o.h || unit.ceil), s[3]); }); items.forEach(it => { if (it._bb) box(it._bb.min.x, it._bb.min.y, it._bb.min.z, it._bb.max.x, it._bb.max.y, it._bb.max.z); }); return best; }
+  function useCam(fx) { fx.viewWas = null; if (orbit() || TR.on) return; fx.viewWas = [view, camDist]; const far = 1.9, pt = fx.camPitch === undefined ? 0.26 : fx.camPitch; let bs = -1, by = 0, bd = far; (fx.camYaws || [62, 78, 48, 95, 112, 35, 128]).forEach((a, i) => [1, -1].forEach(k => { const yw = player.yaw + k * a * PI / 180, d = rayClear(player.x, 1.55, player.z, -Math.sin(yw) * Math.cos(pt), Math.sin(pt), -Math.cos(yw) * Math.cos(pt), far), sc = Math.min(d, 1.6) - i * 0.07; if (sc > bs) { bs = sc; by = yw; bd = d; } })); if (view !== 'follow') setView('follow'); camYaw = by; camPitch = pt; camDist = Math.max(1.0, Math.min(1.75, bd - 0.22)); camD = camDist * 0.8; fx.camLook = 1; }
+  function useCamBack(fx) { if (!fx.viewWas || orbit()) return; const v = fx.viewWas; fx.viewWas = null; camDist = v[1]; if (v[0] === 'first') { setView('first'); camYaw = player.yaw; camPitch = 0.12; } else { camYaw = player.yaw; camPitch = 0.2; } }
+  // 站到 at、面向 yaw，开始用；再按一下或走开就结束
+  function station(fx, o) {
+    fx.pose = o.pose; fx.exitLabel = o.exit; fx.leave = () => { fx.end && fx.end(); useCamBack(fx); };
+    fx.begin = () => { if (player.state === 'use') return standUp(); const go = () => { player.state = 'use'; player.on = null; player.useFx = fx; player.back = o.back; player.x = o.at[0]; player.z = o.at[1]; player.yaw = o.yaw; camYaw = o.yaw; wantAvatar(); waters.forEach(w => { if (w.ds && w.open) w.act(); }); fx.start && fx.start(); useCam(fx); }; if (Math.hypot(o.at[0] - player.x, o.at[1] - player.z) > 0.8) walkTo(o.back[0], o.back[1], go); else go(); };
+    waters.push(fx); return fx;
+  }
+  // 水槽、洗手台：水柱 + 洗手（或洗水果、盘子），手上有泡沫，水花往下掉
+  const foamM = new T.MeshStandardMaterial({ color: 0xffffff, roughness: 0.55, transparent: true, opacity: 0.92, emissive: 0x33353a, emissiveIntensity: 0.5 });
+  function washStation(tap, o) {
+    const fx = station({ id: 'fx' + (fxN++), on: false, t: 0, hand: o.hand }, o), G = new T.Group(); let foam = null, item = null, dr = null; fx.kind = o.kind || 'hands';
+    const mk = () => { unitG.add(G); foam = []; for (let i = 0; i < 26; i++) { const s = new T.Mesh(new T.SphereGeometry(0.0045 + (i % 5) * 0.0021, 10, 8), foamM), a = i * 2.4; s.userData.o = [Math.cos(a) * (0.012 + (i % 4) * 0.011), 0.012 + (i % 6) * 0.007 - 0.01, Math.sin(a * 1.7) * 0.045]; s.raycast = () => { }; G.add(s); foam.push(s); } const n = 40, g = new T.BufferGeometry(); dr = { p: new Float32Array(n * 3), s: [] }; for (let i = 0; i < n; i++) dr.s.push([Math.random() * 6.28, 0.02 + Math.random() * 0.05, Math.random(), 1.4 + Math.random()]); g.setAttribute('position', new T.BufferAttribute(dr.p, 3)); dr.m = new T.Points(g, new T.PointsMaterial({ color: 0xffffff, size: 0.008, transparent: true, opacity: 0.6, depthWrite: false })); dr.m.frustumCulled = false; dr.m.raycast = () => { }; G.add(dr.m); };
+    fx.start = () => { if (!foam) mk(); G.visible = true; fx.on = true; fx.t = 0; if (!tap.on) tap.set(true); tap.t = -600; if (o.kinds) { fx.kind = o.kinds[fx.n = ((fx.n === undefined ? -1 : fx.n) + 1) % o.kinds.length]; if (item) G.remove(item); item = washItem(fx.kind); fx.itemR = fx.kind === 'plate' ? 0.105 : 0.038; G.add(item); } };
+    fx.end = fx.stop = () => { if (!fx.on) return; fx.on = false; G.visible = false; if (tap.on) tap.set(false); };
+    fx.update = dt => { if (!fx.on) return; fx.t += dt; const c = o.hand, t = fx.t, fk = fx.kind === 'hands' ? Math.max(0, Math.min(1, (t % 14 - 1.5) / 2)) * Math.max(0, Math.min(1, (10.5 - t % 14) / 1.5)) : fx.kind === 'plate' ? Math.max(0, Math.min(1, (t - 1) / 2)) * Math.max(0, Math.min(1, (9 - t % 12) / 1.5)) : 0, rub = Math.sin((UP.t || t) * 5.6) * 0.030; foam.forEach((s, i) => { const q = s.userData.o, e = fk * (0.8 + 0.3 * Math.sin(t * 3 + i)), sp = fx.kind === 'plate' ? 1.5 : 1; s.visible = e > 0.03; s.scale.setScalar(Math.max(0.01, e)); const l = i % 2 ? 1 : -1; s.position.set(c.x + q[0] * sp + o.F[0] * l * rub * 0.8, c.y + q[1] + 0.008 + (sp > 1 ? 0.008 : 0), c.z + q[2] * sp + o.F[1] * l * rub * 0.8); });
+      for (let i = 0; i < dr.s.length; i++) { const q = dr.s[i], f = (t * q[3] + q[2]) % 1; dr.p[i * 3] = c.x + Math.cos(q[0]) * q[1] * (0.4 + f); dr.p[i * 3 + 1] = c.y - 0.01 + 0.03 * f - (c.y - o.bot) * f * f; dr.p[i * 3 + 2] = c.z + Math.sin(q[0]) * q[1] * (0.4 + f); } dr.m.geometry.attributes.position.needsUpdate = true;
+      if (item) { item.position.copy(c); if (fx.kind === 'plate') { item.rotation.set(0, 0, 0); item.rotateY(player.yaw); item.rotateX(0.42 + Math.sin(t * 1.1) * 0.06); item.rotateY(t * 0.7); } else { item.rotation.set(Math.sin(t * 1.6) * 0.5, t * 1.5, Math.sin(t * 1.1) * 0.4); } } };
+    fx.label = o.label; return fx;
+  }
+  // 水果：苹果上下凹、带果柄；柠檬两头尖；橙子皮上有细孔
+  function fruitGeo(kind) {
+    const pf = kind === 'apple' ? [[0.001, 0.010], [0.008, 0.004], [0.018, 0.001], [0.028, 0.008], [0.034, 0.020], [0.0385, 0.036], [0.0385, 0.048], [0.034, 0.061], [0.026, 0.069], [0.016, 0.071], [0.008, 0.066], [0.001, 0.059]] : kind === 'lemon' ? [[0.001, 0], [0.005, 0.002], [0.008, 0.006], [0.018, 0.014], [0.026, 0.026], [0.0285, 0.040], [0.026, 0.054], [0.018, 0.066], [0.009, 0.073], [0.006, 0.078], [0.001, 0.081]] : [[0.001, 0], [0.012, 0.0022], [0.024, 0.0095], [0.033, 0.021], [0.0375, 0.0375], [0.033, 0.054], [0.024, 0.0655], [0.012, 0.0725], [0.001, 0.073]];
+    const c = new T.CatmullRomCurve3(pf.map(p => new T.Vector3(p[0], p[1], 0))).getPoints(28).map(p => new T.Vector2(Math.max(0.0005, p.x), p.y)), g = new T.LatheGeometry(c, 32), h = pf[pf.length - 1][1] / 2; g.translate(0, -(kind === 'apple' ? 0.036 : h), 0);
+    const P = g.attributes.position; for (let i = 0; i < P.count; i++) { const x = P.getX(i), y = P.getY(i), z = P.getZ(i), a = Math.atan2(z, x), k = kind === 'apple' ? 1 + 0.022 * Math.cos(a * 5) * (0.5 - y * 9) + 0.012 * Math.sin(a * 2 + 1) : 1 + 0.01 * Math.sin(a * 3); P.setX(i, x * k); P.setZ(i, z * k); } g.computeVertexNormals(); { const N = g.attributes.normal, seg = 32, m = c.length; for (let j = 0; j < m; j++) { const a = j, b = seg * m + j; const x = N.getX(a) + N.getX(b), y = N.getY(a) + N.getY(b), z = N.getZ(a) + N.getZ(b), l = Math.hypot(x, y, z) || 1; [a, b].forEach(q => N.setXYZ(q, x / l, y / l, z / l)); } } return g;
+  }
+  let fruitT = null; const fruitMs = {};
+  function fruitMat(kind) { // 苹果：红底带黄绿的竖向细丝；橙子、柠檬：带毛孔的皮
+    if (fruitMs[kind]) return fruitMs[kind]; const c = document.createElement('canvas'); c.width = 256; c.height = 128; const g = c.getContext('2d'); let s = 7; const r = () => { s = (s * 16807) % 2147483647; return s / 2147483647; }; const base = { apple: '#a3241c', green: '#8fa63c', lemon: '#e8c22c', orange: '#de7a1c' }[kind]; g.fillStyle = base; g.fillRect(0, 0, 256, 128);
+    if (kind === 'apple' || kind === 'green') { const gr = g.createLinearGradient(0, 0, 0, 128); gr.addColorStop(0, kind === 'apple' ? 'rgba(214,170,70,0.75)' : 'rgba(200,200,90,.5)'); gr.addColorStop(0.3, 'rgba(200,120,60,0.05)'); gr.addColorStop(0.82, 'rgba(200,120,60,0)'); gr.addColorStop(1, 'rgba(206,180,80,0.8)'); g.fillStyle = gr; g.fillRect(0, 0, 256, 128); for (let i = 0; i < 420; i++) { g.strokeStyle = kind === 'apple' ? (r() > 0.45 ? 'rgba(120,14,16,0.25)' : 'rgba(228,150,74,0.20)') : 'rgba(225,225,140,0.14)'; g.lineWidth = 0.5 + r(); const x = r() * 256, y = r() * 128; g.beginPath(); g.moveTo(x, y); g.lineTo(x + (r() - 0.5) * 3, y + 14 + r() * 40); g.stroke(); } for (let i = 0; i < 260; i++) { g.fillStyle = 'rgba(240,214,160,0.45)'; g.fillRect(r() * 256, r() * 128, 1, 1); } }
+    else for (let i = 0; i < 2600; i++) { g.fillStyle = r() > 0.5 ? 'rgba(255,230,140,0.16)' : 'rgba(120,60,0,0.14)'; g.beginPath(); g.arc(r() * 256, r() * 128, 0.6 + r() * 0.9, 0, 6.3); g.fill(); }
+    const t = new T.CanvasTexture(c); t.wrapS = T.RepeatWrapping; t.encoding = T.sRGBEncoding; t.anisotropy = 4; const m = std({ color: 0xffffff, roughness: kind === 'apple' || kind === 'green' ? 0.28 : 0.46 }); m.map = t; if (kind === 'lemon' || kind === 'orange') { m.bumpMap = t; m.bumpScale = 0.0009; } m.userData.mk = 'fruit-' + kind; return fruitMs[kind] = m;
+  }
+  const FG = {}; function fruit(kind) { const gk = kind === 'green' ? 'apple' : kind, G = new T.Group(), b = new T.Mesh(FG[gk] = FG[gk] || (g => { g.userData.shared = true; return g; })(fruitGeo(gk)), fruitMat(kind)); b.castShadow = b.receiveShadow = true; b.raycast = () => { }; G.add(b); if (gk === 'apple') { const s = new T.Mesh(new T.CylinderGeometry(0.0011, 0.0016, 0.022, 6), KP.stem); s.position.set(0.002, 0.034, 0); s.rotation.z = -0.25; s.raycast = () => { }; G.add(s); } return G; }
+  function washItem(kind) { if (kind !== 'plate') return fruit(kind); const G = new T.Group(), m = new T.Mesh(new T.LatheGeometry([[0.0005, 0], [0.055, 0], [0.066, 0.003], [0.092, 0.012], [0.108, 0.016], [0.1085, 0.018], [0.09, 0.015], [0.064, 0.006], [0.054, 0.0035], [0.0005, 0.0035]].map(q => new T.Vector2(q[0], q[1])), 56), std({ color: 0xf4f1ea, roughness: 0.16, side: T.DoubleSide })); m.position.y = -0.006; m.castShadow = true; G.add(m); return G; }
+  // 做饭：平底锅、两只煎蛋、小番茄、锅铲；灶圈烧红、冒热气、滋滋响
+  function cookStation(k, o) {
+    const fx = station({ id: 'fx' + (fxN++), on: false, t: 0, heat: 0 }, o), y = 0.931, C = fx.panC = vv(k.hob[0] - 0.115, y, k.hob[1] + 0.09), hd = fx.handleDir = vv(-0.95, 0, 0.30).normalize(); fx.handleEnd = C.clone().addScaledVector(hd, 0.235).add(vv(0, 0.058, 0)); let G = null, glow, steam, sp, spat, whites, yolks;
+    const mk = () => {
+      G = new T.Group(); unitG.add(G); const A = (geo, m, x, yy, z) => { const q = new T.Mesh(geo, m); q.position.set(x || 0, yy || 0, z || 0); q.castShadow = q.receiveShadow = true; q.raycast = () => { }; pan.add(q); return q; }, pan = new T.Group(); pan.position.copy(C); G.add(pan);
+      const iron = std({ color: 0x1b1b1c, roughness: 0.42, metalness: 0.35, side: T.DoubleSide }), wood = std({ color: 0x8a5c34, roughness: 0.55 }), st = KP.steel;
+      A(new T.LatheGeometry([[0.0005, 0], [0.095, 0], [0.104, 0.004], [0.128, 0.042], [0.1305, 0.044], [0.126, 0.043], [0.1005, 0.0075], [0.092, 0.004], [0.0005, 0.004]].map(q => new T.Vector2(q[0], q[1])), 56), iron);
+      const a = Math.atan2(-hd.z, hd.x), h = new T.Group(); h.rotation.y = a; pan.add(h); const B = (geo, m, x, yy, rz) => { const q = new T.Mesh(geo, m); q.position.set(x, yy, 0); q.rotation.z = rz; q.castShadow = true; q.raycast = () => { }; h.add(q); }; B(new T.CylinderGeometry(0.007, 0.010, 0.05, 12), st, 0.148, 0.042, -PI / 2 + 0.2); { const pf = [[0.0005, -0.064], [0.007, -0.062], [0.0105, -0.056], [0.0112, -0.03], [0.0125, 0.02], [0.0122, 0.05], [0.0085, 0.062], [0.0005, 0.066]]; B(new T.LatheGeometry(pf.map(q => new T.Vector2(q[0], q[1])), 20), wood, 0.232, 0.057, -PI / 2 + 0.16); }
+      const oil = A(new T.CircleGeometry(0.09, 40), new T.MeshStandardMaterial({ color: lin(0xc79a3c), roughness: 0.06, transparent: true, opacity: 0.3, depthWrite: false }), 0, 0.0052, 0); oil.rotation.x = -PI / 2; oil.castShadow = false;
+      whites = []; yolks = []; [[-0.036, 0.018, 1.0, 3], [0.036, -0.026, 0.94, 11]].forEach(e => { const n = 72, rs = 10, P = [], U = [], I = [], cl = []; for (let j = 0; j <= rs; j++) for (let i = 0; i < n; i++) { const an = i / n * 2 * PI, q = j / rs, R = 0.042 * e[2] * (1 + 0.10 * Math.sin(an * 2 + e[3]) + 0.07 * Math.sin(an * 3 + e[3] * 2) + 0.028 * Math.sin(an * 7 + e[3] * 1.7) + 0.014 * Math.sin(an * 13 + e[3])); P.push(Math.cos(an) * R * q, 0.0052 + 0.0052 * Math.pow(1 - Math.pow(q, 3), 0.6) + (q > 0.75 && q < 1 ? 0.0011 * Math.sin(an * 17 + e[3]) : 0), Math.sin(an) * R * q); const ed = Math.max(0, (q - 0.86) / 0.14), br = 0.35 + 0.65 * Math.max(0, Math.sin(an * 5 + e[3])); cl.push(0.93 - 0.42 * ed * br, 0.92 - 0.58 * ed * br, 0.87 - 0.76 * ed * br); } for (let j = 0; j < rs; j++) for (let i = 0; i < n; i++) { const p = j * n + i, q = j * n + (i + 1) % n; I.push(p, p + n, q, q, p + n, q + n); } const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setAttribute('color', new T.Float32BufferAttribute(cl, 3)); g.setIndex(I); g.computeVertexNormals(); { const N = g.attributes.normal; let ny = 0; for (let i = 0; i < N.count; i++) ny += N.getY(i); if (ny < 0) { const ar = g.index.array; for (let i = 0; i < ar.length; i += 3) { const t = ar[i]; ar[i] = ar[i + 2]; ar[i + 2] = t; } g.computeVertexNormals(); } }
+        const w = A(g, new T.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.24, transparent: true, side: T.DoubleSide }), e[0], 0, e[1]); whites.push(w); const yk = A(new T.SphereGeometry(0.0155, 28, 18), std({ color: 0xf0a01c, roughness: 0.12 }), e[0] + 0.003, 0.0105, e[1] - 0.002); yk.scale.set(1, 0.62, 1); yolks.push(yk); });
+      [[0.062, 0.045], [-0.02, 0.066], [0.02, 0.05], [-0.068, -0.036], [-0.045, -0.055]].forEach((q, i) => { const m = A(new T.SphereGeometry(0.0125, 20, 16), std({ color: i % 2 ? 0xc22d1a : 0xd23c1e, roughness: 0.16 }), q[0], 0.0165, q[1]); m.rotation.set(i, i * 2, 0); });
+      spat = new T.Group(); G.add(spat); { const s1 = new T.Mesh(new T.CylinderGeometry(0.0055, 0.0045, 0.30, 12), wood), s2 = new T.Mesh(new T.BoxGeometry(0.052, 0.075, 0.0035), wood); s1.position.y = 0.20; s2.position.y = 0.028; [s1, s2].forEach(q => { q.castShadow = true; q.raycast = () => { }; spat.add(q); }); }
+      const gc = document.createElement('canvas'); gc.width = gc.height = 128; const cx = gc.getContext('2d'), gr = cx.createRadialGradient(64, 64, 4, 64, 64, 64); gr.addColorStop(0, 'rgba(255,70,16,0.9)'); gr.addColorStop(0.55, 'rgba(255,58,12,0.8)'); gr.addColorStop(0.8, 'rgba(255,36,6,0.42)'); gr.addColorStop(1, 'rgba(255,20,0,0)'); cx.fillStyle = gr; cx.fillRect(0, 0, 128, 128); cx.globalCompositeOperation = 'destination-out'; for (let r = 8; r < 60; r += 7) { cx.strokeStyle = 'rgba(0,0,0,0.5)'; cx.lineWidth = 1.6; cx.beginPath(); cx.arc(64, 64, r, 0, 6.3); cx.stroke(); }
+      glow = new T.Mesh(new T.CircleGeometry(0.128, 48), new T.MeshBasicMaterial({ map: new T.CanvasTexture(gc), transparent: true, blending: T.AdditiveBlending, depthWrite: false, opacity: 0 })); glow.rotation.x = -PI / 2; glow.position.set(C.x, y - 0.0003, C.z); glow.raycast = () => { }; G.add(glow);
+      steam = []; for (let i = 0; i < 8; i++) { const q = new T.Sprite(new T.SpriteMaterial({ map: steamT, transparent: true, opacity: 0, depthWrite: false })); q.raycast = () => { }; G.add(q); steam.push(q); }
+      const n = 60, g = new T.BufferGeometry(); sp = { p: new Float32Array(n * 3), s: [] }; for (let i = 0; i < n; i++) sp.s.push([Math.random() * 6.28, 0.03 + 0.058 * Math.sqrt(Math.random()), Math.random(), 1.8 + Math.random() * 2.4]); g.setAttribute('position', new T.BufferAttribute(sp.p, 3)); sp.m = new T.Points(g, new T.PointsMaterial({ color: 0xfff2cf, size: 0.0035, transparent: true, opacity: 0.7, depthWrite: false })); sp.m.frustumCulled = false; sp.m.raycast = () => { }; G.add(sp.m);
+    };
+    fx.start = () => { if (!G) mk(); fx.on = true; fx.t = 0; spat.visible = true; sfx(fx.id, 'sizzle', true); }; fx.end = fx.stop = () => { if (!fx.on) return; fx.on = false; spat.visible = false; sfx(fx.id, 'sizzle', false); };
+    fx.update = dt => {
+      if (!G || (!fx.on && fx.heat < 0.004)) { if (G) { glow.material.opacity = 0; steam.forEach(q => { q.material.opacity = 0; }); sp.m.visible = false; } return; } fx.t += dt; fx.heat += ((fx.on ? 1 : 0) - fx.heat) * Math.min(1, dt * (fx.on ? 0.9 : 0.35)); shKick(2); const H = fx.heat, t = fx.t; glow.material.opacity = H * (0.92 + 0.08 * Math.sin(t * 5));
+      steam.forEach((q, i) => { const ph = (t * 0.24 + i / 8) % 1; q.position.set(C.x + Math.sin(i * 2.4 + t * 0.7) * (0.03 + 0.05 * ph), C.y + 0.05 + ph * 0.52, C.z + Math.cos(i * 1.7 + t * 0.4) * (0.03 + 0.03 * ph)); q.scale.setScalar(0.09 + ph * 0.30); q.material.opacity = Math.sin(ph * PI) * 0.17 * H; q.material.rotation = i + t * 0.2; }); if (fx.on) whites.forEach(w => { w.material.opacity = 0.45 + 0.55 * Math.min(1, t / 7); });
+      sp.m.visible = H > 0.4; for (let i = 0; i < sp.s.length; i++) { const q = sp.s[i], f = (t * q[3] + q[2]) % 1; sp.p[i * 3] = C.x + Math.cos(q[0]) * (q[1] + 0.012 * f); sp.p[i * 3 + 1] = C.y + 0.006 + 0.05 * f * (1 - f) * (i % 5 ? 0.5 : 2); sp.p[i * 3 + 2] = C.z + Math.sin(q[0]) * (q[1] + 0.012 * f); if (f < dt * q[3]) q[0] = Math.random() * 6.28; } sp.m.geometry.attributes.position.needsUpdate = true;
+      if (fx.tip && spat.visible) { spat.position.copy(fx.tip); u1.copy(fx.grip).sub(fx.tip).normalize(); spat.quaternion.setFromUnitVectors(vv(0, 1, 0), u1); }
+    };
+    fx.label = o.label; return fx;
+  }
+  // ---------- 冰箱 ----------
+  // 里面的东西第一次开门才生成：按顶灯和层板的位置算好明暗写进顶点颜色，整套只画一次
+  function fridgeInside(k) {
+    const { w, y0, y1, dep, seed } = k, G = new T.Group(), P = [], N = [], C = []; let s = seed; const r = () => { s = (s * 16807) % 2147483647; return s / 2147483647; }, W = w - 0.05, H = y1 - y0 - 0.04, D = dep - 0.10, yb = y0 + 0.02, z1 = -0.052, z0 = z1 - D, sh = [0.0, 0.235, 0.47, 0.70, 0.90].map(q => yb + 0.0 + q * H * 1.0), Lp = vv(0, yb + H - 0.02, z1 - D * 0.45), n = new T.Vector3(), p = new T.Vector3(), l = new T.Vector3(), M3 = new T.Matrix3(), lc = h => { const c = new T.Color(h); return [Math.pow(c.r, 2.2), Math.pow(c.g, 2.2), Math.pow(c.b, 2.2)]; };
+    const put = (g, hex, m, o) => { o = o || {}; const gg = g.index ? g.toNonIndexed() : g, a = gg.attributes.position, b = gg.attributes.normal, col = lc(hex); M3.getNormalMatrix(m); for (let i = 0; i < a.count; i++) { p.fromBufferAttribute(a, i).applyMatrix4(m); n.fromBufferAttribute(b, i).applyMatrix3(M3).normalize(); l.copy(Lp).sub(p); const d = l.length(); l.divideScalar(d); const nl = Math.max(0, n.dot(l) * 0.75 + 0.25), fr = Math.max(0, n.z) * 0.20, base = o.door ? 0.62 : 0.40; let e = base + 0.62 * nl / (0.72 + d * d * 1.1) + fr; if (!o.door) { let ys = yb; sh.forEach(q => { if (p.y > q - 0.001) ys = q; }); e *= 1 - 0.42 * Math.exp(-(p.y - ys) / 0.028) * (o.wall ? 0.6 : 1); e *= 1 - 0.22 * Math.exp(-(p.z - z0) / 0.06); }
+        if (o.door) { e *= 0.70 + 0.36 * Math.max(0, -n.z) + 0.10 * Math.max(0, n.y); l.set(-0.42, 0.35, -0.84); } else l.z += 0.9; l.normalize(); const sp = o.gloss ? Math.pow(Math.max(0, n.dot(l)), o.pw || 40) * o.gloss : 0; P.push(p.x, p.y, p.z); N.push(n.x, n.y, n.z); const v = o.cf ? o.cf(p, col) : col; C.push(v[0] * e + sp, v[1] * e + sp, v[2] * e + sp); } };
+    const at = (x, y, z, ry, sx, sy, sz, rx, rz) => new T.Matrix4().compose(vv(x, y, z), new T.Quaternion().setFromEuler(new T.Euler(rx || 0, ry || 0, rz || 0)), vv(sx || 1, sy || sx || 1, sz || sx || 1)), box = (bw, bh, bd, hex, x, y, z, o, ry) => put(new T.BoxGeometry(bw, bh, bd, Math.max(1, Math.round(bw / 0.05)), Math.max(1, Math.round(bh / 0.04)), Math.max(1, Math.round(bd / 0.05))), hex, at(x, y, z, ry), o), lathe = (pf, hex, x, y, z, o, sc) => put(new T.LatheGeometry(pf.map(q => new T.Vector2(Math.max(0.0004, q[0]), q[1])), 40), hex, at(x, y, z, 0, sc || 1), o);
+    // 内胆
+    const wl = { wall: 1 }; box(W, H, 0.004, 0xf1f4f6, 0, yb + H / 2, z0, wl); [-1, 1].forEach(q => box(0.004, H, D, 0xeef2f4, q * W / 2, yb + H / 2, (z0 + z1) / 2, wl)); box(W, 0.004, D, 0xf4f6f7, 0, yb, (z0 + z1) / 2, wl); box(W, 0.004, D, 0xf4f6f7, 0, yb + H, (z0 + z1) / 2, wl);
+    [-1, 1].forEach(q => box(0.012, 0.012, 0.012, 0xf4f6f7, 0, yb, z1, wl)); { const g = new T.PlaneGeometry(W * 0.5, 0.05); const m = new T.Mesh(g, new T.MeshBasicMaterial({ color: 0xffffff })); m.rotation.x = PI / 2; m.position.set(0, yb + H - 0.004, z1 - D * 0.45); G.add(m); }
+    // 抽屉（最下面两格）、玻璃层板
+    const gM = new T.MeshBasicMaterial({ color: 0xdfeef2, transparent: true, opacity: 0.22, depthWrite: false }), eM = new T.MeshBasicMaterial({ color: 0xf3fbfc }); sh.slice(1).forEach(y => { const a = new T.Mesh(new T.BoxGeometry(W - 0.008, 0.005, D - 0.04), gM), b = new T.Mesh(new T.BoxGeometry(W - 0.008, 0.011, 0.007), eM); a.position.set(0, y - 0.003, (z0 + z1) / 2 - 0.01); b.position.set(0, y - 0.003, z1 - 0.03); G.add(a, b); }); { const dw = W / 2 - 0.012, dh = 0.235 * H - 0.05; [-1, 1].forEach(q => { const m = new T.Mesh(new T.BoxGeometry(dw, dh, 0.006), new T.MeshBasicMaterial({ color: 0xe3edf1, transparent: true, opacity: 0.42, depthWrite: false })); m.position.set(q * W / 4, yb + dh / 2 + 0.012, z1 - 0.045); G.add(m); const e = new T.Mesh(new T.BoxGeometry(dw, 0.014, 0.012), eM); e.position.set(q * W / 4, yb + dh + 0.016, z1 - 0.042); G.add(e); }); }
+    const fg = kd => { FG[kd] = FG[kd] || (g => { g.userData.shared = true; return g; })(fruitGeo(kd)); return FG[kd]; }, fr = (kd, hex, x, y, z, sc) => put(fg(kd), hex, at(x, y + (kd === 'lemon' ? 0.029 : 0.036) * (sc || 1), z, r() * 6, sc || 1, 0, 0, kd === 'lemon' ? 0 : (r() - 0.5) * 0.5, kd === 'lemon' ? PI / 2 : 0), { gloss: 0.5, pw: 60, cf: kd === 'apple' ? (q, c) => { const k = 0.75 + 0.45 * Math.sin(q.x * 330 + q.z * 270); return [c[0], c[1] * (0.7 + k * 0.6), c[2]]; } : null }), pad = (x, m) => Math.max(-W / 2 + m, Math.min(W / 2 - m, x));
+    const leafy = (hex, x, y, z, R, fz) => { const g = new T.SphereGeometry(R, 40, 28), a = g.attributes.position; for (let i = 0; i < a.count; i++) { const v = vv(a.getX(i), a.getY(i), a.getZ(i)), th = Math.atan2(v.z, v.x), q = 1 + fz * (Math.sin(th * 9 + v.y * 130) * 0.5 + Math.sin(th * 17 - v.y * 210) * 0.35 + Math.sin(v.y * 340 + th * 5) * 0.3); a.setXYZ(i, v.x * q, v.y * q * 0.86, v.z * q); } g.computeVertexNormals(); put(g, hex, at(x, y + R * 0.8, z, r() * 6), { gloss: 0.12, pw: 20, cf: (q, c) => { const d = Math.hypot(q.x - x, q.y - y - R * 0.8, q.z - z) / R, k = Math.max(0.35, Math.min(1.45, 1 + (d - 1) * 5)); return [c[0] * k, c[1] * k, c[2] * k * 0.9]; } }); };
+    const bottle = (x, y, z, R, h, liq, cap, o) => { o = o || {}; const nk = o.nk || 0.42; lathe([[0, 0], [R * 0.88, 0], [R * 0.97, 0.003], [R, 0.009], [R, h * 0.2], [R, h * 0.4], [R, h * 0.58], [R * 0.985, h * 0.63], [R * 0.93, h * 0.68], [R * 0.82, h * 0.73], [R * (nk + 0.18), h * 0.78], [R * (nk + 0.05), h * 0.83], [R * nk, h * 0.87], [R * nk, h * 0.93], [0, h * 0.93]], liq, x, y, z, { gloss: 0.75, pw: 70, door: o.door, cf: (q, c) => { const f = (q.y - y) / h; return o.lab && f > o.lab[0] && f < o.lab[1] ? lc(o.lab[2]) : o.full && f > o.full ? [0.75, 0.82, 0.84] : c; } }); lathe([[0, 0], [R * nk * 1.2, 0], [R * nk * 1.2, h * 0.085], [0, h * 0.088]], cap, x, y + h * 0.915, z, { gloss: 0.3, door: o.door }); };
+    const carton = (x, z, y, bw, h, hex, h2, o) => { box(bw, h, bw, hex, x, y + h / 2, z, Object.assign({ cf: (q, c) => { const f = (q.y - y) / h; return f > 0.36 && f < 0.66 ? lc(h2) : c; }, gloss: 0.1 }, o || {})); const g = new T.CylinderGeometry(0.001, bw * 0.707, h * 0.2, 4); g.rotateY(PI / 4); g.scale(1, 1, 0.55); put(g, hex, at(x, y + h * 1.1, z), o || {}); }, jar = (x, y, z, R, h, hex, lid) => { lathe([[0, 0], [R, 0.003], [R, h], [0, h]], hex, x, y, z, { gloss: 0.6, pw: 60 }); lathe([[0, 0], [R * 1.05, 0], [R * 1.05, 0.014], [R, 0.017], [0, 0.017]], lid, x, y + h, z, { gloss: 0.35 }); };
+    const tub = (x, y, z, bw, bh, bd, hex, lid) => { box(bw, bh, bd, hex, x, y + bh / 2, z, { gloss: 0.25 }); box(bw + 0.008, 0.012, bd + 0.008, lid, x, y + bh + 0.006, z, { gloss: 0.3 }); };
+    const zf = z1 - 0.12, zm = z1 - D * 0.52, L = W / 2;
+    // 抽屉里：蔬菜、水果
+    for (let i = 0; i < 7; i++) fr(i % 3 ? 'orange' : 'lemon', i % 3 ? 0xe0801e : 0xe8c52e, -L * 0.75 + (i % 4) * L * 0.17, yb + 0.012 + (i > 3 ? 0.055 : 0), zf - 0.02 - (i % 2) * 0.06); leafy(0x5f8f34, L * 0.30, yb + 0.01, zf - 0.03, 0.062, 0.05); leafy(0x3f7630, L * 0.68, yb + 0.01, zf - 0.05, 0.055, 0.10);
+    // 第二层：苹果、番茄、草莓盒、奶酪
+    { const y = sh[1]; if (seed % 2) { for (let i = 0; i < 6; i++) fr('apple', i % 3 === 2 ? 0x9caf3e : 0xb02a1e, -L * 0.72 + (i % 3) * 0.078, y, zf + 0.02 - Math.floor(i / 3) * 0.085); tub(L * 0.22, y, zm + 0.02, 0.15, 0.065, 0.12, 0xdfe9ea, 0x9fb7c0); tub(L * 0.22, y + 0.079, zm + 0.02, 0.14, 0.055, 0.11, 0xe9e2d2, 0xb9c7c2); { const g = new T.CylinderGeometry(0.085, 0.085, 0.05, 24, 1, false, 0, 0.9); put(g, 0xf0c456, at(L * 0.66, y + 0.025, zf - 0.06, 2.5), { gloss: 0.12 }); } } else { box(0.24, 0.012, 0.17, 0xf6f4ef, -L * 0.45, y + 0.006, zf - 0.03, { gloss: 0.3 }); for (let i = 0; i < 3; i++) put(new T.SphereGeometry(0.04, 28, 18), [0xe88a5e, 0xe58458, 0xea9168][i], at(-L * 0.45 + (i - 1) * 0.07, y + 0.022, zf - 0.03, 0.35, 0.62, 0.32, 1.7), { gloss: 0.35, cf: (q, c) => { const k = Math.sin((q.z + q.x * 0.4) * 520) > 0.72 ? 1 : 0; return [c[0] + k * 0.18, c[1] + k * 0.25, c[2] + k * 0.25]; } }); tub(L * 0.45, y, zm + 0.04, 0.2, 0.09, 0.14, 0xe4edee, 0x6f8f98); } }
+    // 第三层：酸奶、果酱、剩菜盒
+    { const y = sh[2]; [0, 1, 2].forEach(i => jar(-L * 0.76 + i * 0.075, y, zf + 0.015, 0.031, 0.07, 0xf5f1e8, [0xc94f4f, 0x5b79b0, 0xd7a03a][i])); [0, 1].forEach(i => jar(-L * 0.70 + i * 0.09, y, zm - 0.03, 0.036, 0.105, [0x8c1f24, 0xd98a24][i], 0xe9e4d8)); if (seed % 2) { for (let i = 0; i < 5; i++) { const a = i * 1.2566; put(new T.SphereGeometry(0.029, 22, 16), 0xc93522, at(L * 0.42 + Math.cos(a) * 0.045, y + 0.026, zf - 0.05 + Math.sin(a) * 0.045, 0, 1, 0.9, 1), { gloss: 0.6, pw: 70 }); put(new T.ConeGeometry(0.011, 0.007, 5), 0x4f7a2c, at(L * 0.42 + Math.cos(a) * 0.045, y + 0.053, zf - 0.05 + Math.sin(a) * 0.045), {}); } } else { lathe([[0, 0], [0.05, 0], [0.085, 0.05], [0.088, 0.052], [0.082, 0.052], [0.05, 0.02], [0, 0.018]], 0xf3efe6, L * 0.42, y, zf - 0.06, { gloss: 0.4 }); for (let i = 0; i < 42; i++) { const a = i * 2.4, q = 0.062 * Math.sqrt((i % 21) / 21); put(new T.SphereGeometry(0.0085, 12, 9), i % 7 ? 0x3a4170 : 0x5a2f50, at(L * 0.42 + Math.cos(a) * q, y + 0.045 + (i > 20 ? 0.012 : 0), zf - 0.06 + Math.sin(a) * q), { gloss: 0.18 }); } } }
+    // 第四层、顶层：饮料、牛奶、蛋糕盒
+    { const y = sh[3], h = Math.min(0.2, (sh[4] - sh[3]) - 0.02); [0, 1, 2, 3].forEach(i => lathe([[0, 0], [0.026, 0], [0.032, 0.007], [0.032, h * 0.6 - 0.008], [0.027, h * 0.6], [0, h * 0.6]], [0xd8dde0, 0xb7342c, 0xd8dde0, 0x2f6f58][i], -L * 0.78 + i * 0.07, y, zf + 0.02, { gloss: 0.7, pw: 30, cf: (q, c) => { const f = (q.y - y) / (h * 0.6); return f > 0.25 && f < 0.7 && i % 2 === 0 ? lc([0xe7a03a, 0, 0x4d84b5][i]) : c; } })); bottle(L * 0.36, y, zm + 0.05, 0.036, Math.min(0.27, sh[4] - y - 0.02), 0xe88c1c, 0xffffff, { full: 0.78 }); bottle(L * 0.66, y, zm + 0.05, 0.036, Math.min(0.27, sh[4] - y - 0.02), 0x5f8f3a, 0xffffff, { full: 0.78 }); }
+    { const y = sh[4]; tub(-L * 0.4, y, zm + 0.05, 0.22, Math.min(0.06, yb + H - y - 0.05), 0.16, 0xf0e6d4, 0xd8c6a8); }
+    const mesh1 = () => { const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P.splice(0), 3)); g.setAttribute('normal', new T.Float32BufferAttribute(N.splice(0), 3)); g.setAttribute('color', new T.Float32BufferAttribute(C.splice(0), 3)); return new T.Mesh(g, new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide })); }; G.add(mesh1());
+    // 门内侧：白色内衬、三层瓶架（坐标以门轴为原点，门关着时在 x 正方向）
+    const dG = new T.Group(), q = k.hinge, X = x => q * x, dr = { door: 1 }, dz = -0.045; box(w - 0.04, H - 0.01, 0.006, 0xf1f4f5, X(w / 2), yb + H / 2, dz - 0.002, dr); const by = [yb + 0.03, yb + H * 0.36, yb + H * 0.66]; by.forEach((y, i) => { box(w - 0.09, 0.008, 0.085, 0xeef3f5, X(w / 2), y, dz - 0.047, dr); box(w - 0.09, i ? 0.05 : 0.075, 0.005, 0xe4ecef, X(w / 2), y + (i ? 0.028 : 0.04), dz - 0.089, dr); [-1, 1].forEach(s1 => box(0.005, 0.06, 0.085, 0xe9eff1, X(w / 2 + s1 * (w - 0.09) / 2), y + 0.03, dz - 0.047, dr)); });
+    { const u = (w - 0.14), y = by[0] + 0.004, x = f => X(0.07 + u * f), z = dz - 0.047, o = { door: 1 }; carton(x(0.10), z, y, 0.066, 0.20, 0xf4f3ee, 0x3f77a8, o); bottle(x(0.34), y, z, 0.034, 0.27, 0xf6f3ea, 0x3f77a8, o); bottle(x(0.56), y, z, 0.033, 0.28, 0xe58a1e, 0xe5e0d6, o); bottle(x(0.78), y, z, 0.031, 0.29, 0xbfdbe4, 0x3b6ea0, { door: 1, lab: [0.3, 0.5, 0x3b7fb4] }); const y2 = by[1] + 0.004; bottle(x(0.12), y2, z, 0.027, 0.17, 0x9c2a1c, 0xe9e4d8, { door: 1, lab: [0.2, 0.5, 0xefe3cf] }); bottle(x(0.30), y2, z, 0.025, 0.18, 0xd2a52a, 0x2d2d2b, { door: 1 }); bottle(x(0.47), y2, z, 0.024, 0.20, 0x4f5a20, 0x20201e, { door: 1, lab: [0.22, 0.5, 0xe9dfc3] }); bottle(x(0.66), y2, z, 0.028, 0.16, 0x3a2016, 0xc9a24a, { door: 1, lab: [0.2, 0.52, 0xe6d6b4] }); const y3 = by[2] + 0.004; for (let i = 0; i < 10; i++) put(new T.SphereGeometry(0.0205, 18, 14), i % 3 ? 0xe2bd96 : 0xefdcc2, at(x(0.1 + (i % 5) * 0.115), y3 + 0.024, z + (i < 5 ? 0.02 : -0.022), 0, 1, 1.24, 1), { door: 1, gloss: 0.1 }); box(0.09, 0.035, 0.055, 0xf0dfa0, x(0.86), y3 + 0.018, z, { door: 1, gloss: 0.2 }); }
+    dG.add(mesh1()); [G, dG].forEach(g => g.traverse(o => { if (o.isMesh) o.raycast = () => { }; })); return { G, dG };
+  }
+  function fridgeUnit(g, w, h, dep, body, bar, mv) { // 柜体留空 + 真门板：门板厚 45 毫米，和柜体之间是真的门缝；宽的做对开门
+    const Q = (bw, bh, bd, x, y, z, m) => { const b = mesh(new T.BoxGeometry(bw, bh, bd), m || WM.cab, x, y, z); b.raycast = () => { }; (Q.to || g).add(b); return b; }, ya = h * 0.34, yb = h * 0.87, T0 = 0.047, gp = 0.0025, n = w > 0.9 ? 2 : 1, cw = w / n, ds = [];
+    body.geometry.dispose(); body.geometry = new T.BoxGeometry(mv[0], h - yb, mv[1]); body.position.y += (yb + h) / 2 - h / 2; // 原来的整块柜体改成最上面的封板，正面贴一块门板
+    body.scale.set(1, 1, 1); Q(w - 0.002, h - yb, dep - T0 - 0.004, 0, (yb + h) / 2, -T0 - (dep - T0) / 2, AM.dark); body.visible = true;
+    [-1, 1].forEach(k => Q(0.018, yb, dep - T0, k * (w / 2 - 0.009), yb / 2, -T0 - (dep - T0) / 2)); Q(w, yb, 0.018, 0, yb / 2, -dep + 0.009); Q(w - 0.036, 0.02, dep - T0, 0, ya, -T0 - (dep - T0) / 2, AM.dark); Q(w - 0.036, ya - 0.01, 0.01, 0, ya / 2, -T0 - 0.012, AM.dark); if (n > 1) Q(0.03, yb - ya, dep - T0, 0, (ya + yb) / 2, -T0 - (dep - T0) / 2);
+    for (let i = 0; i < n; i++) { const cx = -w / 2 + cw * (i + 0.5), hs = i ? -1 : 1, hx = i ? w / 2 : -w / 2; // 下面冷冻抽屉的门板
+      Q(cw - gp * 2, ya - gp * 2, T0 - 0.002, cx, ya / 2, -T0 / 2); bar(0.3, cx + hs * (cw / 2 - 0.07), h * 0.2, true);
+      const pv = new T.Group(); pv.position.set(hx, 0, 0); g.add(pv); Q.to = pv; Q(cw - gp * 2, yb - ya - gp * 2, T0 - 0.002, hs * cw / 2, (ya + yb) / 2, -T0 / 2); Q.to = null; bar(0.5, hs * (cw - 0.07), h * 0.6, true, pv); ds.push({ pv, hs, cx, w: cw, y0: ya, y1: yb, dep, seed: 7 + i, t: 0 }); }
+    const fx = { id: 'fx' + (fxN++), on: false, open: false, t: 0, ds, stop() { }, act() { fx.open = !fx.open; if (fx.open) ds.forEach(d => { if (!d.in) { d.in = fridgeInside({ w: d.w - (n > 1 ? 0.02 : 0), y0: d.y0, y1: d.y1, dep: d.dep, seed: d.seed, hinge: d.hs }); d.in.G.position.x = d.cx; g.add(d.in.G); d.pv.add(d.in.dG); } }); sfx(fx.id, fx.open ? 'seal' : 'thud', true); shKick(60); },
+      update(dt) { const tg = fx.open ? 1 : 0; fx.on = Math.abs(fx.t - tg) > 0.002; if (!fx.on) { if (fx.t !== tg) { fx.t = tg; ds.forEach(d => { d.pv.rotation.y = -d.hs * 1.78 * tg; if (d.in) d.in.G.visible = d.in.dG.visible = !!tg; }); accReset(); } return; } fx.t += (tg - fx.t) * Math.min(1, dt * 4.2); ds.forEach(d => { if (d.in) d.in.G.visible = d.in.dG.visible = true; d.pv.rotation.y = -d.hs * 1.78 * fx.t; }); accReset(); shKick(2); },
+      label: () => (fx.open ? '关上冰箱' : '打开冰箱') }; waters.push(fx); fridgeDoors.push(...ds.map(d => d.pv)); return fx;
+  }
+  // ---------- 看电视：画面会动，可以换台 ----------
+  const TVU = { t: { value: 0 }, a: { value: null }, b: { value: null }, k: { value: 0 }, m: { value: 0 }, asp: { value: 1.6 } }, tvM = new T.MeshBasicMaterial({ color: 0xffffff }); let tvIt = null, tvCh = 0, tvSrc = [], tvN = -1; const tvTx = {};
+  tvM.onBeforeCompile = s => { Object.keys(TVU).forEach(k => { s.uniforms['tv' + k] = TVU[k]; }); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 tvUv;').replace('#include <begin_vertex>', '#include <begin_vertex>\ntvUv = uv;'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 tvUv; uniform sampler2D tva, tvb; uniform float tvt, tvk, tvm, tvasp;\nvec3 tvL(vec3 c){ return pow(c, vec3(2.2)); }\nvec2 tvZ(vec2 u, float z, vec2 d){ return (u - .5) / z + .5 + d; }').replace('#include <map_fragment>', `vec2 u = tvUv; vec3 c;
+    if (tvm < .5) { float d = clamp((.44 - u.y) / .44, 0., 1.); vec2 w = vec2(sin(u.y * 260. - tvt * 2.2 + sin(u.x * 18. + tvt) * 1.5), sin(u.y * 140. + u.x * 30. - tvt * 1.4)) * vec2(.0022, .0016) * d * (1. + 2. * d); c = tvL(texture2D(tva, tvZ(u, 1.03 + .02 * sin(tvt * .1), vec2(0.)) + w).rgb); c *= 1. + .16 * d * sin(u.y * 420. + sin(u.x * 60. + tvt * 1.7) * 3. - tvt * 3.); }
+    else { float z = fract(tvt / 7.); vec2 q = tvZ(u, 1.04 + .09 * z, vec2(.02 * (z - .5), .012 * (.5 - z))), q2 = tvZ(u, 1.04, vec2(-.01, .006)); c = tvL(mix(texture2D(tva, q).rgb, texture2D(tvb, q2).rgb, smoothstep(.86, 1., z))); }
+    vec2 e = smoothstep(vec2(0.), vec2(.004, .007), u) * smoothstep(vec2(0.), vec2(.004, .007), 1. - u); diffuseColor.rgb = c * e.x * e.y * 1.05;`); };
+  const tvTex = f => tvTx[f] || (tvTx[f] = (() => { const t = new T.TextureLoader().load(f, () => { accReset(); }); t.wrapS = t.wrapT = T.ClampToEdgeWrapping; t.minFilter = T.LinearFilter; t.generateMipmaps = false; return t; })());
+  function tvChannel(n) { const C = [['tex/tv-lake.webp'], (unit.tvShow || []), (unit.key === 'u18' ? ['city/tv-1.webp', 'city/tv-2.webp', 'city/tv-3.webp'] : ['city/tv-3.webp', 'city/tv-1.webp', 'city/tv-2.webp'])].filter(a => a.length); tvCh = (n + C.length) % C.length; tvSrc = C[tvCh]; tvN = -1; TVU.m.value = tvSrc.length > 1 ? 1 : 0; TVU.a.value = TVU.b.value = tvTex(tvSrc[0]); }
+  function tvPlay(it, on) { if (!on) { if (tvIt === it) tvIt = null; return; } if (tvIt !== it) { tvIt = it; TVU.t.value = 0; tvChannel(tvCh); } it.parts.screen.mesh.material = tvM; }
+  function tvStep(dt) { if (!tvIt) return; if (!tvIt.g.parent || !tvIt.tvOn) { tvIt = null; return; } TVU.t.value += dt; if (tvSrc.length > 1) { const n = Math.floor(TVU.t.value / 7); if (n !== tvN) { tvN = n; TVU.a.value = tvTex(tvSrc[n % tvSrc.length]); TVU.b.value = tvTex(tvSrc[(n + 1) % tvSrc.length]); } } }
+  const tvSeen = () => { if (!tvIt) return false; const p = tvIt.g.position, dx = p.x - camera.position.x, dz = p.z - camera.position.z, d = Math.hypot(dx, dz) || 1; camera.getWorldDirection(u1); return (dx * u1.x + dz * u1.z) / d > 0.35; };
+  function tvFor(x, z, yaw) { let b = null, bd = 6.5; items.forEach(it => { if (!it.parts.screen) return; const dx = it.g.position.x - x, dz = it.g.position.z - z, d = Math.hypot(dx, dz); if (d < bd && (dx * Math.sin(yaw) + dz * Math.cos(yaw)) / d > 0.2) { bd = d; b = it; } }); return b; }
+  function watch() { const it = tvFor(player.x, player.z, player.yaw); player.tv = it; if (!it) return; if (!it.tvOn) doAction(it, 'tv'); else tvPlay(it, true); if (view === 'first') { it.parts.screen.mesh.getWorldPosition(u1); camYaw = Math.atan2(u1.x - player.x, u1.z - player.z); camPitch = -Math.atan2(u1.y - (player.seatY + 0.75), Math.hypot(u1.x - player.x, u1.z - player.z)) * 0.8; } }
   function poseFigure(dt) {
     // 站着淋浴（use）时按站立来摆姿势
     const st = player.state === 'use' ? 'walk' : player.state, L = fig.legs, A = fig.arms; let k = Math.min(1, dt * 12); if (reduced) k = 1;
@@ -1208,8 +1415,8 @@
     }
     v1.set(player.x, headY + 0.1, player.z); v2.set(-fx * cp, sp, -fz * cp).normalize();
     ray.set(v1, v2); ray.far = camDist; const hit = ray.intersectObjects(occluders, false)[0];
-    let hd = hit ? hit.distance : Infinity;
-    for (let i = 0; i < items.length; i++) { const it = items[i]; if (it === player.on || !it.g.parent) continue; const bk = it.g.position.x.toFixed(2) + ',' + it.g.position.z.toFixed(2) + ',' + it.g.rotation.y.toFixed(2); if (it._bk !== bk) { it._bk = bk; it._bb = (it._bb || new T.Box3()).setFromObject(it.g); it._bb.min.x -= 0.2; it._bb.min.z -= 0.2; it._bb.max.x += 0.2; it._bb.max.z += 0.2; }
+    let hd = hit ? hit.distance : Infinity; const usC = player.state === 'use' && player.useFx && player.useFx.camLook; if (usC) { const q = rayClear(v1.x, v1.y, v1.z, v2.x, v2.y, v2.z, camDist + 0.3); hd = q > camDist + 0.25 ? Infinity : q; }
+    for (let i = 0; i < items.length; i++) { const it = items[i]; if (usC || it === player.on || !it.g.parent) continue; const bk = it.g.position.x.toFixed(2) + ',' + it.g.position.z.toFixed(2) + ',' + it.g.rotation.y.toFixed(2); if (it._bk !== bk) { it._bk = bk; it._bb = (it._bb || new T.Box3()).setFromObject(it.g); it._bb.min.x -= 0.2; it._bb.min.z -= 0.2; it._bb.max.x += 0.2; it._bb.max.z += 0.2; }
       const bb = it._bb; if (bb.max.y < 0.3 || bb.containsPoint(v1)) continue; const p = ray.ray.intersectBox(bb, vBox); if (p) { const d = p.distanceTo(v1); if (d < camDist && d < hd) hd = d; } }
     const want = hd < Infinity ? Math.max(0.2, hd - 0.22) : camDist; camD += (want - camD) * Math.min(1, dt * (want < camD ? 30 : 6));
     camera.position.copy(v1).addScaledVector(v2, camD);
@@ -1218,9 +1425,9 @@
     vS.set(-fz, 0, fx); ray.set(camera.position, vS); ray.far = sh + 0.16; const h2 = ray.intersectObjects(occluders, false)[0]; if (h2) sh = Math.max(0, h2.distance - 0.16);
     camera.position.addScaledVector(vS, sh); if (camera.position.y < 0.2) camera.position.y = 0.2;
     camera.lookAt(v1.x + fx * 0.9 + vS.x * sh * 0.75, headY - 0.02, v1.z + fz * 0.9 + vS.z * sh * 0.75);
-    figAlpha(Math.max(0, Math.min(1, (camD - 0.8) / 0.7))); fig.root.visible = camD > 0.8;
+    { const us = player.state === 'use' && player.useFx && player.useFx.pose; figAlpha(us ? 1 : Math.max(0, Math.min(1, (camD - 0.8) / 0.7))); fig.root.visible = camD > (us ? 0.45 : 0.8); }
     // 镜头被顶近时把视野放宽一点，房间不会因为镜头贴近而显得更挤
-    easeFov(Math.min(98, baseFov() + 9 * (1 - Math.max(0, Math.min(1, (camD - 0.7) / 1.5)))), dt);
+    easeFov(player.state === 'use' && player.useFx && player.useFx.pose ? baseFov() * 0.74 : Math.min(98, baseFov() + 9 * (1 - Math.max(0, Math.min(1, (camD - 0.7) / 1.5)))), dt);
   }
   function setView(v) {
     if (v === view) return; shKick(40); if (v !== 'first') wantAvatar(); const was = orbit(); view = v; const now = orbit();
@@ -1236,6 +1443,7 @@
     if (moveKeys[e.code]) { keys[e.code] = true; e.preventDefault(); return; }
     if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') keys.run = true;
     else if (e.code === 'KeyE') { if (!e.repeat) primary(); }
+    else if (e.code === 'KeyQ') { if (!e.repeat) secondary(); }
     else if (e.code === 'KeyV') setView(view === 'live' ? 'build' : view === 'build' ? 'follow' : view === 'follow' ? 'first' : 'live');
     else if (e.code === 'KeyR' && placing) rotatePlace(e.shiftKey ? -1 : 1);
     else if (e.code === 'KeyR' && selected && !selected.cat.fixed) { selected.g.rotation.y += (e.shiftKey ? -1 : 1) * PI / 4; selected.def.rot = +selected.g.rotation.y.toFixed(4); save(); }
@@ -1340,23 +1548,25 @@
       const fa = view === 'first' ? camYaw : player.yaw; fixtures.forEach(f => { let d = Math.hypot(f.x - player.x, f.z - player.z) - f.r + 0.6; if (d < 0.95 && f.tx !== undefined) { const ux = f.tx - player.x, uz = f.tz - player.z, ul = Math.hypot(ux, uz) || 1; d += (1 - (ux * Math.sin(fa) + uz * Math.cos(fa)) / ul) * 0.9; } if (d < bd) { bd = d; best = f; } });
     }
     near = best;
-    const el = $('prompt'); let text = '';
+    const el = $('prompt'); let text = '', alt = '';
     if (placing) text = '';
-    else if (player.state !== 'walk') text = (player.useFx && player.useFx.exitLabel) || '起身';
-    else if (best) { if (best.act) text = best.label(); else { const a = actionsOf(best)[0]; text = (a ? a.label : '查看') + '<small>　' + best.cat.name + '</small>'; } }
+    else if (player.state !== 'walk') { text = (player.useFx && player.useFx.exitLabel) || '起身'; if (player.state === 'sit' && player.tv && player.tv.g.parent) alt = player.tv.tvOn ? '换台' : '打开电视'; }
+    else if (best) { if (best.act) { text = best.label(); if (best.alt) alt = best.altLabel(); } else { const a = actionsOf(best)[0]; text = (a ? a.label : '查看') + '<small>　' + best.cat.name + '</small>'; } }
     el.classList.toggle('on', !!text); if (text && $('promptText').dataset.src !== text) { $('promptText').dataset.src = text; $('promptText').innerHTML = text; }
+    const e2 = $('prompt2'); if (e2) { if (alt && $('promptText2').dataset.src !== alt) { $('promptText2').dataset.src = alt; $('promptText2').innerHTML = alt; } e2.classList.toggle('on', !!alt && !!text); }
   }
+  function secondary() { if (placing) return; if (player.state === 'sit' && player.tv) { const it = player.tv; if (!it.tvOn) doAction(it, 'tv'); else tvChannel(tvCh + 1); accReset(); return; } if (player.state === 'walk' && near && near.alt) near.alt(); }
   function primary() {
     if (placing) return; if (player.state !== 'walk') return standUp(); if (!near) return;
     if (near.act) return near.act(); const a = actionsOf(near)[0]; if (a) doAction(near, a.k); else select(near);
   }
-  $('prompt').addEventListener('click', primary);
+  $('prompt').addEventListener('click', primary); if ($('prompt2')) $('prompt2').addEventListener('click', secondary);
 
   // ---------- 选中与高亮 ----------
   const ring = new T.LineLoop(new T.BufferGeometry().setFromPoints([[-.5, -.5], [.5, -.5], [.5, .5], [-.5, .5]].map(p => new T.Vector3(p[0], 0, p[1]))), new T.LineBasicMaterial({ color: 0xd6b98c, depthTest: false, transparent: true })); ring.renderOrder = 9; ring.visible = false; scene.add(ring);
   const marker = new T.Mesh(new T.RingGeometry(0.12, 0.17, 32), new T.MeshBasicMaterial({ color: 0xffe2ad, transparent: true, opacity: 0.9, depthTest: false })); marker.rotation.x = -PI / 2; marker.renderOrder = 9; marker.visible = false; scene.add(marker);
   function updateRing() {
-    const it = placing ? placing.it : selected || (near && !near.act ? near : null);
+    const it = placing ? placing.it : selected || (near && !near.act && orbit() ? near : null);
     if (!it || !it.g.parent || (composer && outline && orbit() && !placing)) { ring.visible = false; return; }
     ring.visible = true; ring.position.set(it.g.position.x, 0.03, it.g.position.z); ring.rotation.y = it.g.rotation.y; ring.scale.set(it.cat.w + 0.1, 1, it.cat.d + 0.1);
     ring.material.color.setHex(placing ? (onFloor(it.g.position.x, it.g.position.z) ? 0x9fd6a0 : 0xe59a78) : it === selected ? 0xffe2ad : 0xd6b98c); ring.material.opacity = it === selected || placing ? 1 : 0.6;
@@ -1575,16 +1785,18 @@
     body.appendChild(d);
   }
   $('lightbox').addEventListener('click', () => $('lightbox').classList.remove('on'));
-  $('unitTabs').addEventListener('click', e => { const k = e.target.dataset && e.target.dataset.unit; if (k && k !== unit.key) buildUnit(k); });
+  const softOf = t => { const S = window.HBT_SOFT; return S && S.ok && S.forTypes ? S.forTypes(t) : Promise.resolve(); }, goUnit = k => { const S = window.HBT_SOFT; (S && S.ok && S.boot ? S.boot(k) : Promise.resolve()).then(() => { if (k !== unit.key) buildUnit(k); }); };
+  $('unitTabs').addEventListener('click', e => { const k = e.target.dataset && e.target.dataset.unit; if (k && k !== unit.key) goUnit(k); });
   $('viewBtns').addEventListener('click', e => { const v = e.target.dataset && e.target.dataset.view; if (v) { if (v === 'follow') camDist = Math.max(camDist, 2.4); setView(v); } });
   $('schemeBtns').addEventListener('click', e => {
-    const n = e.target.dataset && e.target.dataset.scheme; if (n === undefined) return;
+    const n = e.target.dataset && e.target.dataset.scheme; if (n === undefined) return; const u0 = unit;
+    softOf(Object.keys(unit.slots).map(k => { const o = unit.slots[k].options; return o[Math.min(+n, o.length - 1)]; })).then(() => { if (unit !== u0) return;
     Object.keys(unit.slots).forEach(k => { const o = unit.slots[k].options; swapSlot(k, o[Math.min(+n, o.length - 1)]); });
     if (panelMode === 'picks') showPicks(); else if (panelMode === 'item') closePanel(); else if (panelMode === 'list') showList();
     const single = Object.keys(unit.slots).filter(k => unit.slots[k].options.length < 2).map(k => unit.slots[k].label);
-    toast('已换成方案' + ['一', '二', '三'][+n] + (single.length && +n ? '；' + single.join('、') + '只有 1 款，保持不变' : ''));
+    toast('已换成方案' + ['一', '二', '三'][+n] + (single.length && +n ? '；' + single.join('、') + '只有 1 款，保持不变' : '')); });
   });
-  window.addEventListener('hashchange', () => { const k = location.hash === '#unit-23' ? 'u23' : 'u18'; if (unit && k !== unit.key) buildUnit(k); });
+  window.addEventListener('hashchange', () => { const k = location.hash === '#unit-23' ? 'u23' : 'u18'; if (unit && k !== unit.key) goUnit(k); });
 
   // ---------- 主循环 ----------
   // ---------- 后期：环境光遮蔽、选中描边、抗锯齿（只在俯瞰视角开启；脚本没加载到就退回普通渲染）----------
@@ -1670,7 +1882,7 @@ void main() {
   // ---------- 停下来就越看越细：人一站定，把几十帧（每帧错开不到一个像素、太阳也挪一点点）叠成一张 ----------
   // 叠完以后锯齿、阴影边、倒影和角落暗部里的颗粒全部磨平，然后停止重画，显卡也歇着；一动就立刻回到实时画面
   function accOK() {
-    if (!walkHQ || !hq || orbit() || view !== 'first' || TR.on || placing || path || player.moving > 0.01 || drag || !BK.on || probeDirty || shBoost > 0 || waters.some(w => w.on === undefined ? w.t <= 1.2 : w.on)) return false;
+    if (!walkHQ || !hq || orbit() || view !== 'first' || TR.on || placing || path || player.moving > 0.01 || drag || !BK.on || probeDirty || shBoost > 0 || tvSeen() || waters.some(w => w.on === undefined ? w.t <= 1.2 : w.on)) return false;
     const c = camera.matrixWorld.elements, s = c.map(v => v.toFixed(5)).join() + camera.fov.toFixed(3) + canvas.width + 'x' + canvas.height + dayV + (ring.visible ? ring.position.x.toFixed(3) + ring.position.z.toFixed(3) + ring.material.opacity + ring.material.color.getHex() : '') + items.length + (marker.visible ? 1 : 0); if (s !== ACC.k) { ACC.k = s; accReset(); return false; } return ++ACC.still > 5;
   }
   const hal = (i, b) => { let f = 1, r = 0; while (i > 0) { f /= b; r += f * (i % b); i = Math.floor(i / b); } return r; };
@@ -1791,13 +2003,14 @@ void main() {
     if (placing && ptr.has && !ptr.touch && !drag) { const p = floorPoint(); if (p) { placing.it.g.position.x = p[0]; placing.it.g.position.z = p[1]; } }
     const k = reduced ? 1 : Math.min(1, dt * 6);
     items.forEach(it => { if (!it.parts.doors || !it.parts.doors.length) return; const tgt = it.open ? 1 : 0; if (Math.abs(it.t - tgt) < 0.001) return; accReset(); it.t += (tgt - it.t) * k; it.parts.doors.forEach(d => { d.pivot.rotation[d.axis] = d.open * it.t; }); });
+    items.forEach(it => { if (!it.spinTo) return; it.spinA0 = it.spinA0 || 0; const left = it.spinTo - it.spinA0; it.spinV = (it.spinV || 0) + (Math.min(2.6, left * 1.1) - (it.spinV || 0)) * Math.min(1, dt * 2.2); it.spinA0 += Math.min(left, it.spinV * dt); if (left < 0.004) { it.spinA0 = it.spinTo = 0; it.spinV = 0; } it.parts.spin.rotation.y = it.spinA0; accReset(); shKick(2); }); tvStep(dt);
     sliders.forEach(sd => { const tg = Math.hypot(player.x - sd.cx, player.z - sd.cz) < 1.6 ? 1 : 0; if (Math.abs(sd.t - tg) < 0.001) return; accReset(); sd.t += (tg - sd.t) * k; const p = sd.p0 + (sd.p1 - sd.p0) * sd.t, off = 0.06 * Math.min(1, sd.t * 4); if (sd.ax) { sd.pane.position.z = p; sd.pane.position.x = sd.fx + off; } else { sd.pane.position.x = p; sd.pane.position.z = sd.fx + off; } });
     autoDoors.forEach(a => { const tg = Math.hypot(player.x - a.x, player.z - a.z) < (a.r || 1.3) ? 1 : 0; if (a.t !== tg) { accReset(); a.t += (tg - a.t) * Math.min(1, dt * 7); if (Math.abs(a.t - tg) < 0.01) a.t = tg; a.pv.rotation.y = a.base + a.ang * a.t; } });
     for (let i = 0; i < waters.length; i++) waters[i].update(dt);
-    poseFigure(dt); if (TR.on) { near = null; $('prompt').style.display = 'none'; } else findNear(); updateRing(); updateCamera(dt); updateCut(dt); if (dockOn && dockSel !== selected) { if (selected && !selected.cat.fixed && CATS.indexOf(selected.cat.cat) >= 0) dockCat = selected.cat.cat; renderDock(); }
+    poseFigure(dt); if (TR.on) { near = null; $('prompt').style.display = 'none'; if ($('prompt2')) $('prompt2').classList.remove('on'); } else findNear(); updateRing(); updateCamera(dt); updateCut(dt); if (dockOn && dockSel !== selected) { if (selected && !selected.cat.fixed && CATS.indexOf(selected.cat.cat) >= 0) dockCat = selected.cat.cat; renderDock(); }
     // 影子：屋里的东西基本不动，不必每帧重画两张大阴影图。摆放和俯视、跟随视角里人物在走时每帧画；其余每 8 帧画一次
     shN = (shN + 1) % 8; renderer.shadowMap.needsUpdate = shBoost > 0 || orbit() || shN === 0 || (view === 'follow' && (sp > 0 || player.moving > 0.02 || shN % 3 === 0)); if (shBoost > 0) shBoost--;
-    render(); if (!firstFrame && (!BK.ok || BK.on || BK.failed || performance.now() > 12000)) { firstFrame = true; (window.HBT_PERF || {}).first = performance.now(); setTimeout(wantAvatar, 1500); if (!coarse && window.HBT_SOFT && HBT_SOFT.need) setTimeout(() => { const L = Object.keys(CAT).filter(k => HBT_SOFT.isLazy(k)); let i = 0; const nx = () => { if (i < L.length) HBT_SOFT.need(L[i++]).then(() => setTimeout(nx, 250)); }; nx(); }, 5000); const L = $('loading'); if (L) { L.classList.add('done'); setTimeout(() => L.remove(), 700); } setTimeout(() => $('hint').classList.add('gone'), 16000); } if ((frameN = (frameN + 1) % 3) === 0) { try { miniDraw(); } catch (err) { } } requestAnimationFrame(frame);
+    render(); if (!firstFrame && (!BK.ok || BK.on || BK.failed || performance.now() > 12000)) { firstFrame = true; (window.HBT_PERF || {}).first = performance.now(); if (window.HBT_GATE) HBT_GATE.open(); setTimeout(wantAvatar, 1500); const L = $('loading'); if (L) { L.classList.add('done'); setTimeout(() => L.remove(), 700); } setTimeout(() => $('hint').classList.add('gone'), 16000); } if ((frameN = (frameN + 1) % 3) === 0) { try { miniDraw(); } catch (err) { } } requestAnimationFrame(frame);
   }
 
   window.addEventListener('pointerup', () => shKick(40)); window.addEventListener('keydown', e => { if (/^(Key[EF]|Enter|Space)$/.test(e.code)) shKick(40); });
@@ -1834,13 +2047,13 @@ void main() {
       const lk = 3.3 - 0.95 * (1 - sm(0.3, 0.62, v)); U.uBkLc.value.setRGB(lk, lk * 0.97, lk * 1.12); BK.exp = 0.90 + 0.22 * sm(0.3, 0.7, v); items.forEach(it => { const ls = it.parts && it.parts.lights; if (ls && !dark) ls.forEach(l => { l.glow.emissiveIntensity = 1.5; }); }); sun.intensity = sm(0.05, 0.24, v) * (3.0 - 0.8 * sm(0.3, 0.8, v)); sun.color.setRGB(1.0, 0.47, 0.17).lerp(sunNoon, sm(0.28, 0.8, v)); }
     hemi.intensity = BK.on ? 0.14 + 1.16 * sm(0, 0.6, v) : 0.07 + 0.37 * sm(0, 0.65, v); if (BK.on && orbit()) { hemi.intensity = 0.85 + 0.3 * sm(0, 0.6, v); renderer.toneMappingExposure = 0.64; } hemi.color.copy(hemiNight).lerp(hemiDay, sm(0.02, 0.3, v));
     topL.intensity = BK.on ? 0 : 0.12 + 0.68 * sm(0, 0.55, v); renderer.toneMappingExposure = BK.on ? BK.exp * ((unit && unit.expoB) || 1) : (0.86 + 0.09 * (1 - sm(0, 0.25, v))) * ((unit && unit.expo) || 1); // 23 户型三面落地窗，白天进光多，单独压一点曝光
-    shafts.forEach(m => { m.visible = v > 0.12; }); if (scene.fog) { scene.fog.color.copy(fogNight).lerp(fogDusk, sm(0.02, 0.25, v)).lerp(fogNoon, sm(0.38, 0.9, v)); } CITY.setDay(v); if (CITY.setSun && unit) CITY.setSun(sunDirFor(v), sm(0.03, 0.2, v) * (1 - 0.85 * sm(0.36, 0.72, v)));
+    shafts.forEach(m => { m.visible = v > 0.12; }); if (scene.fog) { scene.fog.color.copy(fogNight).lerp(fogDusk, sm(0.02, 0.25, v)).lerp(fogNoon, sm(0.38, 0.9, v)); } CITY.setDay(v); if (PANO) PANO.day(v); if (CITY.setSun && unit) CITY.setSun(sunDirFor(v), sm(0.03, 0.2, v) * (1 - 0.85 * sm(0.36, 0.72, v)));
     if (unitG) unitG.traverse(o => { if (o.isPointLight && o.distance === 9) o.intensity = dark ? 0.3 + (0.4 - v) * 0.9 : 0.12; });
     if (dark !== wasDark || v === 0) items.forEach(it => lampSet(it, dark));
     const r = document.getElementById('dayRange'); if (r && +r.value !== Math.round(v * 100)) r.value = Math.round(v * 100);
   }
   (function () { const r = document.getElementById('dayRange'); if (r) r.addEventListener('input', e => { setDaylight(+e.target.value / 100); if (BK.on) probeDirty = 25; }); })();
   if (/[?&]tour\b/.test(location.search)) { const w = setInterval(() => { if (firstFrame) { clearInterval(w); setTimeout(() => tourStart(true), 1200); } }, 200); }
-  window.HBT_DEBUG = { BK, PR, ACC, still: n => { accReset(); ACC.force = true; for (let i = 0; i < n; i++) render(); ACC.force = false; accReset(); }, TR, TOURS, tourStart, tourStop, probes: () => { renderer.shadowMap.needsUpdate = true; probeBake(); }, probeAt, get probeN() { return probes.length; }, render: () => render(), resize: () => resize(), bakeSync, orbitOff: () => setView("first"), get bakeShell() { return bakeShell; }, get unitG() { return unitG; }, get unit() { return unit; }, select: it => select(it), restyle: (it, k) => restyle(it, k), finish: (it, o) => { Object.assign(it.def, o); finApply(it); save(); }, get hq() { return hq; }, set hq(v) { hq = !!v; perf.n = perf.t = 0; perf.lock = true; }, setQ, q: () => ({ mode: qMode, pr: renderer.getPixelRatio(), hq: hq && !!walkHQ, msaa, smp: msaa ? smpN() : 0, lock: !!perf.lock }), setDaylight, three: { scene, sun, topL, hemi, renderer, camera, get ssao() { return ssao; }, get composer() { return composer; } }, openDock, closeDock, thumb, showMenu, tall: () => tall,walkTo, findPath, primary, state: () => ({ yaw: +camYaw.toFixed(3), pitch: +livePitch.toFixed(3), dist: +liveDist.toFixed(2), view, n: items.length, path: path && path.length, sel: selected && selected.def.type, near: near && (near.cat ? near.cat.name : 'fixture') }), player, setView, buildUnit, select, items: () => items, cam: (y, p, d) => { camYaw = y; camPitch = p; if (d) camDist = d; }, act: doAction, startPlace, endPlace, openPanel };
+  window.HBT_DEBUG = { get PANO() { return PANO; }, setChair: (it, k) => { const dd = Object.assign({}, it.def, { chair: k }); removeItem(it); return addItem(dd); }, BK, PR, ACC, still: n => { accReset(); ACC.force = true; for (let i = 0; i < n; i++) render(); ACC.force = false; accReset(); }, TR, TOURS, tourStart, tourStop, probes: () => { renderer.shadowMap.needsUpdate = true; probeBake(); }, probeAt, get probeN() { return probes.length; }, render: () => render(), resize: () => resize(), bakeSync, orbitOff: () => setView("first"), get bakeShell() { return bakeShell; }, get unitG() { return unitG; }, get unit() { return unit; }, select: it => select(it), restyle: (it, k) => restyle(it, k), finish: (it, o) => { Object.assign(it.def, o); finApply(it); save(); }, get hq() { return hq; }, set hq(v) { hq = !!v; perf.n = perf.t = 0; perf.lock = true; }, setQ, q: () => ({ mode: qMode, pr: renderer.getPixelRatio(), hq: hq && !!walkHQ, msaa, smp: msaa ? smpN() : 0, lock: !!perf.lock }), setDaylight, three: { scene, sun, topL, hemi, renderer, camera, get ssao() { return ssao; }, get composer() { return composer; } }, openDock, closeDock, thumb, showMenu, tall: () => tall,walkTo, findPath, primary, state: () => ({ yaw: +camYaw.toFixed(3), pitch: +livePitch.toFixed(3), dist: +liveDist.toFixed(2), view, n: items.length, path: path && path.length, sel: selected && selected.def.type, near: near && (near.cat ? near.cat.name : 'fixture') }), player, setView, buildUnit, select, items: () => items, cam: (y, p, d) => { camYaw = y; camPitch = p; if (d) camDist = d; }, act: doAction, startPlace, endPlace, openPanel, get fixtures() { return fixtures; }, avatar, secondary, waters, UP, TVU, tvM, ray: rayClear, useCam };
   requestAnimationFrame(frame);
 });
