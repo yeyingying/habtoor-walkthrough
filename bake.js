@@ -7,7 +7,7 @@
   const one = (() => { const t = new T.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1, T.RGBAFormat); t.needsUpdate = true; return t; })();
   const vol1 = T.DataTexture3D ? (() => { const t = new T.DataTexture3D(new Uint8Array([90, 90, 90, 255]), 1, 1, 1); t.format = T.RGBAFormat; t.needsUpdate = true; return t; })() : null;
   // uBk: x 开关, y 白天, z 灯光, w 贴图最大值；uBx* 反射探针所在房间的盒子
-  const UN = K.uniforms = { tBkD: { value: one }, tBkL: { value: one }, tBkVD: { value: vol1 }, tBkVL: { value: vol1 }, uBk: { value: new T.Vector4(0, 1, 0.5, 1) }, uBkDc: { value: new T.Color(1, 1, 1) }, uBkLc: { value: new T.Color(0.5, 0.5, 0.5) }, uBkM: { value: new T.Vector4(1, 1, 1, 1) }, uBkO: { value: new T.Vector3() }, uBkS: { value: new T.Vector3(1, 1, 1) }, uBx0: { value: new T.Vector3() }, uBx1: { value: new T.Vector3() }, uBxP: { value: new T.Vector4(0, 0, 0, 0) }, tRfl: { value: one }, tRflD: { value: one }, uRfl: { value: new T.Vector4(0, 1, 1, 0) }, uRflM: { value: new T.Matrix4() } };
+  const UN = K.uniforms = { tBkD: { value: one }, tBkL: { value: one }, tBkVD: { value: vol1 }, tBkVL: { value: vol1 }, uBk: { value: new T.Vector4(0, 1, 0.5, 1) }, uBkDc: { value: new T.Color(1, 1, 1) }, uBkLc: { value: new T.Color(0.5, 0.5, 0.5) }, uBkM: { value: new T.Vector4(1, 1, 1, 1) }, uBkO: { value: new T.Vector3() }, uBkS: { value: new T.Vector3(1, 1, 1) }, uBx0: { value: new T.Vector3() }, uBx1: { value: new T.Vector3() }, uBxP: { value: new T.Vector4(0, 0, 0, 0) }, uAcc: { value: 0 }, tRfl: { value: one }, tRflD: { value: one }, uRfl: { value: new T.Vector4(0, 1, 1, 0) }, uRflM: { value: new T.Matrix4() } };
   K.install = function (gl2, hi) {
     if (!gl2 || !vol1 || K.ok) return; K.ok = true;
     // 所有标准材质共用一套取光代码；各材质自己写的 onBeforeCompile 照常执行
@@ -22,14 +22,14 @@
 uniform sampler2D tBkD; uniform sampler2D tBkL; uniform highp sampler3D tBkVD; uniform highp sampler3D tBkVL; uniform vec4 uBk; uniform vec3 uBkDc; uniform vec3 uBkLc; uniform vec4 uBkM; uniform vec3 uBkO; uniform vec3 uBkS;
 centroid varying vec3 vBkD; centroid varying vec3 vBkL; centroid varying vec3 vBkU; centroid varying vec3 vBkN;
 #ifdef HBT_REFL
-uniform sampler2D tRfl; uniform highp sampler2D tRflD; uniform vec4 uRfl; uniform highp mat4 uRflM;
+uniform sampler2D tRfl; uniform highp sampler2D tRflD; uniform vec4 uRfl; uniform float uAcc; uniform highp mat4 uRflM;
 // 地面倒影：镜像画面 + 命中距离。离地越远的东西倒影越柔，桌脚贴地处清楚；每块砖有一点点不平，倒影在砖缝处会错开
 vec4 hbtRefl(vec3 p, float gloss) {
   vec2 id = floor(p.xz / vec2(1.2, 0.6)), tl = (fract(sin(vec2(dot(id, vec2(12.98, 78.2)), dot(id, vec2(39.3, 11.1)))) * 43758.5) - 0.5) * 0.004 * gloss;
   vec2 s = gl_FragCoord.xy * uRfl.yz; s.x = 1.0 - s.x; float dc = length(cameraPosition - p);
   vec4 h = uRflM * vec4(vec3(s, texture2D(tRflD, s).r) * 2.0 - 1.0, 1.0); float d = clamp(length(h.xyz / h.w - p), 0.0, 60.0), k = d / (d + dc);
   s += tl * k + vec2(sin(p.z * 9.0 + p.x * 3.0), sin(p.x * 7.0 - p.z * 4.0)) * 0.0007 * k; float rad = mix(0.030, 0.0065, gloss) * k * uRfl.w, lod = log2(max(rad, 1.0)); vec2 o = uRfl.yz * 2.0 * max(rad * 0.6, 0.5); 
-  float a = fract(52.98 * fract(dot(gl_FragCoord.xy, vec2(0.0671, 0.00584)))) * 6.2832; vec2 qa = vec2(cos(a), sin(a)) * o, qb = vec2(-qa.y, qa.x); vec3 c = vec3(0.0);
+  float a = fract(52.98 * fract(dot(gl_FragCoord.xy, vec2(0.0671, 0.00584))) + uAcc) * 6.2832; vec2 qa = vec2(cos(a), sin(a)) * o, qb = vec2(-qa.y, qa.x); vec3 c = vec3(0.0);
   c += textureLod(tRfl, s + qa, lod).rgb; c += textureLod(tRfl, s - qa, lod).rgb; c += textureLod(tRfl, s + qb, lod).rgb; c += textureLod(tRfl, s - qb, lod).rgb; return vec4(min(c * 0.25, vec3(6.0)), k); }
 #endif
 vec3 hbtV1(highp sampler3D t, vec3 q, vec3 n) { // 六向辐照度，沿 z 方向叠成六段
@@ -39,7 +39,7 @@ vec3 hbtV1(highp sampler3D t, vec3 q, vec3 n) { // 六向辐照度，沿 z 方�
 vec3 hbtVol(vec3 p, vec3 n) { vec3 q = (p - uBkO) / (uBkS * uBkM.w); q = clamp(q, vec3(0.0), vec3(1.0)); return hbtV1(tBkVD, q, n) * uBkM.x * uBkDc + hbtV1(tBkVL, q, n) * uBkM.y * uBkLc; }
 vec3 hbtE(vec3 nW) {
   vec3 g = normalize(vBkN), p = vBkP + g * 0.1;
-  if (vBkU.z < 0.25) return hbtVol(p, nW);
+  if (vBkU.z < 0.25) return hbtVol(p, nW) * (1.0 - 0.80 * min(vBkU.x, 0.85));
   vec3 e; if (vBkU.z < 0.75) e = vBkD * uBkDc + vBkL * uBkLc; else { vec3 d = texture2D(tBkD, vBkU.xy).rgb, l = texture2D(tBkL, vBkU.xy).rgb; e = d * d * uBkM.x * uBkDc + l * l * uBkM.y * uBkLc; }
 ${hi ? `#if defined(USE_NORMALMAP) || defined(USE_BUMPMAP)
   { vec3 a = hbtVol(p, nW), b = hbtVol(p, g); e *= clamp((a + 0.02) / (b + 0.02), 0.45, 1.8); }
@@ -75,12 +75,12 @@ if (uBxP.w > 0.5) { vec3 rd = reflectVec + vec3(1e-5), pc = clamp(vBkP, uBx0 + 0
 
   // ---------- 细分：长边超过 L 的三角形一分为二、三、四，邻边取舍一致，不会裂缝 ----------
   function tess(g, L, sx, sy, sz) {
-    const at = g.attributes, n0 = at.position.count, P = Array.from(at.position.array), N = Array.from(at.normal.array), UV = at.uv ? Array.from(at.uv.array) : null; let I = g.index ? Array.from(g.index.array) : null; if (!I) { I = []; for (let i = 0; i < n0; i++) I.push(i); }
+    const at = g.attributes, n0 = at.position.count, P = Array.from(at.position.array), N = Array.from(at.normal.array), UV = at.uv ? Array.from(at.uv.array) : null, ao = g.userData.ao, AO = ao && ao.count === n0 ? Array.from({ length: n0 }, (_, i) => ao.array[i * 4]) : null; let I = g.index ? Array.from(g.index.array) : null; if (!I) { I = []; for (let i = 0; i < n0; i++) I.push(i); }
     const L2 = Math.round(L * L * 1e6); let changed = false;
     const el = (a, b) => { const x = (P[a * 3] - P[b * 3]) * sx, y = (P[a * 3 + 1] - P[b * 3 + 1]) * sy, z = (P[a * 3 + 2] - P[b * 3 + 2]) * sz; return Math.round((x * x + y * y + z * z) * 1e6); };
     for (let pass = 0; pass < 9; pass++) {
       const mids = new Map(); let any = false; const out = [];
-      const mid = (a, b) => { const k = a < b ? a * 4194304 + b : b * 4194304 + a; let m = mids.get(k); if (m !== undefined) return m; m = P.length / 3; for (let c = 0; c < 3; c++) P.push((P[a * 3 + c] + P[b * 3 + c]) / 2); let x = N[a * 3] + N[b * 3], y = N[a * 3 + 1] + N[b * 3 + 1], z = N[a * 3 + 2] + N[b * 3 + 2]; const l = Math.hypot(x, y, z) || 1; N.push(x / l, y / l, z / l); if (UV) UV.push((UV[a * 2] + UV[b * 2]) / 2, (UV[a * 2 + 1] + UV[b * 2 + 1]) / 2); mids.set(k, m); return m; };
+      const mid = (a, b) => { const k = a < b ? a * 4194304 + b : b * 4194304 + a; let m = mids.get(k); if (m !== undefined) return m; m = P.length / 3; for (let c = 0; c < 3; c++) P.push((P[a * 3 + c] + P[b * 3 + c]) / 2); let x = N[a * 3] + N[b * 3], y = N[a * 3 + 1] + N[b * 3 + 1], z = N[a * 3 + 2] + N[b * 3 + 2]; const l = Math.hypot(x, y, z) || 1; N.push(x / l, y / l, z / l); if (UV) UV.push((UV[a * 2] + UV[b * 2]) / 2, (UV[a * 2 + 1] + UV[b * 2 + 1]) / 2); if (AO) AO.push((AO[a] + AO[b]) / 2); mids.set(k, m); return m; };
       for (let i = 0; i + 2 < I.length; i += 3) {
         const a = I[i], b = I[i + 1], c = I[i + 2], ab = el(a, b) > L2, bc = el(b, c) > L2, ca = el(c, a) > L2, k = ab + bc + ca;
         if (!k) { out.push(a, b, c); continue; } any = true;
@@ -91,7 +91,7 @@ if (uBxP.w > 0.5) { vec3 rd = reflectVec + vec3(1e-5), pc = clamp(vBkP, uBx0 + 0
       I = out; if (!any) break; changed = true; if (P.length / 3 > 160000) break;
     }
     if (!changed) return g;
-    const o = new T.BufferGeometry(); o.setAttribute('position', new T.Float32BufferAttribute(P, 3)); o.setAttribute('normal', new T.Float32BufferAttribute(N, 3)); if (UV) o.setAttribute('uv', new T.Float32BufferAttribute(UV, 2)); o.setIndex(P.length / 3 > 65535 ? new T.Uint32BufferAttribute(I, 1) : new T.Uint16BufferAttribute(I, 1)); o.userData = Object.assign({}, g.userData, { shared: false }); return o;
+    const o = new T.BufferGeometry(); o.setAttribute('position', new T.Float32BufferAttribute(P, 3)); o.setAttribute('normal', new T.Float32BufferAttribute(N, 3)); if (UV) o.setAttribute('uv', new T.Float32BufferAttribute(UV, 2)); o.setIndex(P.length / 3 > 65535 ? new T.Uint32BufferAttribute(I, 1) : new T.Uint16BufferAttribute(I, 1)); o.userData = Object.assign({}, g.userData, { shared: false }); delete o.userData.ao; if (AO) { const a = new Uint8Array(AO.length * 4); AO.forEach((v, i) => { a[i * 4] = v; }); o.userData.ao = new T.BufferAttribute(a, 4, true); o.setAttribute('aBkU', o.userData.ao); } return o; // 细分出来的点，遮蔽值取两头平均
   }
   // 没有索引的网格先把完全相同的顶点并掉，烘焙数据才不会重复存
   function weld(g) {
@@ -135,9 +135,9 @@ if (uBxP.w > 0.5) { vec3 rd = reflectVec + vec3(1e-5), pc = clamp(vBkP, uBx0 + 0
     if (K.data[key] !== undefined) return ok(K.data[key]); if (wait[key]) return wait[key].push(ok);
     wait[key] = [ok]; const s = document.createElement('script'); s.src = 'light/' + key + '.js'; s.onerror = () => { K.data[key] = null; (wait[key] || []).forEach(f => f(null)); delete wait[key]; }; document.head.appendChild(s);
   });
-  const strip = o => { const g = o.geometry; ['aBkD', 'aBkL', 'aBkU'].forEach(k => g.deleteAttribute(k)); o.userData.bkOn = false; };
+  const strip = o => { const g = o.geometry; ['aBkD', 'aBkL', 'aBkU'].forEach(k => g.deleteAttribute(k)); if (g.userData.ao) g.setAttribute('aBkU', g.userData.ao); o.userData.bkOn = false; };
   const konst = (g, z) => { const n = g.attributes.position.count, a = new Uint8Array(n * 4); for (let i = 0; i < n; i++) a[i * 4 + 2] = z; g.setAttribute('aBkU', new T.BufferAttribute(a, 4, true)); };
-  const setV = (o, D, at, n) => { let g = o.geometry; if (g.userData.shared) { g = o.geometry = g.clone(); g.userData = {}; } const a = new Uint8Array(n * 4), b = new Uint8Array(n * 4), q = D.v, nv = D.nv; for (let i = 0; i < n; i++) { const k = at + i, j = i * 4; a[j] = q[k]; a[j + 1] = q[nv + k]; a[j + 2] = q[nv * 2 + k]; a[j + 3] = 255; b[j] = q[nv * 3 + k]; b[j + 1] = q[nv * 4 + k]; b[j + 2] = q[nv * 5 + k]; b[j + 3] = 255; } g.setAttribute('aBkD', new T.BufferAttribute(a, 4, true)); g.setAttribute('aBkL', new T.BufferAttribute(b, 4, true)); konst(g, 128); o.userData.bkOn = true; };
+  const setV = (o, D, at, n) => { let g = o.geometry; if (g.userData.shared) { const ao = g.userData.ao; g = o.geometry = g.clone(); g.userData = ao ? { ao } : {}; } const a = new Uint8Array(n * 4), b = new Uint8Array(n * 4), q = D.v, nv = D.nv; for (let i = 0; i < n; i++) { const k = at + i, j = i * 4; a[j] = q[k]; a[j + 1] = q[nv + k]; a[j + 2] = q[nv * 2 + k]; a[j + 3] = 255; b[j] = q[nv * 3 + k]; b[j + 1] = q[nv * 4 + k]; b[j + 2] = q[nv * 5 + k]; b[j + 3] = 255; } g.setAttribute('aBkD', new T.BufferAttribute(a, 4, true)); g.setAttribute('aBkL', new T.BufferAttribute(b, 4, true)); konst(g, 128); o.userData.bkOn = true; };
   // 家具：类型、位置、朝向都和烘焙时一样才用逐顶点的；挪过、换过款的改从体积里取光
   const same = (it, r) => it.def.type === r.type && Math.abs(it.g.position.x - r.x) < 0.012 && Math.abs(it.g.position.z - r.z) < 0.012 && Math.abs(Math.sin((it.g.rotation.y - r.rot) / 2)) < 0.004;
   K.match = (D, items) => { let n = 0; D.m.items.forEach(r => { if (items.some(i => same(i, r))) n++; }); return n / D.m.items.length; };
