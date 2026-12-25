@@ -6,9 +6,10 @@
   var U18 = {
     key: 'u18', label: '18 户型', sub: '一居 · 客餐厅 3.7 × 7.5 m',
     ceil: 2.75,
-    spawn: [2.5, 6.35, 0], entry: [3.3, 1.3, 0.06], camYaw: -PI * 0.75, camDist: 18,
+    spawn: [2.5, 6.35, 0], entry: [3.42, 3.9, -0.27], camYaw: -PI * 0.75, camDist: 18,
     wardrobes: [[6.8, 5.8, 7.38, 6.93, 'w'], [5.56, 6.95, 7.38, 7.55, 'n']],
-    kitchen: { hob: [1.12, 0.72], sink: [0.34, 1.86], sinkAlong: 'z', tapDir: [-1, 0], hood: [1.12, 0.6], props: [[0.3, 0.72, 'kettle', 0.6], [0.2, 1.15, 'jars', 1.57], [0.12, 1.5, 'soap', 1.57], [0.3, 2.5, 'board', 1.3], [1.25, 3.27, 'bowl'], [2.15, 3.3, 'plant']] },
+    tvShow: ['ref/18s1-sofa.jpg', 'ref/18s2-sofa.jpg', 'ref/18s3-dining.jpg', 'ref/18s1-bed.jpg', 'ref/18s3-sofa.jpg'],
+    kitchen: { edge: [0.64, 1.02], hob: [1.12, 0.72], sink: [0.34, 1.86], sinkAlong: 'z', tapDir: [-1, 0], hood: [1.12, 0.6], props: [[0.3, 0.72, 'kettle', 0.6], [0.2, 1.15, 'jars', 1.57], [0.12, 1.5, 'soap', 1.57], [0.3, 2.5, 'board', 1.3], [1.25, 3.27, 'bowl'], [2.15, 3.3, 'plant']] },
     sun: [0.35, 0.3, 1],
     center: [3.7, 6.6], span: 15, focus: [3.7, 7.5],
     floors: [
@@ -93,10 +94,11 @@
   var U23 = {
     key: 'u23', label: '23 户型', sub: '大户型 · 客餐厅 + 书房 + 主卧',
     ceil: 2.75,
-    spawn: [4.7, 5.35, 0], entry: [8.55, 3.1, -1.45], camYaw: -PI * 0.75, camDist: 19,
+    spawn: [4.7, 5.35, 0], entry: [5.2, 3.4, -0.39], camYaw: -PI * 0.75, camDist: 19,
     wardrobes: [[5.92, 6.41, 6.5, 8.65, 'e'], [6.5, 8.07, 7.3, 8.65, 'n']],
     arcs: [{ cx: 7.3, cz: 7.93, r: 0.84, a0: 0, a1: PI / 2 }], // 衣帽间靠走廊一角是大圆角（实测 21：直墙段 149.86）
-    kitchen: { hob: [4.98, 0.98], sink: [3.5, 1.58], sinkAlong: 'z', tapDir: [-1, 0], hood: [4.98, 0.86], props: [[3.55, 0.95, 'coffee', 0], [4.0, 0.92, 'kettle', 0.4], [4.4, 0.84, 'jars', 0], [5.55, 1.0, 'bowl'], [3.4, 1.98, 'soap', 1.57], [3.52, 2.3, 'plant']] }, // 按 4123 实景：灶台和下嵌烤箱在北墙，水槽在西侧半岛台，东侧整排高柜
+    tvShow: ['ref/23s1-sofa.jpg', 'ref/23s1-dining.jpg', 'ref/23s1-bed.jpg', 'ref/23s1-desk.jpg'],
+    kitchen: { edge: [3.87, 1.32], hob: [4.98, 0.98], sink: [3.5, 1.58], sinkAlong: 'z', tapDir: [-1, 0], hood: [4.98, 0.86], props: [[3.55, 0.95, 'coffee', 0], [4.0, 0.92, 'kettle', 0.4], [4.4, 0.84, 'jars', 0], [5.55, 1.0, 'bowl'], [3.4, 1.98, 'soap', 1.57], [3.52, 2.3, 'plant']] }, // 按 4123 实景：灶台和下嵌烤箱在北墙，水槽在西侧半岛台，东侧整排高柜
     sun: [0.33, 0.27, 0.95],
     center: [4.6, 6.6], span: 17.5, focus: [4.7, 7.5], expo: 0.86,
     floors: [

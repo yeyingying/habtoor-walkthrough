@@ -77,6 +77,7 @@ button:focus-visible,#view:focus-visible{outline:2px solid var(--accent);outline
 .acts{display:flex;flex-wrap:wrap;gap:8px}
 #prompt{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);padding:9px 16px 9px 10px;display:none;align-items:center;gap:10px;max-width:calc(100% - 32px)}
 #prompt.on{display:flex}
+#prompt2{position:fixed;left:50%;bottom:70px;transform:translateX(-50%);padding:7px 14px 7px 9px;display:none;align-items:center;gap:10px;font-size:.92em}#prompt2.on{display:flex}#prompt2 small{color:var(--mute)}#prompt2 kbd{font:600 11px/1 var(--body);background:rgba(255,255,255,.16);color:inherit;border-radius:5px;padding:5px 7px}body.dock #prompt2{bottom:300px}body.tour #prompt2{display:none}
 #prompt kbd{font:600 12px/1 var(--body);background:var(--accent);color:var(--accent-ink);border-radius:5px;padding:5px 8px}
 #prompt small{color:var(--mute)}
 #placeBar{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);padding:10px 12px;display:none;flex-wrap:wrap;gap:8px;align-items:center;justify-content:center;max-width:calc(100% - 24px)}
@@ -89,7 +90,7 @@ body.dock #mini,#mini.off{display:none}
 #miniX{position:absolute;top:2px;right:2px;width:22px;height:22px;border:0;border-radius:50%;background:rgba(30,26,22,.55);color:#f4ede2;font-size:15px;line-height:1;cursor:pointer;pointer-events:auto}
 #btnMap[aria-pressed=true]{background:rgba(214,186,140,.22)}
 @media (max-width:720px),(pointer:coarse){#mini{width:104px;top:auto;left:auto;right:8px;bottom:76px;padding:4px 4px 3px}#mini span{font-size:10px}}
-@media (max-width:720px){#hint{display:none}#prompt small,#prompt .sub{display:none}#prompt{max-width:calc(100% - 140px);left:8px;transform:none}}
+@media (max-width:720px){#hint{display:none}#prompt small,#prompt .sub{display:none}#prompt{max-width:calc(100% - 140px);left:8px;transform:none}#prompt2{left:8px;transform:none;bottom:64px}}
 html[lang=ar] body,html[lang=ar] body *{font-family:"Noto Sans Arabic","Geeza Pro","Segoe UI",Tahoma,"DejaVu Sans",sans-serif!important;letter-spacing:0!important}
 #dayRange,#mini{direction:ltr}
 #loading{position:fixed;inset:0;z-index:50;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:#2a231d;color:#f4ede2;transition:opacity .6s}
@@ -200,6 +201,7 @@ body.dock #prompt,body.dock #placeBar{bottom:214px}body.dock #joy{bottom:222px}#
 </aside>
 
 <div id="hint" class="glass" data-noi18n><b>点家具</b> 换款式、面料、颜色　<b>点地面</b> 走过去　<b>拖动</b> 转视角</div>
+<button id="prompt2" class="glass"><kbd>Q</kbd><span id="promptText2"></span></button>
 <button id="prompt" class="glass"><kbd>E</kbd><span id="promptText"></span></button>
 <div id="placeBar" class="glass">
   <p id="placeText">把家具移到想放的位置</p>
@@ -224,6 +226,7 @@ body.dock #prompt,body.dock #placeBar{bottom:214px}body.dock #joy{bottom:222px}#
 <script src="soft-pack.js"></script>
 <script src="furniture.js"></script>
 <script src="world.js"></script>
+<script src="pano.js"></script>
 <script src="i18n.js"></script>
 <script src="bake.js"></script>
 <script src="engine.js"></script>
