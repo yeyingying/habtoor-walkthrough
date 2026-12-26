@@ -227,7 +227,7 @@ body:has(#panel.open) #prompt,body:has(#panel.open) #mini,body:has(#panel.open) 
   <div class="row" id="langRow" hidden><span>语言</span></div>
   <div class="row"><span>操作说明</span><button class="btn" id="btnHelp" aria-label="Help" data-noi18n>?</button></div>
 </div>
-<div id="buy" class="glass"><button id="btnList" class="ml">选配清单</button><div><b data-noi18n id="buyP">AED 44,500</b><small>整套家具，含运费</small></div><a class="go" id="buyGo" href="shop/">下单这一套</a></div>
+<div id="buy" class="glass"><button id="btnList" class="ml">选配清单</button><div><b data-noi18n id="buyP">AED 44,500</b><small>含地毯、电视和运费，装饰另选</small></div><a class="go" id="buyGo" href="shop/">下单这一套</a></div>
 
 <div id="loading" data-noi18n><div><b>AS</b><i><u id="prog"></u></i><span id="loadT">Opening the apartment</span></div></div>
 <script>(function(){var L=document.getElementById("loading"),z=/23/.test(location.hash),l=(location.search.match(/[?&]lang=(ar|zh)/)||[])[1];try{l=l||localStorage.getItem("hbt-lang")}catch(e){}L.style.backgroundImage="linear-gradient(rgba(247,243,237,.12),rgba(247,243,237,.72)),url(ref/"+(z?"23s1":"18s1")+"-sofa.jpg)";document.getElementById("loadT").textContent={ar:"جارٍ فتح الشقة",zh:"正在打开房间"}[l]||"Opening the apartment";var got=0,want=(z?12.4:9.2)*1e6,p=document.getElementById("prog"),v=0;try{new PerformanceObserver(function(o){o.getEntries().forEach(function(e){got+=e.encodedBodySize||0})}).observe({type:"resource",buffered:true})}catch(e){}var t=setInterval(function(){if(!L.isConnected||L.classList.contains("done")){p.style.width="100%";return clearInterval(t)}var g=Math.min(.94,Math.max(got/want,v+.004*(1-v)));v+=(g-v)*.2;p.style.width=(v*100).toFixed(1)+"%"},90)})()</script>
@@ -261,13 +261,13 @@ body:has(#panel.open) #prompt,body:has(#panel.open) #mini,body:has(#panel.open) 
 
 <script src="lib.js?v=abeacaa"></script>
 <script src="data.js?v=1c2b401"></script>
-<script src="soft-pack.js?v=6a1c636"></script>
-<script src="furniture.js?v=699d8f4"></script>
+<script src="soft-pack.js?v=64805bd"></script>
+<script src="furniture.js?v=6e998f5"></script>
 <script src="world.js?v=571ce1a"></script>
 <script src="pano.js?v=fee48b8"></script>
-<script src="i18n.js?v=61bb990"></script>
-<script src="bake.js?v=e7853d2"></script>
+<script src="i18n.js?v=68293b8"></script>
+<script src="bake.js?v=bb39ddb"></script>
 <script src="engine.js?v=574257d"></script>
-<script src="shop.js?v=bd50769"></script>
+<script src="shop.js?v=591d314"></script>
 </body>
 </html>

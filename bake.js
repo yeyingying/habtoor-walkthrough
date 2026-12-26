@@ -147,7 +147,7 @@ if (uBxP.w > 0.5) { vec3 rd = reflectVec + vec3(1e-5), pc = clamp(vBkP, uBx0 + 0
   };
   K.need = key => new Promise(ok => {
     if (K.data[key] !== undefined) return ok(K.data[key]); if (wait[key]) return wait[key].push(ok);
-    wait[key] = [ok]; const s = document.createElement('script'); s.src = 'light/' + key + '.js'; s.onerror = () => { K.data[key] = null; (wait[key] || []).forEach(f => f(null)); delete wait[key]; }; document.head.appendChild(s);
+    wait[key] = [ok]; const s = document.createElement('script'); s.src = 'light/' + key + '.js?v=2'; s.onerror = () => { K.data[key] = null; (wait[key] || []).forEach(f => f(null)); delete wait[key]; }; document.head.appendChild(s);
   });
   const strip = o => { const g = o.geometry; ['aBkD', 'aBkL', 'aBkU'].forEach(k => g.deleteAttribute(k)); if (g.userData.ao) g.setAttribute('aBkU', g.userData.ao); o.userData.bkOn = false; };
   const konst = (g, z) => { const n = g.attributes.position.count, a = new Uint8Array(n * 4); for (let i = 0; i < n; i++) a[i * 4 + 2] = z; g.setAttribute('aBkU', new T.BufferAttribute(a, 4, true)); };
