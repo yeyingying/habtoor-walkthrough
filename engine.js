@@ -1971,7 +1971,7 @@ void main() {
   { let m = 'auto'; try { m = localStorage.getItem('hbt-q') || 'auto'; } catch (err) { } setQ(m, true);
     if ($('btnQ')) $('btnQ').addEventListener('click', () => setQ(qMode === 'auto' ? 'high' : qMode === 'high' ? 'fast' : 'auto')); }
   function frame(now) {
-    bakeSync(); if (probeDirty && --probeDirty === 0) probeBake(); if (probes.length) { if (orbit()) { if (probeCur) { probeCur = null; scene.environment = env0; BK.uniforms.uBxP.value.w = 0; } } else probeAt(camera.position.x, camera.position.z); }
+    bakeSync(!firstFrame); if (probeDirty && --probeDirty === 0) probeBake(); if (probes.length) { if (orbit()) { if (probeCur) { probeCur = null; scene.environment = env0; BK.uniforms.uBxP.value.w = 0; } } else probeAt(camera.position.x, camera.position.z); }
     if (BK.on) { const ob = orbit() ? 0 : 1; if (BK.uniforms.uBk.value.x !== ob) { BK.uniforms.uBk.value.x = ob; setDaylight(dayV); } } // 俯瞰是掀了顶看的，室内烘焙光不适用，换回均匀的展示光
     const raw = (now - last) / 1000, dt = Math.min(0.05, raw); last = now; resize();
     // 自动保流畅，但清晰度优先：连续 90 帧平均不到约 34 帧/秒才动手，先把渲染分辨率降一小档（高分屏最低只降到 1.5 倍）；还不够关掉环境光遮蔽；跌到 22 帧/秒以下才继续降分辨率
@@ -2012,7 +2012,7 @@ void main() {
     poseFigure(dt); if (TR.on) { near = null; $('prompt').style.display = 'none'; if ($('prompt2')) $('prompt2').classList.remove('on'); } else findNear(); updateRing(); updateCamera(dt); updateCut(dt); if (dockOn && dockSel !== selected) { if (selected && !selected.cat.fixed && CATS.indexOf(selected.cat.cat) >= 0) dockCat = selected.cat.cat; renderDock(); }
     // 影子：屋里的东西基本不动，不必每帧重画两张大阴影图。摆放和俯视、跟随视角里人物在走时每帧画；其余每 8 帧画一次
     shN = (shN + 1) % 8; renderer.shadowMap.needsUpdate = shBoost > 0 || orbit() || shN === 0 || (view === 'follow' && (sp > 0 || player.moving > 0.02 || shN % 3 === 0)); if (shBoost > 0) shBoost--;
-    render(); if (!firstFrame && (!BK.ok || BK.on || BK.failed || performance.now() > 12000)) { firstFrame = true; (window.HBT_PERF || {}).first = performance.now(); if (window.HBT_GATE) HBT_GATE.open(); setTimeout(wantAvatar, 1500); const L = $('loading'); if (L) { L.classList.add('done'); setTimeout(() => L.remove(), 700); } setTimeout(() => $('hint').classList.add('gone'), 16000); } if ((frameN = (frameN + 1) % 3) === 0) { try { miniDraw(); } catch (err) { } } requestAnimationFrame(frame);
+    render(); if (!firstFrame && !(window.HBT_HOLD && performance.now() < 14000) && (!BK.ok || BK.on || BK.failed || performance.now() > 12000)) { firstFrame = true; (window.HBT_PERF || {}).first = performance.now(); if (window.HBT_GATE) HBT_GATE.open(); setTimeout(wantAvatar, 1500); const L = $('loading'); if (L) { L.classList.add('done'); setTimeout(() => L.remove(), 700); } setTimeout(() => $('hint').classList.add('gone'), 16000); } if ((frameN = (frameN + 1) % 3) === 0) { try { miniDraw(); } catch (err) { } } requestAnimationFrame(frame);
   }
 
   window.addEventListener('pointerup', () => shKick(40)); window.addEventListener('keydown', e => { if (/^(Key[EF]|Enter|Space)$/.test(e.code)) shKick(40); });

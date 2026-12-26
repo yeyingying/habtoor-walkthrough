@@ -3,6 +3,7 @@
   'use strict';
   var C = window.HBT_SHOP = Object.assign({ url: 'shop/', price: { u18: 'AED 44,500', u23: 'AED 49,998' } }, window.HBT_SHOP || {}), $ = function (i) { return document.getElementById(i); }, D, q = {};
   location.search.replace(/[?&]([a-z]+)=([\w-]+)/g, function (m, k, v) { q[k] = v; });
+  if (q.set) window.HBT_HOLD = true; // 带着搭配进来：换好了再揭开开场画面
   // 搭配码：沙发 茶几 电视柜 单椅 餐桌 床 书桌 玄关 阳台 餐椅，每位一个字符（36 进制）；后面是沙发面料色、床面料色、台面。网站 app.js 用同一套
   var seq = function (p, a) { return a.map(function (k) { return p + k; }); };
   var LIST = { sofa: ['sofa-lobe-18', 'sofa-track-18', 'sofa-arc-18', 'sofa-tuft-23'].concat(seq('sw-sofa', [1, 2, 3, 4, 5, 6])), coffee: ['ct-round-trav', 'ct-dark-oval', 'ct-nest', 'ct-marble-block'].concat(seq('sw-ct', [1, 2, 3, 4, 5, 6, 7, 8, 9, 10])), tvc: ['tvc-float-18', 'tvc-bench', 'tvc-walnut-225'], dining: ['din-rect-trav', 'din-oval-cone', 'din-round', 'din-oval-marble', 'din-oval-wood'].concat(seq('sw-dt', [1, 2, 3, 4, 5])), bed: ['bed-cream', 'bed-tuft', 'bed-cushion', 'bed-wing', 'bed-char'].concat(seq('sw-bed', [1, 2, 3, 4, 5, 6, 8, 9])), desk: ['desk-leather', 'desk-oak'].concat(seq('sw-desk', [1, 2, 3, 4])), entry: ['con-marble', 'con-walnut'] };
@@ -38,6 +39,6 @@
   var go = $('buyGo'), home = $('homeLink'); if (self !== top) go.target = home.target = '_blank'; home.href = C.url;
   function fill() { if (!D || !D.unit) return; go.href = link(); try { if (!/^http/.test(C.url)) { var st = JSON.parse(localStorage.getItem('hts2') || '{}'); st.lang = HBT_I18N.lang; localStorage.setItem('hts2', JSON.stringify(st)); } } catch (e) { } }
   ['pointerdown', 'focus', 'click', 'touchstart'].forEach(function (e) { go.addEventListener(e, fill, { passive: true }); });
-  var t = setInterval(function () { if (!window.HBT_DEBUG || !HBT_DEBUG.items || HBT_DEBUG.items().length < 6) return; clearInterval(t); D = window.HBT_DEBUG; sync(); if (q.set) apply(q.set).then(function () { sync(); fill(); }); setInterval(sync, 700); }, 120);
+  var t = setInterval(function () { if (!window.HBT_DEBUG || !HBT_DEBUG.items || HBT_DEBUG.items().length < 6) return; clearInterval(t); D = window.HBT_DEBUG; sync(); if (q.set) apply(q.set).catch(function () { }).then(function () { window.HBT_HOLD = false; sync(); fill(); }); setInterval(sync, 700); }, 120);
   window.HBT_LINK = { code: code, link: link, apply: apply };
 })();
