@@ -3,34 +3,39 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>哈布图尔塔软装漫游</title>
-<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600&family=Noto+Sans+SC:wght@400;500&family=Noto+Serif+SC:wght@500;600&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<title>Al Habtoor Tower walkthrough | Atelier Sélect</title>
+<meta property="og:title" content="Walk through your furnished apartment, Al Habtoor Tower">
+<meta property="og:description" content="Photo-real walkthrough of units 18 and 23. Change any piece, then order the set you built.">
+<meta property="og:image" content="https://yeyingying.github.io/habtoor-walkthrough/og.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="preload" href="font.woff2" as="font" type="font/woff2" crossorigin>
 <style>
-/* 布局：全屏 3D 视图，上方一条工具带，右侧抽屉放选款 / 家具库 / 单件详情，底部放操作提示。单一暖色暗面板主题。 */
+@font-face{font-family:"Inter Tight";src:url(font.woff2) format("woff2");font-weight:100 900;font-display:swap}
+/* 布局：全屏 3D，白色浮动控件，和网站同一套风格。左上户型与风格，中上视角，右上设置，右下价格与下单，右侧抽屉放选款。 */
 :root{
-  color-scheme: dark;
-  --ink:#1c1713; --glass:rgba(28,23,19,.80); --paper:#f4ede2; --mute:#b7a996;
-  --accent:#d6b98c; --accent-ink:#2a2118; --line:rgba(244,237,226,.16); --warn:#e59a78;
-  --display:"Cormorant Garamond","Noto Serif SC","Songti SC",serif;
-  --body:"Noto Sans SC","PingFang SC","Microsoft YaHei",system-ui,sans-serif;
-  --r:10px;
+  color-scheme: light;
+  --ink:#1a1816; --glass:rgba(255,255,255,.93); --paper:#1a1816; --mute:#6b655e;
+  --accent:#1a1816; --accent-ink:#fff; --line:rgba(26,24,22,.13); --warn:#a3311f; --sand:#e4d8c7; --sand2:#f1eadf;
+  --display:"Inter Tight","PingFang SC","Noto Sans SC","Microsoft YaHei",system-ui,sans-serif;
+  --body:"Inter Tight","PingFang SC","Noto Sans SC","Microsoft YaHei",system-ui,sans-serif;
+  --r:16px;
 }
 *{box-sizing:border-box}
 html,body{height:100%;margin:0}
-body{background:var(--ink);color:var(--paper);font:14px/1.55 var(--body);overflow:hidden;-webkit-font-smoothing:antialiased}
+body{background:#e9e3da;color:var(--paper);font:14px/1.55 var(--body);overflow:hidden;-webkit-font-smoothing:antialiased}
 #view{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:none;cursor:default;filter:saturate(1.08) contrast(1.04)}
 #vig{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at 50% 45%,rgba(0,0,0,0) 58%,rgba(24,16,10,.22) 100%)}
 #view.drag{cursor:default}
 button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;padding:0}
 button:focus-visible,#view:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.glass{background:var(--glass);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid var(--line);border-radius:var(--r)}
+.glass{background:var(--glass);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border:0;box-shadow:0 1px 2px rgba(40,30,18,.10),0 8px 28px rgba(40,30,18,.13);border-radius:var(--r)}
 .bar{position:fixed;top:8px;left:8px;right:8px;display:flex;flex-wrap:wrap;gap:6px;font-size:12.5px;align-items:flex-start;justify-content:space-between;pointer-events:none}
 .bar>*{pointer-events:auto}
 .brand{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;padding:5px 6px 5px 11px}
 .brand .eyebrow{font:600 9.5px/1 var(--display);letter-spacing:.2em;text-transform:uppercase;color:var(--accent)}
 .brand h1{margin:2px 0 0;font:600 15px/1.15 var(--display);text-wrap:balance}
-.seg{display:flex;gap:2px;padding:2px;border-radius:7px;background:rgba(244,237,226,.07)}
+.seg{display:flex;gap:2px;padding:2px;border-radius:7px;background:rgba(26,24,22,.07)}
 .seg button{padding:4px 9px;border-radius:5px;color:var(--mute);white-space:nowrap}
 .seg button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink);font-weight:500}
 .seg button:hover:not([aria-pressed="true"]){color:var(--paper)}
@@ -49,24 +54,23 @@ button:focus-visible,#view:focus-visible{outline:2px solid var(--accent);outline
 .note{color:var(--mute);font-size:12.5px;margin:0}
 .slot h3,.group h3{margin:0 0 6px;font:500 13px/1.3 var(--body);color:var(--accent);letter-spacing:.06em}
 .opts{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.card{display:flex;flex-direction:column;text-align:left;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:rgba(244,237,226,.04)}
+.card{display:flex;flex-direction:column;text-align:left;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:rgba(26,24,22,.04)}
 .card:hover{border-color:var(--accent)}
 .chips{display:flex;flex-wrap:wrap;gap:7px}
-.chip{padding:7px 12px;border:1px solid var(--line);border-radius:999px;font:inherit;font-size:12.5px;background:rgba(244,237,226,.04);color:inherit;cursor:pointer}
+.chip{padding:7px 12px;border:1px solid var(--line);border-radius:999px;font:inherit;font-size:12.5px;background:rgba(26,24,22,.04);color:inherit;cursor:pointer}
 .chip:hover{border-color:var(--accent)}
 .chip[aria-pressed="true"]{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent) inset;color:var(--accent)}
-.sw{width:34px;height:34px;border-radius:50%;border:2px solid rgba(244,237,226,.28);padding:0;cursor:pointer}
+.sw{width:34px;height:34px;border-radius:50%;border:2px solid rgba(26,24,22,.28);padding:0;cursor:pointer}
 .sw[aria-pressed="true"]{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent)}
 .swn{display:block;margin-top:6px;color:var(--mute);font-size:12px}
-.tabs{display:flex;flex-wrap:wrap;gap:4px;padding:3px;border-radius:10px;background:rgba(244,237,226,.08)}
+.tabs{display:flex;flex-wrap:wrap;gap:4px;padding:3px;border-radius:10px;background:rgba(26,24,22,.08)}
 .tab{flex:1 1 auto;display:flex;gap:6px;justify-content:center;align-items:center;padding:9px 6px;border:0;border-radius:8px;background:none;color:var(--mute);font:inherit;font-size:13.5px;cursor:pointer;white-space:nowrap}
-.tab i{font-style:normal;font-size:11px;width:17px;height:17px;line-height:17px;border-radius:50%;background:rgba(244,237,226,.14);text-align:center}
+.tab i{font-style:normal;font-size:11px;width:17px;height:17px;line-height:17px;border-radius:50%;background:rgba(26,24,22,.14);text-align:center}
 .tab[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink);font-weight:600}.tab[aria-pressed="true"] i{background:rgba(0,0,0,.16)}
 .now{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:8px 0 10px;font-size:13.5px}.now i{width:14px;height:14px;border-radius:50%;border:1px solid rgba(255,255,255,.4);flex:none}
 .card{position:relative}.opts3{grid-template-columns:repeat(3,1fr);gap:6px}.opts3 .card span{font-size:12px;padding:6px 6px 8px}.zoom{position:absolute;top:6px;inset-inline-end:6px;width:28px;height:28px;border-radius:50%;background:rgba(20,16,12,.62);color:#fff;display:flex;align-items:center;justify-content:center;font-size:15px;cursor:zoom-in}
-.xtra{display:none!important}.tools.more .xtra{display:inline-flex!important}
 .card[aria-pressed="true"]{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent) inset}
-.card img{display:block;width:100%;aspect-ratio:4/3;object-fit:cover;background:#2a231d}
+.card img{display:block;width:100%;aspect-ratio:4/3;object-fit:cover;background:#efe9e0}
 .card span{padding:6px 8px 7px;font-size:12.5px;line-height:1.35}
 .card small{display:block;color:var(--mute);font-size:11.5px}
 .card em{font-style:normal;color:var(--accent);font-size:11.5px}
@@ -77,7 +81,7 @@ button:focus-visible,#view:focus-visible{outline:2px solid var(--accent);outline
 .acts{display:flex;flex-wrap:wrap;gap:8px}
 #prompt{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);padding:9px 16px 9px 10px;display:none;align-items:center;gap:10px;max-width:calc(100% - 32px)}
 #prompt.on{display:flex}
-#prompt2{position:fixed;left:50%;bottom:70px;transform:translateX(-50%);padding:7px 14px 7px 9px;display:none;align-items:center;gap:10px;font-size:.92em}#prompt2.on{display:flex}#prompt2 small{color:var(--mute)}#prompt2 kbd{font:600 11px/1 var(--body);background:rgba(255,255,255,.16);color:inherit;border-radius:5px;padding:5px 7px}body.dock #prompt2{bottom:300px}body.tour #prompt2{display:none}
+#prompt2{position:fixed;left:50%;bottom:70px;transform:translateX(-50%);padding:7px 14px 7px 9px;display:none;align-items:center;gap:10px;font-size:.92em}#prompt2.on{display:flex}#prompt2 small{color:var(--mute)}#prompt2 kbd{font:600 11px/1 var(--body);background:rgba(26,24,22,.09);color:inherit;border-radius:5px;padding:5px 7px}body.dock #prompt2{bottom:300px}body.tour #prompt2{display:none}
 #prompt kbd{font:600 12px/1 var(--body);background:var(--accent);color:var(--accent-ink);border-radius:5px;padding:5px 8px}
 #prompt small{color:var(--mute)}
 #placeBar{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);padding:10px 12px;display:none;flex-wrap:wrap;gap:8px;align-items:center;justify-content:center;max-width:calc(100% - 24px)}
@@ -93,13 +97,8 @@ body.dock #mini,#mini.off{display:none}
 @media (max-width:720px){#hint{display:none}#prompt small,#prompt .sub{display:none}#prompt{max-width:calc(100% - 140px);left:8px;transform:none}#prompt2{left:8px;transform:none;bottom:64px}}
 html[lang=ar] body,html[lang=ar] body *{font-family:"Noto Sans Arabic","Geeza Pro","Segoe UI",Tahoma,"DejaVu Sans",sans-serif!important;letter-spacing:0!important}
 #dayRange,#mini{direction:ltr}
-#loading{position:fixed;inset:0;z-index:50;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:#2a231d;color:#f4ede2;transition:opacity .6s}
-#loading.done{opacity:0;pointer-events:none}
-#loading b{font:600 13px/1 var(--display);letter-spacing:.28em;color:var(--accent)}
-#loading span{font-size:13px;color:var(--mute)}
-#loading i{width:34px;height:34px;border-radius:50%;border:2px solid rgba(244,237,226,.18);border-top-color:var(--accent);animation:spin 1s linear infinite}
-@keyframes spin{to{transform:rotate(360deg)}}
-@media (prefers-reduced-motion:reduce){#loading i{animation:none}}
+#loading{position:fixed;inset:0;z-index:50;display:flex;align-items:flex-end;justify-content:center;background:#efe9e0 center/cover no-repeat;transition:opacity .7s}#loading.done{opacity:0;pointer-events:none}
+#loading div{display:grid;justify-items:center;gap:14px;margin-bottom:11vh;background:var(--glass);border-radius:20px;padding:22px 34px;box-shadow:0 12px 40px rgba(40,30,18,.18)}#loading b{font:600 26px/1 var(--display);letter-spacing:-.06em}#loading span{font-size:15px;color:var(--mute)}#loading i{width:190px;height:3px;border-radius:2px;background:rgba(26,24,22,.14);overflow:hidden}#loading u{display:block;height:100%;width:0;background:var(--ink)}
 #hint{transition:opacity .5s}#hint.gone{opacity:0;pointer-events:none}
 #hint{position:fixed;left:12px;bottom:18px;padding:8px 12px;color:var(--mute);font-size:12.5px;max-width:min(430px,calc(100% - 24px))}
 @media (min-width:721px) and (max-width:1250px){#hint{max-width:calc(50% - 196px)}}
@@ -110,7 +109,7 @@ html[lang=ar] body,html[lang=ar] body *{font-family:"Noto Sans Arabic","Geeza Pr
 #menu.on{display:flex}
 #menu .mt{font:600 15px/1.3 var(--display);padding:2px 8px 6px;border-bottom:1px solid var(--line);margin-bottom:2px;max-width:220px}
 #menu .mi{text-align:left;padding:7px 12px;border-radius:999px}
-#menu .mi:hover{background:rgba(244,237,226,.1)}
+#menu .mi:hover{background:rgba(26,24,22,.1)}
 #menu .mi.pri{background:var(--accent);color:var(--accent-ink);font-weight:500}
 #menu .mi.pri:hover{filter:brightness(1.07)}
 #menu .mi.warn:hover{color:var(--warn)}
@@ -152,6 +151,39 @@ body.tour #tourCap.in{animation:tcap 5.2s ease both}
 #dock{left:8px;right:8px;bottom:8px;padding:8px}.dk-head span{display:none}#dockRow .dk{flex-basis:98px}#dockRow .dk small{display:none}
 body.dock #prompt,body.dock #placeBar{bottom:214px}body.dock #joy{bottom:222px}#toast{top:auto;bottom:46%}
 .brand h1{font-size:15px}#panel{top:auto;bottom:70px;max-height:56%;left:12px;width:auto}.tools{width:100%;justify-content:flex-start}}
+
+/* ---- 第七轮界面 ---- */
+[hidden]{display:none!important}
+.bar{top:14px;left:14px;right:14px;gap:10px;flex-wrap:nowrap;font-size:14.5px;align-items:center}
+.brand,.views,.tools{border-radius:999px;padding:5px;gap:6px;flex-wrap:nowrap;align-items:center}.views{position:absolute;left:50%;transform:translateX(-50%)}.tools{margin-inline-start:auto}
+.mono{display:grid;place-items:center;width:40px;height:38px;color:inherit;text-decoration:none}.mono b{font:600 20px/1 var(--display);letter-spacing:-.06em}
+.seg{background:none;padding:0;gap:2px}.seg button{padding:0 15px;height:38px;border-radius:999px;color:var(--mute);font-size:14.5px}.seg button[aria-pressed="true"]{font-weight:500}.seg button:hover:not([aria-pressed="true"]){background:rgba(26,24,22,.06);color:var(--ink)}#langBtns button{padding:0;width:38px}
+.lookb{display:flex;align-items:center;gap:10px;height:38px;padding:0 14px 0 4px;border-radius:999px;background:var(--sand2);text-align:start;white-space:nowrap}[dir=rtl] .lookb{padding:0 4px 0 14px}.lookb:hover{background:var(--sand)}.lookb img{width:44px;height:30px;border-radius:999px;object-fit:cover}.lookb small{display:none}.lookb b{font-weight:500;font-size:14.5px}
+.btn{height:38px;padding:0 15px;border-radius:999px;border:0;font-size:14.5px;background:rgba(26,24,22,.06);display:inline-flex;align-items:center;justify-content:center;gap:7px}.btn:hover{background:rgba(26,24,22,.11);color:inherit}.btn.solid{color:#fff;background:var(--ink)}.btn.solid:hover{background:#3b3732;filter:none}.btn.warn{background:none}.tools .btn{background:none}.tools .btn:hover{background:rgba(26,24,22,.06)}.ic{width:38px;padding:0}
+#looks,#sets{position:fixed;top:72px;z-index:4;padding:12px}#looks{inset-inline-start:14px;display:grid;grid-auto-flow:column;gap:12px}#looks[hidden],#sets[hidden]{display:none}#looks button{width:176px;text-align:start;font-size:14.5px;border-radius:12px;padding:5px}#looks img{display:block;width:100%;aspect-ratio:1.5;object-fit:cover;border-radius:10px;margin-bottom:8px;outline:2px solid transparent;outline-offset:2px}#looks [aria-pressed=true] img{outline-color:var(--ink)}#looks [aria-pressed=true]{font-weight:500}#looks button:hover{background:var(--sand2)}
+#sets{inset-inline-end:14px;display:grid;gap:4px;min-width:270px}.row{display:flex;justify-content:space-between;align-items:center;gap:18px;min-height:46px;padding-inline:8px;font-size:15px}.row input{width:130px;accent-color:#1a1816}#btnMap[aria-pressed=true]{background:var(--ink);color:#fff}
+#buy{position:fixed;inset-inline-end:14px;bottom:18px;z-index:2;border-radius:999px;padding:7px 7px 7px 10px;display:flex;align-items:center;gap:16px;white-space:nowrap}[dir=rtl] #buy{padding:7px 10px 7px 7px}#buy b{display:block;font-weight:500;font-size:18px;line-height:1.15;font-variant-numeric:tabular-nums}#buy small{font-size:12.5px;color:var(--mute)}.go{display:inline-flex;align-items:center;height:46px;padding:0 22px;border-radius:999px;background:var(--ink);color:#fff;font-weight:500;font-size:15.5px;text-decoration:none}.go:hover{background:#3b3732}.go:focus-visible{outline:2px solid var(--ink);outline-offset:3px}.ml{height:40px;padding:0 14px;border-radius:999px;font-size:14.5px}.ml:hover{background:rgba(26,24,22,.06)}
+#panel{right:14px;top:74px;bottom:90px;width:min(372px,calc(100% - 28px));border-radius:20px}[dir=rtl] #panel{right:auto;left:14px}#panel header{padding:16px 18px 12px;border:0}#panel header h2{font:500 21px/1.2 var(--display);letter-spacing:-.01em}#panelBody{padding:4px 18px 20px;gap:18px}.x{font-size:14.5px;padding:6px 12px;border-radius:999px;background:rgba(26,24,22,.06)}
+.slot h3,.group h3{color:var(--ink);font:500 15.5px/1.3 var(--body);letter-spacing:0;margin-bottom:9px}.opts{gap:14px 10px}.card{border:0;background:none;border-radius:12px;overflow:visible}.card:hover img{filter:brightness(.97)}.card img{border-radius:12px;background:#f4efe8;outline:2px solid transparent;outline-offset:2px}.card[aria-pressed="true"]{box-shadow:none}.card[aria-pressed="true"] img{outline-color:var(--ink)}.card span{padding:8px 2px 0;font-size:14px}.card small{font-size:13px}.card em{color:var(--mute);font-size:13px}.opts3 .card span{font-size:13px;padding:7px 2px 0}.zoom{background:rgba(255,255,255,.9);color:var(--ink)}
+.tabs{border-radius:999px;background:var(--sand2);padding:4px}.tab{border-radius:999px;font-size:14.5px;height:38px;padding:0 10px}.tab[aria-pressed="true"]{background:#fff;color:var(--ink);font-weight:500;box-shadow:0 1px 4px rgba(60,45,25,.14)}.tab i{display:none}.chip{font-size:14px;padding:8px 14px;background:#fff}.chip[aria-pressed="true"]{background:var(--ink);color:#fff;box-shadow:none}.sw{width:40px;height:40px;border:0;box-shadow:inset 0 0 0 1px rgba(0,0,0,.16)}.sw[aria-pressed="true"]{box-shadow:inset 0 0 0 1px rgba(0,0,0,.16),0 0 0 2px #fff,0 0 0 4px var(--ink)}.note{font-size:14px}.now{font-size:14.5px}.detail h3{font:500 21px/1.25 var(--display)}.detail .meta{color:var(--mute);font-size:14px}.detail img{border-radius:14px}
+#prompt,#prompt2{border-radius:999px;font-size:15.5px;padding:8px 20px 8px 8px}[dir=rtl] #prompt,[dir=rtl] #prompt2{padding:8px 8px 8px 20px}#prompt2{bottom:80px;font-size:14.5px}#prompt kbd,#prompt2 kbd{border-radius:999px;min-width:32px;height:32px;display:grid;place-items:center;padding:0 8px;font-size:14px}#prompt2 kbd{min-width:28px;height:28px;font-size:13px}
+#hint{left:50%;bottom:84px;transform:translateX(-50%);max-width:min(640px,calc(100% - 28px));width:max-content;border-radius:999px;padding:10px 20px;font-size:14.5px;text-align:center}
+#mini{left:14px;bottom:18px;width:172px;padding:8px 8px 5px;border-radius:16px}[dir=rtl] #mini{left:14px}#mini canvas{border-radius:10px}#mini span{font-size:12.5px;letter-spacing:0;padding:5px 3px 1px}#miniX{background:rgba(255,255,255,.9);color:var(--ink);top:4px;right:4px;width:26px;height:26px}
+#toast{top:78px;border-radius:999px;padding:10px 20px;font-size:14.5px;background:var(--ink);color:#fff}#menu{border-radius:18px;min-width:200px;padding:10px}#menu .mt{font:500 16px/1.3 var(--display)}#menu .mi{font-size:15px;padding:9px 14px}#menu .mi:hover{background:var(--sand2)}#menu .mi.pri:hover{background:#3b3732;filter:none}
+#placeBar{bottom:20px;border-radius:999px;padding:8px 10px 8px 20px;font-size:14.5px;z-index:3}#dock{border-radius:20px;padding:14px 16px 10px}.dk-head b{font:500 18px/1.2 var(--display)}#joy{background:rgba(255,255,255,.55)}#fail{background:#f7f3ed}
+body:has(#placeBar.on) :is(#buy,#prompt,#prompt2,#hint){display:none!important}#placeBar{border-radius:22px;padding:12px 16px}#placeBar p{font-size:14.5px;width:100%;text-align:center;margin:0 0 2px}
+#panelBody .note{margin:0 0 10px;line-height:1.45}.detail .tabs+*{margin-top:2px}
+body.dock #buy,body.tour #buy,body.tour #looks,body.tour #sets{display:none!important}body.tour .bar{opacity:0!important}#tourCap span{letter-spacing:.08em}#tourCap b{font-weight:500;letter-spacing:-.02em}
+html[lang=ar] .mono b{font-family:"Inter Tight"!important;letter-spacing:-.06em!important}
+body:has(#viewBtns :is([data-view=live],[data-view=build])[aria-pressed=true]) :is(#prompt,#prompt2){display:none!important}@media (pointer:coarse){body:has(#viewBtns :is([data-view=live],[data-view=build])[aria-pressed=true]) :is(#joy,#mini){display:none!important}}
+body:has(#panel.open) #prompt,body:has(#panel.open) #mini,body:has(#panel.open) #joy,body:has(#panel.open) #prompt2{display:none!important}
+@media (min-width:721px) and (max-width:1400px){#prompt{bottom:84px}#prompt2{bottom:138px}#hint{bottom:142px}}
+@media (max-width:1240px){#btnTour{font-size:0;width:38px;padding:0}#btnTour::before{content:"▶";font-size:13px}.views .seg button{padding:0 12px}.lookb b{max-width:130px;overflow:hidden;text-overflow:ellipsis}}
+@media (max-width:1040px){.views{top:52px}.bar{align-items:flex-start}#looks,#sets{top:120px}#panel{top:122px}#toast{top:124px}}
+@media (max-width:720px),(pointer:coarse){#mini{left:auto!important;right:12px;bottom:88px;width:104px;border-radius:14px;padding:5px 5px 3px}#mini span{font-size:11px}#miniX{display:none}}
+@media (max-width:720px){.bar{top:10px;left:10px;right:10px;gap:6px}.brand{padding:4px}.mono{width:34px;height:34px}.seg button,.btn,.lookb{height:34px;font-size:13.5px}.seg button{padding:0 10px}.ic,#btnTour{width:34px}#langBtns button{width:30px}.lookb{padding:0 8px 0 3px}.lookb b{display:none}.lookb img{width:38px;height:28px}.tools{padding:4px;gap:2px;width:auto;flex-wrap:nowrap}.views{top:50px;padding:4px}body:has(#panel.open) #prompt{display:none!important}body:has(#viewBtns :is([data-view=live],[data-view=build])[aria-pressed=true]) :is(#mini,#joy){display:none!important}#looks{left:10px;right:10px;top:104px;grid-auto-flow:row;grid-template-columns:repeat(auto-fit,minmax(100px,1fr));padding:8px;gap:4px}#looks button{width:auto;font-size:13px}#sets{top:104px;inset-inline:auto;inset-inline-end:10px;min-width:280px}#sets #langBtns{background:none}#langBtns button{height:36px;width:44px}
+#buy{inset-inline:10px;bottom:10px;gap:8px;padding:6px;justify-content:space-between}#buy small{display:none}#buy b{font-size:16.5px}.go{height:44px;padding:0 18px;font-size:15px}.ml{padding:0 10px}#prompt{left:50%;transform:translateX(-50%);bottom:76px;max-width:calc(100% - 250px)}#prompt2{left:50%;transform:translateX(-50%);bottom:130px}#prompt kbd,#prompt2 kbd{display:none}#prompt,#prompt2{padding:9px 18px}#joy{bottom:82px;left:14px;width:104px;height:104px}#panel{top:auto;bottom:76px;left:10px;right:10px;width:auto;max-height:54vh}[dir=rtl] #panel{right:10px;left:10px}#toast{top:98px}#hint{display:none}body.dock #prompt{bottom:214px}}
+@media (max-height:500px) and (min-width:560px){.views{top:52px}#panel{top:62px;bottom:10px}#mini{display:none}#joy{bottom:14px;width:100px;height:100px}#buy{bottom:10px}#prompt{bottom:72px}body:has(#panel.open) :is(.views,#buy){display:none!important}#looks button{width:128px}#sets{top:58px}#looks{top:58px}}
 </style>
 </head>
 <body>
@@ -161,39 +193,44 @@ body.dock #prompt,body.dock #placeBar{bottom:214px}body.dock #joy{bottom:222px}#
 
 <div class="bar">
   <div class="brand glass">
-    <div>
-      <div class="eyebrow">Al Habtoor Tower</div>
-      <h1>哈布图尔塔软装漫游</h1>
-    </div>
+    <a class="mono" id="homeLink" href="shop/" aria-label="返回网站" title="返回网站" data-noi18n><b>AS</b></a>
     <div class="seg" id="unitTabs" role="group" aria-label="户型">
       <button data-unit="u18" aria-pressed="true">18 户型</button>
       <button data-unit="u23" aria-pressed="false">23 户型</button>
     </div>
-    <div class="seg" id="schemeBtns" role="group" aria-label="整套方案">
+    <button class="lookb" id="lookBtn" aria-expanded="false" aria-haspopup="true"><img id="lookImg" alt="" width="46" height="32"><span><small>风格</small><b id="lookName">奶油 · 洞石</b></span><svg viewBox="0 0 12 8" width="11" height="8" aria-hidden="true"><path d="M1 1.5l5 5 5-5" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></button>
+    <div class="seg" id="schemeBtns" role="group" aria-label="整套方案" hidden>
       <button data-scheme="0" aria-pressed="true">方案一</button>
       <button data-scheme="1" aria-pressed="false">方案二</button>
       <button data-scheme="2" aria-pressed="false">方案三</button>
     </div>
   </div>
-  <div class="tools glass">
+  <div class="glass views">
     <div class="seg" id="viewBtns" role="group" aria-label="视角">
       <button data-view="first" aria-pressed="true">走进去</button>
       <button data-view="live" aria-pressed="false">俯瞰</button>
       <button data-view="build" aria-pressed="false">摆位</button>
       <button data-view="follow" aria-pressed="false">跟随</button>
     </div>
-    <label class="btn xtra" id="dayBox" style="align-items:center;gap:6px;cursor:default" title="自然光线：左边夜晚，右边正午">光线<input type="range" id="dayRange" min="0" max="100" value="100" style="width:54px;accent-color:#d9b98a" aria-label="自然光线，从夜晚到正午"></label>
-    <button class="btn xtra" id="btnMap" aria-pressed="true">户型图</button>
-    <button class="btn xtra" id="btnQ" title="画质：自动会在掉帧时让一步；高清锁定最高画质；流畅最省电">画质 自动</button>
+  </div>
+  <div class="tools glass">
     <button class="btn" id="btnTour" title="自动运镜走一遍，从白天到日落再到夜景">▶ 电影漫游</button>
-    <button class="btn solid" id="btnList">选配清单</button>
-    <div class="seg" id="langBtns" role="group" aria-label="Language" data-noi18n><button data-lang="en" aria-pressed="true">EN</button><button data-lang="ar" aria-pressed="false" lang="ar">عربي</button></div>
-    <button class="btn" id="btnMore" aria-expanded="false">更多</button>
-    <button class="btn" id="btnHelp" aria-label="Help" data-noi18n style="padding-inline:8px">?</button>
+    <div class="seg" id="langBtns" role="group" aria-label="Language" data-noi18n><button data-lang="en" aria-pressed="true">EN</button><button data-lang="ar" aria-pressed="false" lang="ar">ع</button><button data-lang="zh" aria-pressed="false" lang="zh">中</button></div>
+    <button class="btn ic" id="btnSet" aria-expanded="false" aria-label="设置" title="设置"><svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M3 6h7M15 6h2M3 14h2M10 14h7"/><circle cx="12.5" cy="6" r="2.2"/><circle cx="7.5" cy="14" r="2.2"/></g></svg></button>
   </div>
 </div>
+<div id="looks" class="glass" hidden></div>
+<div id="sets" class="glass" hidden>
+  <label class="row" id="dayBox" title="自然光线：左边夜晚，右边正午"><span>光线</span><input type="range" id="dayRange" min="0" max="100" value="100" aria-label="自然光线，从夜晚到正午"></label>
+  <div class="row"><span>小地图</span><button class="btn" id="btnMap" aria-pressed="true">户型图</button></div>
+  <div class="row"><span>画质</span><button class="btn" id="btnQ" title="画质：自动会在掉帧时让一步；高清锁定最高画质；流畅最省电">画质 自动</button></div>
+  <div class="row" id="langRow" hidden><span>语言</span></div>
+  <div class="row"><span>操作说明</span><button class="btn" id="btnHelp" aria-label="Help" data-noi18n>?</button></div>
+</div>
+<div id="buy" class="glass"><button id="btnList" class="ml">选配清单</button><div><b data-noi18n id="buyP">AED 44,500</b><small>整套家具，含运费</small></div><a class="go" id="buyGo" href="shop/">下单这一套</a></div>
 
-<div id="loading" data-noi18n><b>AL HABTOOR TOWER</b><i></i><span>Loading the apartment… · <span lang="ar" dir="rtl">جارٍ تحميل الشقة…</span></span></div>
+<div id="loading" data-noi18n><div><b>AS</b><i><u id="prog"></u></i><span id="loadT">Opening the apartment</span></div></div>
+<script>(function(){var L=document.getElementById("loading"),z=/23/.test(location.hash),l=(location.search.match(/[?&]lang=(ar|zh)/)||[])[1];try{l=l||localStorage.getItem("hbt-lang")}catch(e){}L.style.backgroundImage="linear-gradient(rgba(247,243,237,.12),rgba(247,243,237,.72)),url(ref/"+(z?"23s1":"18s1")+"-sofa.jpg)";document.getElementById("loadT").textContent={ar:"جارٍ فتح الشقة",zh:"正在打开房间"}[l]||"Opening the apartment";var got=0,want=(z?12.4:9.2)*1e6,p=document.getElementById("prog"),v=0;try{new PerformanceObserver(function(o){o.getEntries().forEach(function(e){got+=e.encodedBodySize||0})}).observe({type:"resource",buffered:true})}catch(e){}var t=setInterval(function(){if(!L.isConnected||L.classList.contains("done")){p.style.width="100%";return clearInterval(t)}var g=Math.min(.94,Math.max(got/want,v+.004*(1-v)));v+=(g-v)*.2;p.style.width=(v*100).toFixed(1)+"%"},90)})()</script>
 <div id="mini" class="glass"><button id="miniX" aria-label="关闭">×</button><canvas id="miniC"></canvas><span id="miniL"></span></div>
 
 <aside id="panel" class="glass" aria-live="polite">
@@ -231,5 +268,6 @@ body.dock #prompt,body.dock #placeBar{bottom:214px}body.dock #joy{bottom:222px}#
 <script src="i18n.js"></script>
 <script src="bake.js"></script>
 <script src="engine.js"></script>
+<script src="shop.js"></script>
 </body>
 </html>

@@ -2,6 +2,8 @@
 (function () {
   'use strict';
   var D = [
+    // ---- 新界面、和网站互通
+    ['下单这一套', 'Order this set', 'اطلب هذا الطقم'], ['整套家具，含运费', 'Complete set, shipping included', 'الطقم كاملاً مع الشحن'], ['奶油 · 洞石', 'Cream & Travertine', 'كريمي وترافرتين'], ['灰褐 · 马鞍棕', 'Greige & Cognac', 'رمادي دافئ وكونياك'], ['柔和弧线', 'Soft Curve', 'منحنيات ناعمة'], ['白大理石 · 马鞍皮', 'Marble & Saddle', 'رخام وجلد سرج'], ['炭灰 · 橡木', 'Charcoal & Oak', 'فحمي وبلوط'], ['风格', 'Look', 'النمط'], ['我的搭配', 'My set', 'طقمي'], ['小地图', 'Mini map', 'خريطة صغيرة'], ['画质', 'Picture quality', 'جودة الصورة'], ['语言', 'Language', 'اللغة'], ['操作说明', 'How to move', 'طريقة الاستخدام'], ['已换成您在网站选的搭配', 'Showing the set you chose on the website', 'يُعرض الطقم الذي اخترته في الموقع'], ['返回网站', 'Back to the website', 'العودة إلى الموقع'], ['设置', 'Settings', 'الإعدادات'],
     // ---- 生活互动（第六轮）
     ['做饭', 'Cook', 'اطبخ'], ['灶台', 'Hob', 'الموقد'], ['打开冰箱', 'Open the fridge', 'افتح الثلاجة'], ['关上冰箱', 'Close the fridge', 'أغلق الثلاجة'], ['关火', 'Turn off the hob', 'أطفئ الموقد'], ['单椅', 'Armchair', 'كرسي مفرد'], ['换台', 'Change channel', 'غيّر القناة'], ['洗手', 'Wash hands', 'اغسل يديك'], ['洗水果、洗盘子', 'Wash fruit and plates', 'اغسل الفاكهة والأطباق'], ['转动书架', 'Turn the bookshelf', 'أدر المكتبة'], ['关掉电视', 'Turn off the TV', 'أطفئ التلفاز'], ['淋浴', 'Shower', 'استحمّ'],
     // ---- 页面与工具条
@@ -175,11 +177,12 @@
     ['左侧胡桃开放格，右侧米色柜门', 'Open walnut shelves on the left, beige doors on the right', 'رفوف مفتوحة من الجوز يسارًا وأبواب بيج يمينًا'], ['胡桃开放格配米色柜门', 'Open walnut shelves with beige doors', 'رفوف مفتوحة من الجوز مع أبواب بيج']
   ];
   var HINT = {
+    zh: '<b>点家具</b>换款式、面料、颜色　<b>点地面</b>走过去　<b>拖动</b>转视角',
     en: '<b>Tap any piece of furniture</b> to change its style, fabric and colour · <b>Tap the floor</b> to walk there · <b>Drag</b> to look around',
     ar: '<b>اضغط على أي قطعة أثاث</b> لتغيير التصميم والقماش واللون · <b>اضغط على الأرض</b> للمشي إليها · <b>اسحب</b> لتدوير المنظر'
   };
   var MAP = { en: {}, ar: {} }; D.forEach(function (r) { MAP.en[r[0]] = r[1]; MAP.ar[r[0]] = r[2]; });
-  var lang = 'en'; try { var sv = localStorage.getItem('hbt-lang'); if (sv === 'ar' || sv === 'en') lang = sv; } catch (e) { }
+  var lang = 'en'; try { var sv = localStorage.getItem('hbt-lang'); if (sv === 'ar' || sv === 'en' || sv === 'zh') lang = sv; } catch (e) { } { var ql = (location.search.match(/[?&]lang=(en|ar|zh)/) || [])[1]; if (ql) lang = ql; }
   var HAN = /[一-鿿]/, N = { '一': 1, '二': 2, '三': 3 }, ar = function () { return lang === 'ar'; };
   var U = function (n) { return ar() ? 'الوحدة ' + n : 'Unit ' + n; }, SC = function (c) { return (ar() ? 'التصميم ' : 'Scheme ') + N[c]; };
   var RULES = [
@@ -212,7 +215,7 @@
   }
   // 阿拉伯文是从右往左排的，尺寸这类“数字 × 数字”要单独按从左往右隔离，否则顺序会被倒过来
   function iso(s) { return ar() ? s.replace(/Ø?\d[\d.]*(?: × Ø?\d[\d.]*)+(?: mm)?|Ø?\d[\d.]* mm/g, function (x) { return '\u2066' + x + '\u2069'; }) : s; }
-  function t(s) { if (typeof s !== 'string' || !HAN.test(s)) return s; var m = s.match(/^(\s*)([\s\S]*?)(\s*)$/); return m[1].replace(/　/g, ' ') + iso(core(m[2])) + m[3].replace(/　/g, ' '); }
+  function t(s) { if (typeof s !== 'string' || lang === 'zh' || !HAN.test(s)) return s; var m = s.match(/^(\s*)([\s\S]*?)(\s*)$/); return m[1].replace(/　/g, ' ') + iso(core(m[2])) + m[3].replace(/　/g, ' '); }
 
   // ---- 页面上的文字：记住中文原文，按当前语言写回
   var ATTR = ['title', 'aria-label', 'alt', 'placeholder'];
@@ -233,8 +236,8 @@
     while ((n = w.nextNode())) { if (n.nodeType === 3) doText(n); else ATTR.forEach(function (a) { doAttr(n, a); }); }
   }
   function setLang(l) {
-    lang = l === 'ar' ? 'ar' : 'en'; try { localStorage.setItem('hbt-lang', lang); } catch (e) { }
-    document.documentElement.lang = lang; if (document.body) document.body.dir = ar() ? 'rtl' : 'ltr';
+    lang = l === 'ar' || l === 'zh' ? l : 'en'; try { localStorage.setItem('hbt-lang', lang); } catch (e) { }
+    document.documentElement.lang = lang === 'zh' ? 'zh-CN' : lang; if (document.body) document.body.dir = ar() ? 'rtl' : 'ltr';
     var h = document.getElementById('hint'); if (h) h.innerHTML = HINT[lang];
     [].forEach.call(document.querySelectorAll('#langBtns button'), function (b) { b.setAttribute('aria-pressed', b.getAttribute('data-lang') === lang ? 'true' : 'false'); });
     walk(document.documentElement); try { window.dispatchEvent(new Event('hbt-lang')); } catch (e) { }
