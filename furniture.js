@@ -157,7 +157,7 @@
   function gain(k, m) { if (!m.userData.gn) { m.userData.gn = 1; m.color.multiplyScalar(k); } return m; } // 织纹贴图本身会吃掉一截亮度，补回来，色卡上是什么色、画面里就是什么色
   // 每种材料配哪张细节图。b＝凹凸毫米，g＝光泽差异，c＝缝隙明暗，m＝把原来贴图的明暗拉开多少
   function dtOf(k, o) {
-    if (/^bo[0-9]/.test(k)) return { k: 'fib', s: 14, b: 1.1, c: 0.30, m: 1.35, m0: 0.70 };
+    if (/^bo[0-9]/.test(k)) return { k: 'fib', s: 21, b: 0.6, c: 0.13, m: 0.55, m0: 0.562 };
     if (/^rg[0-9]/.test(k)) return { k: 'fib', s: 11, b: 1.3, c: 0.42, m: 0.25, m0: 0.55 };
     if (/^(twP|tw|sp|hd|knit)/.test(k)) return { k: 'fib', s: 16, b: 0.8, c: 0.30, m: k === 'twPlaid' ? 0 : 1.1, m0: 0.6 };
     if (/^(fa|sb)[0-9]/.test(k)) return { k: 'fib', s: 20, b: 0.55, c: 0.24, m: 0.7, m0: 0.6 };
@@ -174,7 +174,7 @@
   }
   function std(key, o) { if (matC[key]) return matC[key]; var hex = typeof o.color === 'number' ? o.color : null; ['color', 'emissive'].forEach(function (k) { if (typeof o[k] === 'number') o[k] = lin(o[k]); }); var m = (matC[key] = new T.MeshStandardMaterial(o)); m.userData.mk = key; if (hex !== null) m.userData.hex = hex; var dt = dtOf(key, o); if (dt) m.userData.dt = dt; return m; }
   var M = {
-    boucle: function (c) { return gain(1.20, cloth(std('bo' + c, { color: c, roughness: 1, map: imgTex('tex/fab-boucle.webp', 3.85), normalMap: imgTex('tex/fab-boucle-n.jpg', 3.85, 1), normalScale: new T.Vector2(1.0, 1.0) }), 0.28)); },
+    boucle: function (c) { return gain(1.12, cloth(std('bo' + c, { color: c, roughness: 1, map: imgTex('tex/fab-boucle.webp?v=2', 3.85), normalMap: imgTex('tex/fab-boucle-n.jpg?v=2', 3.85, 1), normalScale: new T.Vector2(0.85, 0.85) }), 0.55)); },
     velvet: function (c) { return gain(1.17, cloth(std('vel' + c, { color: c, roughness: 0.78, map: imgTex('tex/fab-velvet.webp', 2.1), normalMap: imgTex('tex/fab-velvet-n.jpg', 2.1, 1), normalScale: new T.Vector2(0.8, 0.8) }), 1.0)); },
     fabric: function (c) { return gain(1.18, cloth(std('fa' + c, { color: c, roughness: 0.95, map: imgTex('tex/fab-linen.webp', 5), normalMap: imgTex('tex/fab-linen-n.jpg', 5, 1), normalScale: new T.Vector2(1.0, 1.0) }), 0.3)); },
     tweed: function (c) { return gain(1.31, cloth(std('tw' + c, { color: c, roughness: 1, map: imgTex('tex/fab-wool.webp', 5), normalMap: imgTex('tex/fab-wool-n.jpg', 5, 1), normalScale: new T.Vector2(1.0, 1.0) }), 0.32)); },
@@ -1646,10 +1646,10 @@
   }
   var S = function (a, b, c) { return '约 ' + a + ' × ' + b + ' × ' + c + ' mm'; };
   var C = {
-    'sofa-arc-18': { name: '圆肩直排沙发', cat: '沙发', w: 3.35, d: 1.02, size: S(3350, 1020, 700), desc: '18 户型方案三。直排，圆肩扶手和靠背连成一圈，通长圆胖坐垫，米灰粗纺面料。', ref: '18s3-sofa', build: preSofa('sofa-arc-18', [[-1, 0.2, 0.45], [0, 0.2, 0.45], [1, 0.2, 0.45]], function () { return sofaArc(); }) },
-    'sofa-lobe-18': { name: '双瓣圆扶手沙发', cat: '沙发', w: 3.3, d: 1.2, size: S(3300, 1200, 730), desc: '18 户型方案一。双瓣座面，两端大圆扶手，奶白圈绒，配灰绿靠包。', ref: '18s1-sofa', build: preSofa('sofa-lobe-18', [[-0.8, 0.22, 0.45], [0.8, 0.22, 0.45]], function () { var g = sofaLobe(3.3, 0xe9e1d2, 0x8fa08a); g.scale.z = 1.16; return exact(g, 1, 0.73 / 0.725, 1.2 / 1.131); }) },
-    'sofa-lobe-23': { name: '双瓣圈绒沙发', cat: '沙发', w: 3.0, d: 1.02, size: S(3000, 1020, 700), desc: '23 户型方案二。双瓣圆弧，奶白圈绒。', ref: '23s2-sofa', build: preSofa('sofa-lobe-23', [[-0.75, 0.2, 0.45], [0.75, 0.2, 0.45]], function () { return exact(sofaLobe(3.0, 0xd6d3cd), 1, 0.70 / 0.725, 1.02 / 0.977); }) }, // 长度按尺寸文档改到 3000（报价单原 3350）：门框到凸墙垛前沿只有约 3470
-    'sofa-tuft-23': { name: '拉扣模块沙发（带贵妃位）', cat: '沙发', w: 3.0, d: 1.4, col: [[0, 0, 3.0, 1.02], [-1.125, 0.7, 0.75, 0.4]], size: S(3000, 1400, 730), desc: '23 户型方案一。方块拉扣软包，一端带贵妃位，燕麦色。', ref: '23s1-sofa', build: preSofa('sofa-tuft-23', [[-1, 0.12, 0.45], [0, 0.12, 0.45], [1, 0.12, 0.45]], function () { return exact(sofaTuft(), 3.0 / 3.21, 0.73 / 0.758, 1.4 / 1.405); }) }, // 长度按尺寸文档改到 3000（报价单原 3200）
+    'sofa-arc-18': { name: '圆肩直排沙发', cat: '沙发', w: 3.35, d: 1.02, size: S(3350, 1020, 700), desc: '18 户型方案三。直排，圆肩扶手和靠背连成一圈，通长圆胖坐垫，米灰粗纺面料。', ref: '18s3-sofa', build: preSofa('sofa-arc-18', [[-1, 0.2, 0.435], [0, 0.2, 0.435], [1, 0.2, 0.435]], function () { return sofaArc(); }) },
+    'sofa-lobe-18': { name: '双瓣圆扶手沙发', cat: '沙发', w: 3.3, d: 1.2, size: S(3300, 1200, 730), desc: '18 户型方案一。双瓣座面，两端大圆扶手，奶白圈绒，配灰绿靠包。', ref: '18s1-sofa', build: preSofa('sofa-lobe-18', [[-0.8, 0.22, 0.43], [0.8, 0.22, 0.43]], function () { var g = sofaLobe(3.3, 0xe9e1d2, 0x8fa08a); g.scale.z = 1.16; return exact(g, 1, 0.73 / 0.725, 1.2 / 1.131); }) },
+    'sofa-lobe-23': { name: '双瓣圈绒沙发', cat: '沙发', w: 3.0, d: 1.02, size: S(3000, 1020, 700), desc: '23 户型方案二。双瓣圆弧，奶白圈绒。', ref: '23s2-sofa', build: preSofa('sofa-lobe-23', [[-0.75, 0.2, 0.435], [0.75, 0.2, 0.435]], function () { return exact(sofaLobe(3.0, 0xd6d3cd), 1, 0.70 / 0.725, 1.02 / 0.977); }) }, // 长度按尺寸文档改到 3000（报价单原 3350）：门框到凸墙垛前沿只有约 3470
+    'sofa-tuft-23': { name: '拉扣模块沙发（带贵妃位）', cat: '沙发', w: 3.0, d: 1.4, col: [[0, 0, 3.0, 1.02], [-1.125, 0.7, 0.75, 0.4]], size: S(3000, 1400, 730), desc: '23 户型方案一。方块拉扣软包，一端带贵妃位，燕麦色。', ref: '23s1-sofa', build: preSofa('sofa-tuft-23', [[-1, 0.12, 0.405], [0, 0.12, 0.405], [1, 0.12, 0.4]], function () { return exact(sofaTuft(), 3.0 / 3.21, 0.73 / 0.758, 1.4 / 1.405); }) }, // 长度按尺寸文档改到 3000（报价单原 3200）
     'sofa-track-18': { name: '直排三人位沙发', cat: '沙发', w: 3.3, d: 1.02, size: S(3300, 1020, 700), desc: '18 户型方案二。方扶手直排，米灰肌理面料，四只松软靠包。', ref: '18s2-sofa', build: preSofa('sofa-track-18', [[-1, 0.18, 0.46], [0, 0.18, 0.46], [1, 0.18, 0.46]], sofaTrack) },
     'ct-round-trav': { name: '洞石圆茶几', cat: '茶几', w: 0.9, d: 0.9, size: 'Ø900 × 380 mm', desc: '18 户型方案一。洞石圆台面，三只竖纹圆柱木脚。', ref: '18s1-sofa', build: ctRoundTrav },
     'ct-nest': { name: '大小石几一组', cat: '茶几', w: 1.25, d: 0.95, size: '大 900 × 720 mm，小 620 × 500 mm', desc: '18 户型方案三。米白石纹矮几，配一只高一截的黑色石纹小几。', ref: '18s3-sofa', build: ctNest },

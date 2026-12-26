@@ -19,7 +19,7 @@
   function link() { var u = UNIT[D.unit.key], no = u.no.indexOf(q.no) >= 0 ? q.no : u.no[0]; return C.url + '#unit-' + no + '-' + (u.no.indexOf(q.no) >= 0 && +q.floor || u.floor) + '-' + (u.first + scheme()) + '-' + code(); }
   // 从网站带着搭配进来：逐件换上
   async function apply(s) {
-    var m = /^([\da-z]{10})-([\da-z]{3})([\da-z]{3})([\da-z])$/.exec(s || ''); if (!m) return false; var P = ['sofa', 'coffee', 'tvc', '', 'dining', 'bed', 'desk', 'entry', '', 'chair'], F = FIN(), want = {}; P.forEach(function (k, i) { if (k) want[k] = parseInt(m[1][i], 36); });
+    var m = /^([\da-z]{10})-([\da-z]{3})([\da-z]{3})([\da-z])[dn]?$/.exec(s || ''); if (!m) return false; var P = ['sofa', 'coffee', 'tvc', '', 'dining', 'bed', 'desk', 'entry', '', 'chair'], F = FIN(), want = {}; P.forEach(function (k, i) { if (k) want[k] = parseInt(m[1][i], 36); });
     var U = D.unit, ty = {}; Object.keys(LIST).forEach(function (k) { if (!U.slots[k]) return; var t = LIST[k][want[k] - 1]; if (!t) return; ty[k] = U.slots[k].options.find(function (o) { return (SAME[o] || o) === t; }) || t; });
     if (HBT_SOFT.ok && HBT_SOFT.forTypes) { await HBT_SOFT.forTypes(Object.keys(ty).map(function (k) { return ty[k]; })); await Promise.all(Object.keys(ty).filter(function (k) { return /^sw-(sofa|bed)/.test(ty[k]); }).map(function (k) { return HBT_SOFT.need(ty[k]); })); } if (D.unit !== U) return false;
     Object.keys(ty).forEach(function (k) { var it = slot(k), t = ty[k]; if (!it) return; if (U.slots[k].options.indexOf(t) >= 0) { D.swapSlot(k, t); return; } if (it.def.type !== t) D.restyle(it, t); });
