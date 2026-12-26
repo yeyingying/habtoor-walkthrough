@@ -14,7 +14,7 @@
     }); return h;
   }
   window.ASM = (t, b) => { decode(b).then(h => { packs[t] = h; (wait[t] || []).forEach(f => f[0](h)); delete wait[t]; }, e => { (wait[t] || []).forEach(f => f[1](e)); delete wait[t]; }); };
-  const need = t => packs[t] ? Promise.resolve(packs[t]) : new Promise((ok, no) => { if (wait[t]) return wait[t].push([ok, no]); wait[t] = [[ok, no]]; const s = document.createElement('script'); s.src = 'm/' + t + '.js'; s.onerror = () => { delete wait[t]; no(new Error(t)); }; document.head.append(s); });
+  const need = t => packs[t] ? Promise.resolve(packs[t]) : new Promise((ok, no) => { if (wait[t]) return wait[t].push([ok, no]); wait[t] = [[ok, no]]; const s = document.createElement('script'); s.src = 'm/' + t + '.js' + (window.VER ? '?v=' + VER : ''); s.onerror = () => { delete wait[t]; no(new Error(t)); }; document.head.append(s); });
 
   window.View3D = function (el, cb) {
     const R = new T.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' }), scene = new T.Scene(), cam = new T.PerspectiveCamera(32, 1, .1, 120), root = new T.Group(), shell = new T.Group(), furn = new T.Group();
