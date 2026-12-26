@@ -154,6 +154,7 @@
   // ---------- 状态 ----------
   const unitG = new T.Group(); scene.add(unitG);
   let unit = null, ceilG = null, labelG = null, colliders = [], circles = [], occluders = [], items = [], fixtures = [], sliders = [];
+  const PIT = () => innerHeight > innerWidth * 1.3 ? 0.17 : 0.04; // 竖屏手机：开场视线低一点，少看天花板
   let view = 'first', livePitch = 0.68, liveDist = 12, camYaw = 0, camPitch = 0.2, camDist = 2.5, camD = 2.5, topH = 17, savedYaw = 0, buildPitch = 0.98;
   let tall = [], path = null, pending = null, dragIt = null; const focus = [0, 0], camF = [0, 0]; let ceilMeshes = [], ceilDeco = null, gridG = null, noAO = [], autoDoors = [], shafts = [];
   const orbit = () => view === 'live' || view === 'build';
@@ -387,12 +388,12 @@
     }
     for (let i = 0; i < items.length; i++) { const it = items[i]; if (it.cat.wall) it.g.visible = !(on && (all || Math.sin(it.g.rotation.y) * cdx + Math.cos(it.g.rotation.y) * cdz < 0.42 || ((it.g.position.x - f[0]) * cdx + (it.g.position.z - f[1]) * cdz) > -0.1)); }
   }
-  function setCeil() { const real = !orbit(); worldG.visible = real; shafts.forEach(m => { m.visible = real; }); scene.background = real ? bgSky : bgStudio; if (tableG) tableG.visible = !real; ceilMeshes.forEach(m => { m.material = real ? WM.ceil : WM.ghost; }); if (ceilDeco) ceilDeco.visible = real; if (gridG) gridG.visible = view === 'build'; if (labelG) labelG.visible = view === 'build'; }
+  function setCeil() { const real = !orbit(); worldG.visible = real; shafts.forEach(m => { m.visible = real; }); scene.background = real ? bgSky : bgStudio; if (tableG) tableG.visible = !real; ceilMeshes.forEach(m => { m.material = real ? WM.ceil : WM.ghost; }); if (ceilDeco) ceilDeco.visible = real; if (ceilG) ceilG.traverse(o => { if (o.userData.bulk) o.visible = real; }); if (gridG) gridG.visible = view === 'build'; if (labelG) labelG.visible = view === 'build'; }
   function label(text) {
-    const c = document.createElement('canvas'); c.width = 256; c.height = 96; const g = c.getContext('2d');
-    g.font = '500 44px "Noto Serif SC","Songti SC",serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
-    g.fillStyle = 'rgba(28,23,19,.78)'; const w = g.measureText(text).width + 44; g.beginPath(); g.rect(128 - w / 2, 14, w, 68); g.fill(); g.fillStyle = '#f4ede2'; g.fillText(text, 128, 50);
-    const s = new T.Sprite(new T.SpriteMaterial({ map: (t => { t.encoding = T.sRGBEncoding; return t; })(new T.CanvasTexture(c)), depthTest: false, fog: false })); s.scale.set(1.5, 0.56, 1); s.renderOrder = 10; return s;
+    const c = document.createElement('canvas'); c.width = 512; c.height = 192; const g = c.getContext('2d'); g.scale(2, 2);
+    g.font = '500 40px "Inter Tight","PingFang SC","Noto Sans SC","Noto Sans Arabic",sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillStyle = '#fff6ea'; const w = Math.min(248, g.measureText(text).width + 48), x = 128 - w / 2; g.beginPath(); g.moveTo(x + 32, 16); g.arcTo(x + w, 16, x + w, 80, 32); g.arcTo(x + w, 80, x, 80, 32); g.arcTo(x, 80, x, 16, 32); g.arcTo(x, 16, x + w, 16, 32); g.fill(); g.fillStyle = '#1a1816'; g.fillText(text, 128, 50, 226);
+    const s = new T.Sprite(new T.SpriteMaterial({ map: (t => { t.encoding = T.sRGBEncoding; return t; })(new T.CanvasTexture(c)), depthTest: false, fog: false, toneMapped: false })); { const k = innerHeight > innerWidth * 1.3 ? 1.75 : 1.15; s.scale.set(1.5 * k, 0.56 * k, 1); }; s.renderOrder = 10; return s;
   }
   function disposeTree(o) { o.traverse(m => { if (m.geometry && !(m.geometry.userData && m.geometry.userData.shared)) m.geometry.dispose(); }); }
 
@@ -466,7 +467,7 @@
     shKick(90); perf.skip = 120; perf.n = perf.t = 0; waters.forEach(w => w.stop()); waters.length = 0; fridgeDoors = []; tvIt = null; UP.fx = null; UP.w = 0; if (player) { player.useFx = null; player.back = null; }
     if (placing) endPlace(false);
     while (unitG.children.length) { const c = unitG.children[0]; unitG.remove(c); disposeTree(c); }
-    unit = U[key]; tall = []; path = null; pending = null; dragIt = null; focus[0] = (unit.focus || unit.center)[0]; focus[1] = (unit.focus || unit.center)[1]; topH = Math.min(44, unit.span * 1.3 * Math.max(1, 0.95 / (window.innerWidth / Math.max(1, window.innerHeight)))); liveDist = (unit.camDist || 12) * Math.max(1, 1.25 / (window.innerWidth / Math.max(1, window.innerHeight))); // 竖屏手机视野窄，俯瞰要拉远才能看全整套房
+    unit = U[key]; tall = []; path = null; pending = null; dragIt = null; focus[0] = (unit.focus || unit.center)[0]; focus[1] = (unit.focus || unit.center)[1]; topH = Math.min(44, unit.span * 1.4 * Math.max(1, 0.95 / (window.innerWidth / Math.max(1, window.innerHeight)))); liveDist = (unit.camDist || 12) * Math.max(1, 1.25 / (window.innerWidth / Math.max(1, window.innerHeight))); // 竖屏手机视野窄，俯瞰要拉远才能看全整套房
     ceilMeshes = []; noAO = []; shafts = []; hideMenu(); colliders = []; circles = []; occluders = []; items = []; fixtures = []; sliders = []; selected = null; near = null;
     const H = unit.ceil;
     gridG = new T.Group(); unitG.add(gridG);
@@ -587,8 +588,8 @@
           const pm = new T.Mesh(new T.PlaneGeometry(half * 2, 1.55), new T.MeshBasicMaterial({ map: scT, transparent: true, blending: T.AdditiveBlending, opacity: 0.34 * Math.pow(1 - dist / 0.9, 0.7), depthWrite: false })); pm.position.set(cx + dx / dist * 0.006, top - 0.775, cz + dz / dist * 0.006); pm.rotation.y = Math.atan2(dx, dz); pm.raycast = () => { }; ceilDeco.add(pm); noAO.push(pm); }); });
       const gc = document.createElement('canvas'); gc.width = 256; gc.height = 64; const g2 = gc.getContext('2d'); g2.fillStyle = '#e9e6e0'; g2.fillRect(0, 0, 256, 64); g2.fillStyle = '#3a3835'; g2.fillRect(4, 6, 248, 52); g2.fillStyle = '#d8d5cf'; for (let i = 0; i < 9; i++) g2.fillRect(4, 9 + i * 5.6, 248, 2.6); for (let i = 1; i < 6; i++) g2.fillRect(4 + i * 41.3 - 1, 6, 2.5, 52);
       const gt = new T.CanvasTexture(gc); gt.encoding = T.sRGBEncoding; const gm = new T.MeshBasicMaterial({ map: gt });
-      bulks.forEach(b => { const m = boxAt(b[0], b[1], b[2], b[3], H - 0.3, 0.3, WM.ceil); m.castShadow = false; ceilG.add(m); noAO.push(m);
-        const grille = (x, z, ry, len) => [-0.26, 0.26].forEach(k => { const gw = Math.min(1.0, len * 0.36), p = new T.Mesh(new T.PlaneGeometry(gw, 0.16), gm); p.position.set(x + (ry ? 0 : k * len), H - 0.15, z + (ry ? k * len : 0)); p.rotation.y = ry; ceilG.add(p); });
+      bulks.forEach(b => { const m = boxAt(b[0], b[1], b[2], b[3], H - 0.3, 0.3, WM.ceil); m.castShadow = false; m.userData.bulk = 1; ceilG.add(m); noAO.push(m);
+        const grille = (x, z, ry, len) => [-0.26, 0.26].forEach(k => { const gw = Math.min(1.0, len * 0.36), p = new T.Mesh(new T.PlaneGeometry(gw, 0.16), gm); p.position.set(x + (ry ? 0 : k * len), H - 0.15, z + (ry ? k * len : 0)); p.rotation.y = ry; p.userData.bulk = 1; ceilG.add(p); });
         if (/s/.test(b[4])) grille((b[0] + b[2]) / 2, b[3] + 0.004, 0, b[2] - b[0]); if (/w/.test(b[4])) grille(b[0] - 0.004, (b[1] + b[3]) / 2, -PI / 2, b[3] - b[1]); if (/e/.test(b[4])) grille(b[2] + 0.004, (b[1] + b[3]) / 2, PI / 2, b[3] - b[1]); });
     }
     addKitchen(unit.kitchen); (unit.wardrobes || []).forEach(addWardrobe);
@@ -606,7 +607,7 @@
     // 家具
     const saved = fresh ? null : store.get(key);
     (saved && saved.length ? saved : defaults(unit, 0)).forEach(def => addItem(def));
-    const sp = orbit() ? unit.spawn : unit.entry || unit.spawn; player.x = sp[0]; player.z = sp[1]; player.yaw = sp[2]; player.state = 'walk'; player.on = null; camYaw = orbit() ? unit.camYaw : sp[2]; camPitch = view === 'first' ? 0.04 : 0.2; camF[0] = player.x; camF[1] = player.z;
+    const sp = orbit() ? unit.spawn : unit.entry || unit.spawn; player.x = sp[0]; player.z = sp[1]; player.yaw = sp[2]; player.state = 'walk'; player.on = null; camYaw = orbit() ? unit.camYaw : sp[2]; camPitch = view === 'first' ? PIT() : 0.2; camF[0] = player.x; camF[1] = player.z;
     setCeil(); updateCut(0, true);
     document.querySelectorAll('#unitTabs button').forEach(b => b.setAttribute('aria-pressed', b.dataset.unit === key));
     syncScheme(); if (panelMode) openPanel(panelMode === 'item' ? 'picks' : panelMode);
@@ -1139,7 +1140,7 @@
     if (!avatar.ready) return; if (!ROBE.m) { ROBE.m = []; avatar.obj.traverse(o => { if (o.isMesh) [].concat(o.material).forEach(m => { if (!m || !m.map || !m.map.image || !/body/i.test(m.name || '') || ROBE.m.some(q => q.m === m)) return; const im = m.map.image, w = Math.min(1024, im.width), h = Math.round(w * im.height / im.width), c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); try { g.drawImage(im, 0, 0, w, h); const d = g.getImageData(0, 0, w, h), a = d.data; for (let i = 0; i < a.length; i += 4) { const R = a[i], G = a[i + 1], B = a[i + 2], L = (R + G + B) / 3, sat = (Math.max(R, G, B) - Math.min(R, G, B)) / (Math.max(R, G, B) + 1), k = Math.max(0, Math.min(1, (118 - L) / 26)) * Math.max(0, Math.min(1, (0.42 - sat) / 0.1)); if (k > 0) { const n = ((i * 2654435761) >>> 24) / 255 - 0.5, v = Math.min(246, 196 + L * 0.72 + n * 16); a[i] += (v - R) * k; a[i + 1] += (v * 0.985 - G) * k; a[i + 2] += (v * 0.955 - B) * k; } } g.putImageData(d, 0, 0); } catch (e) { return; } const t = m.map.clone(); t.image = c; t.needsUpdate = true; ROBE.m.push({ m, a: m.map, b: t }); }); }); } ROBE.m.forEach(q => { q.m.map = on ? q.b : q.a; });
   }
   // 镜头：开始用的时候切到旁边看得见人的角度（先挑不被墙和柜子挡住的一侧），结束后回到原来的视角
-  function rayClear(x, y, z, dx, dy, dz, far) { let best = far; const box = (x0, y0, z0, x1, y1, z1) => { let a = 0, b = best; const ax = (o, d, l, h) => { if (Math.abs(d) < 1e-6) { if (o < l || o > h) b = -1; return; } let p = (l - o) / d, q = (h - o) / d; if (p > q) { const s = p; p = q; q = s; } if (p > a) a = p; if (q < b) b = q; }; ax(x, dx, x0, x1); ax(y, dy, y0, y1); ax(z, dz, z0, z1); if (b >= a && a < best && a > 0.02) best = a; }; unit.solids.forEach(s => { const o = s[4] || {}, y0 = o.y0 || 0; box(s[0], y0, s[1], s[2], y0 + (o.h || unit.ceil), s[3]); }); items.forEach(it => { if (it._bb) box(it._bb.min.x, it._bb.min.y, it._bb.min.z, it._bb.max.x, it._bb.max.y, it._bb.max.z); }); return best; }
+  function rayClear(x, y, z, dx, dy, dz, far, bare) { let best = far; const box = (x0, y0, z0, x1, y1, z1) => { let a = 0, b = best; const ax = (o, d, l, h) => { if (Math.abs(d) < 1e-6) { if (o < l || o > h) b = -1; return; } let p = (l - o) / d, q = (h - o) / d; if (p > q) { const s = p; p = q; q = s; } if (p > a) a = p; if (q < b) b = q; }; ax(x, dx, x0, x1); ax(y, dy, y0, y1); ax(z, dz, z0, z1); if (b >= a && a < best && a > 0.02) best = a; }; unit.solids.forEach(s => { const o = s[4] || {}, y0 = o.y0 || 0; box(s[0], y0, s[1], s[2], y0 + (o.h || unit.ceil), s[3]); }); if (!bare) items.forEach(it => { if (it._bb) box(it._bb.min.x, it._bb.min.y, it._bb.min.z, it._bb.max.x, it._bb.max.y, it._bb.max.z); }); return best; }
   function useCam(fx) { fx.viewWas = null; if (orbit() || TR.on) return; fx.viewWas = [view, camDist]; const far = 1.9, pt = fx.camPitch === undefined ? 0.26 : fx.camPitch; let bs = -1, by = 0, bd = far; (fx.camYaws || [62, 78, 48, 95, 112, 35, 128]).forEach((a, i) => (fx.camSign ? [fx.camSign] : [1, -1]).forEach(k => { const yw = player.yaw + k * a * PI / 180, d = rayClear(player.x, 1.55, player.z, -Math.sin(yw) * Math.cos(pt), Math.sin(pt), -Math.cos(yw) * Math.cos(pt), far), D = Math.max(1.0, Math.min(1.75, d - 0.22)), cx = player.x - Math.sin(yw) * Math.cos(pt) * D, cz = player.z - Math.cos(yw) * Math.cos(pt) * D, blk = [-0.55, -0.36, -0.2, 0.2, 0.36, 0.55].reduce((q, o) => q + Math.max(0, 1 - rayClear(cx, 1.5 + Math.sin(pt) * D * 0.6, cz, Math.sin(yw + o), -0.12, Math.cos(yw + o), 0.95) / 0.95), 0), sc = Math.min(d, 1.6) - i * 0.07 - blk * 0.32; if (sc > bs) { bs = sc; by = yw; bd = d; } })); if (view !== 'follow') setView('follow'); camYaw = by; camPitch = pt; camDist = Math.max(1.0, Math.min(1.75, bd - 0.22)); camD = camDist * 0.8; fx.camLook = 1; }
   function useCamBack(fx) { if (!fx.viewWas || orbit()) return; const v = fx.viewWas; fx.viewWas = null; camDist = v[1]; if (v[0] === 'first') { setView('first'); camYaw = player.yaw; camPitch = 0.12; } else { camYaw = player.yaw; camPitch = 0.2; } }
   // 站到 at、面向 yaw，开始用；再按一下或走开就结束
@@ -1415,14 +1416,14 @@
     }
     v1.set(player.x, headY + 0.1, player.z); v2.set(-fx * cp, sp, -fz * cp).normalize();
     ray.set(v1, v2); ray.far = camDist; const hit = ray.intersectObjects(occluders, false)[0];
-    let hd = hit ? hit.distance : Infinity; const usC = player.state === 'use' && player.useFx && player.useFx.camLook; if (usC) { const q = rayClear(v1.x, v1.y, v1.z, v2.x, v2.y, v2.z, camDist + 0.3); hd = q > camDist + 0.25 ? Infinity : q; }
+    let hd = hit ? hit.distance : Infinity; const usC = player.state === 'use' && player.useFx && player.useFx.camLook; if (usC) { const q = rayClear(v1.x, v1.y, v1.z, v2.x, v2.y, v2.z, camDist + 0.3); hd = q > camDist + 0.25 ? Infinity : q; } else hd = Math.min(hd, (q => q > camDist + 0.25 ? Infinity : q)(rayClear(v1.x, v1.y, v1.z, v2.x, v2.y, v2.z, camDist + 0.3, true))); // 高柜也算遮挡，跟随镜头不会钻进柜子里
     for (let i = 0; i < items.length; i++) { const it = items[i]; if (usC || it === player.on || !it.g.parent) continue; const bk = it.g.position.x.toFixed(2) + ',' + it.g.position.z.toFixed(2) + ',' + it.g.rotation.y.toFixed(2); if (it._bk !== bk) { it._bk = bk; it._bb = (it._bb || new T.Box3()).setFromObject(it.g); it._bb.min.x -= 0.2; it._bb.min.z -= 0.2; it._bb.max.x += 0.2; it._bb.max.z += 0.2; }
       const bb = it._bb; if (bb.max.y < 0.3 || bb.containsPoint(v1)) continue; const p = ray.ray.intersectBox(bb, vBox); if (p) { const d = p.distanceTo(v1); if (d < camDist && d < hd) hd = d; } }
     const want = hd < Infinity ? Math.max(0.2, hd - 0.22) : camDist; camD += (want - camD) * Math.min(1, dt * (want < camD ? 30 : 6));
     camera.position.copy(v1).addScaledVector(v2, camD);
     // 越肩取景：镜头往右肩外偏一点，人物落在画面左下方，正前方留给房间；贴着侧墙时自动收回来
     const aim = usC && player.useFx.camAim; let sh = aim ? 0 : 0.32 * Math.min(1, camD / 1.6);
-    vS.set(-fz, 0, fx); ray.set(camera.position, vS); ray.far = sh + 0.16; const h2 = ray.intersectObjects(occluders, false)[0]; if (h2) sh = Math.max(0, h2.distance - 0.16);
+    vS.set(-fz, 0, fx); ray.set(camera.position, vS); ray.far = sh + 0.16; const h2 = ray.intersectObjects(occluders, false)[0]; if (h2) sh = Math.max(0, h2.distance - 0.16); sh = Math.min(sh, Math.max(0, rayClear(camera.position.x, camera.position.y, camera.position.z, vS.x, 0, vS.z, sh + 0.16, true) - 0.16));
     camera.position.addScaledVector(vS, sh); if (camera.position.y < 0.2) camera.position.y = 0.2;
     if (aim) camera.lookAt((v1.x + aim.x) / 2, (headY + aim.y) / 2 + 0.03, (v1.z + aim.z) / 2); // 用东西时对准人和手上的活儿
     else camera.lookAt(v1.x + fx * 0.9 + vS.x * sh * 0.75, headY - 0.02, v1.z + fz * 0.9 + vS.z * sh * 0.75);
@@ -1432,7 +1433,7 @@
   }
   function setView(v) {
     if (v === view) return; shKick(40); if (v !== 'first') wantAvatar(); const was = orbit(); view = v; const now = orbit();
-    if (now && !was) camYaw = unit.camYaw; else if (!now && was) { camYaw = player.yaw; camPitch = v === 'first' ? 0.04 : 0.2; }
+    if (now && !was) { camYaw = unit.camYaw; if (innerHeight > innerWidth * 1.3) { camYaw = unit.key === 'u23' ? -2.9 : -3.05; liveDist = unit.camDist * (unit.key === 'u23' ? 2.25 : 1.95); livePitch = 0.86; } } else if (!now && was) { camYaw = player.yaw; camPitch = v === 'first' ? PIT() : 0.2; }
     camera.fov = now ? 38 : baseFov(); camera.near = now ? 0.6 : 0.08; camera.far = now ? 260 : 17500; camera.updateProjectionMatrix(); setCeil(); updateCut(0, true); hideMenu(); if (LIB && v === 'build') openDock();
     document.querySelectorAll('#viewBtns button').forEach(b => b.setAttribute('aria-pressed', b.dataset.view === v));
   }
@@ -1639,7 +1640,7 @@
     const W = big ? 720 : 240, H = big ? 540 : 180; let rig = rigs[W];
     if (!rig) {
       const rt = new T.WebGLRenderTarget(W, H); rt.texture.encoding = T.sRGBEncoding;
-      const sc = new T.Scene(); sc.environment = env0; sc.background = lin(0xe7ddcd);
+      const sc = new T.Scene(); sc.environment = env0; sc.background = lin(0xf1e9dd).multiplyScalar(2.1);
       sc.add(new T.HemisphereLight(0xffffff, lin(0xb9a890), 0.32)); const dl = new T.DirectionalLight(0xfff0dc, 0.95); dl.position.set(2.5, 3.2, 3); sc.add(dl);
       const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const g = cv.getContext('2d');
       rig = rigs[W] = { rt, sc, cam: new T.PerspectiveCamera(32, W / H, 0.05, 50), buf: new Uint8Array(W * H * 4), cv, g, id: g.createImageData(W, H), bx: new T.Box3(), ce: new T.Vector3(), sz: new T.Vector3() };
@@ -1692,7 +1693,7 @@
     rows.forEach(r => { const li = el('div', 'card'); li.style.cssText = 'flex-direction:row;align-items:stretch;gap:0'; let src = ''; try { src = pic(r.k); } catch (err) { }
       li.innerHTML = (src ? `<img src="${src}" alt="${r.c.name}" style="width:104px;flex:0 0 104px;aspect-ratio:4/3;object-fit:cover">` : '') + `<div style="flex:1;min-width:0;padding:8px 10px;display:flex;flex-direction:column;justify-content:center;gap:3px"><div style="display:flex;justify-content:space-between;gap:10px"><b style="font-weight:500">${r.c.name}</b><span style="color:var(--accent);white-space:nowrap">× ${r.n}</span></div><small style="color:var(--mute)">${r.c.cat}　${r.c.size}</small>${r.note ? `<small style="color:var(--accent)">${r.note}</small>` : ''}</div>`; ul.appendChild(li); });
     body.appendChild(ul);
-    const acts = el('div', 'acts'), cp = el('button', 'btn solid', '复制清单'), ta = el('textarea'); ta.id = 'listText'; ta.readOnly = true; ta.value = listText(); ta.style.cssText = 'width:100%;min-height:120px;background:rgba(244,237,226,.06);color:var(--paper);border:1px solid var(--line);border-radius:8px;padding:8px;font:12px/1.5 var(--body);display:none';
+    const acts = el('div', 'acts'), cp = el('button', 'btn solid', '复制清单'), ta = el('textarea'); ta.id = 'listText'; ta.readOnly = true; ta.value = listText(); ta.style.cssText = 'width:100%;min-height:120px;background:rgba(26,24,22,.05);color:var(--paper);border:1px solid var(--line);border-radius:8px;padding:8px;font:12px/1.5 var(--body);display:none';
     cp.addEventListener('click', () => { const done = () => toast('清单已复制，可以粘贴给客户或供应商'), fb = () => { ta.style.display = 'block'; ta.focus(); ta.select(); toast('没能自动复制，请手动复制下面的文字'); }; try { navigator.clipboard.writeText(ta.value).then(done, fb); } catch (e) { fb(); } });
     acts.appendChild(cp); body.appendChild(acts); body.appendChild(ta);
   }
@@ -2036,7 +2037,7 @@ void main() {
   function sunDirFor(v) { const sx = unit.sun[0], sz = unit.sun[2], hl = Math.hypot(sx, sz) || 1; let x = sx / hl, z = sz / hl; if (BK.ok) { const w = Math.max(0, Math.min(1, (0.62 - v) / 0.34)), az = Math.atan2(x, z), a = az * (1 - 0.72 * w); x = Math.sin(a); z = Math.cos(a); return new T.Vector3(x, 0.015 + 0.40 * v + 0.135 * v * v, z).normalize(); } return new T.Vector3(x, 0.05 + 0.5 * v, z).normalize(); } // 傍晚太阳往窗口正前方落，坐在沙发上看得到海上日落
   // // 太阳压低到 29° 左右：之前 40° 的日光被阳台顶板挡在窗外，一点都照不进屋
   function lampSet(it, on) { const ls = it.parts && it.parts.lights; if (!ls || !ls.length) return; it.lit = on; ls.forEach(l => { l.light.intensity = on ? l.power : 0; l.glow.emissiveIntensity = on ? 1.6 : 0.15; }); }
-  const BKWB = new T.Color(1, 0.972, 1.0);
+  const BKWB = coarse ? new T.Color(0.93, 1.03, 1.1) : new T.Color(1, 0.972, 1.0); // 手机没有后期调色那一步，白平衡直接在光色里补
   function setDaylight(v) {
     shKick(20);
     v = Math.max(0, Math.min(1, v)); const sm = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); }, wasDark = dayV < 0.4, dark = v < 0.4; dayV = v; skyU.uDay.value = v;
@@ -2045,9 +2046,9 @@ void main() {
     { const gd = sm(0.1, 0.6, v); GI.uGi.value.set(1 - 0.2 * gd, 0.2 * gd, 0.3); }
     if (BK.on) { // 烘焙光照：日光随滑杆走色温和强弱，筒灯白天只留一点暖意、天黑后全开
       GI.uGi.value.set(1, 0, 0); const dk = sm(0.02, 0.75, v), U = BK.uniforms; U.uBkDc.value.setRGB(0.10, 0.13, 0.24).lerp(new T.Color(1.20, 0.80, 0.56), sm(0.02, 0.30, v)).lerp(new T.Color(1, 1, 1), sm(0.34, 0.85, v)).multiplyScalar((0.06 + 0.94 * dk) * 1.55).multiply(BKWB);
-      const lk = 3.3 - 0.95 * (1 - sm(0.3, 0.62, v)); U.uBkLc.value.setRGB(lk, lk * 0.97, lk * 1.12); BK.exp = 0.90 + 0.22 * sm(0.3, 0.7, v); items.forEach(it => { const ls = it.parts && it.parts.lights; if (ls && !dark) ls.forEach(l => { l.glow.emissiveIntensity = 1.5; }); }); sun.intensity = sm(0.05, 0.24, v) * (3.0 - 0.8 * sm(0.3, 0.8, v)); sun.color.setRGB(1.0, 0.47, 0.17).lerp(sunNoon, sm(0.28, 0.8, v)); }
+      const lk = 3.3 - 0.95 * (1 - sm(0.3, 0.62, v)); U.uBkLc.value.setRGB(lk, lk * 0.97, lk * (coarse ? 1.26 : 1.12)); BK.exp = 0.90 + 0.22 * sm(0.3, 0.7, v); items.forEach(it => { const ls = it.parts && it.parts.lights; if (ls && !dark) ls.forEach(l => { l.glow.emissiveIntensity = 1.5; }); }); sun.intensity = sm(0.05, 0.24, v) * (3.0 - 0.8 * sm(0.3, 0.8, v)); sun.color.setRGB(1.0, 0.47, 0.17).lerp(sunNoon, sm(0.28, 0.8, v)); }
     hemi.intensity = BK.on ? 0.14 + 1.16 * sm(0, 0.6, v) : 0.07 + 0.37 * sm(0, 0.65, v); if (BK.on && orbit()) { hemi.intensity = 0.85 + 0.3 * sm(0, 0.6, v); renderer.toneMappingExposure = 0.64; } hemi.color.copy(hemiNight).lerp(hemiDay, sm(0.02, 0.3, v));
-    topL.intensity = BK.on ? 0 : 0.12 + 0.68 * sm(0, 0.55, v); renderer.toneMappingExposure = BK.on ? BK.exp * ((unit && unit.expoB) || 1) : (0.86 + 0.09 * (1 - sm(0, 0.25, v))) * ((unit && unit.expo) || 1); // 23 户型三面落地窗，白天进光多，单独压一点曝光
+    topL.intensity = BK.on ? 0 : 0.12 + 0.68 * sm(0, 0.55, v); renderer.toneMappingExposure = BK.on ? BK.exp * ((unit && unit.expoB) || 1) : (0.86 + 0.09 * (1 - sm(0, 0.25, v))) * ((unit && unit.expo) || 1); if (BK.on && orbit()) renderer.toneMappingExposure = coarse ? 0.74 : 0.96; // 23 户型三面落地窗，白天进光多，单独压一点曝光
     shafts.forEach(m => { m.visible = v > 0.12; }); if (scene.fog) { scene.fog.color.copy(fogNight).lerp(fogDusk, sm(0.02, 0.25, v)).lerp(fogNoon, sm(0.38, 0.9, v)); } CITY.setDay(v); if (PANO) PANO.day(v); if (CITY.setSun && unit) CITY.setSun(sunDirFor(v), sm(0.03, 0.2, v) * (1 - 0.85 * sm(0.36, 0.72, v)));
     if (unitG) unitG.traverse(o => { if (o.isPointLight && o.distance === 9) o.intensity = dark ? 0.3 + (0.4 - v) * 0.9 : 0.12; });
     if (dark !== wasDark || v === 0) items.forEach(it => lampSet(it, dark));
@@ -2055,6 +2056,6 @@ void main() {
   }
   (function () { const r = document.getElementById('dayRange'); if (r) r.addEventListener('input', e => { setDaylight(+e.target.value / 100); if (BK.on) probeDirty = 25; }); })();
   if (/[?&]tour\b/.test(location.search)) { const w = setInterval(() => { if (firstFrame) { clearInterval(w); setTimeout(() => tourStart(true), 1200); } }, 200); }
-  window.HBT_DEBUG = { get PANO() { return PANO; }, setChair: (it, k) => { const dd = Object.assign({}, it.def, { chair: k }); removeItem(it); return addItem(dd); }, BK, PR, ACC, still: n => { accReset(); ACC.force = true; for (let i = 0; i < n; i++) render(); ACC.force = false; accReset(); }, TR, TOURS, tourStart, tourStop, probes: () => { renderer.shadowMap.needsUpdate = true; probeBake(); }, probeAt, get probeN() { return probes.length; }, render: () => render(), resize: () => resize(), bakeSync, orbitOff: () => setView("first"), get bakeShell() { return bakeShell; }, get unitG() { return unitG; }, get unit() { return unit; }, select: it => select(it), restyle: (it, k) => restyle(it, k), finish: (it, o) => { Object.assign(it.def, o); finApply(it); save(); }, get hq() { return hq; }, set hq(v) { hq = !!v; perf.n = perf.t = 0; perf.lock = true; }, setQ, q: () => ({ mode: qMode, pr: renderer.getPixelRatio(), hq: hq && !!walkHQ, msaa, smp: msaa ? smpN() : 0, lock: !!perf.lock }), setDaylight, three: { scene, sun, topL, hemi, renderer, camera, get ssao() { return ssao; }, get composer() { return composer; } }, openDock, closeDock, thumb, showMenu, tall: () => tall,walkTo, findPath, primary, state: () => ({ yaw: +camYaw.toFixed(3), pitch: +livePitch.toFixed(3), dist: +liveDist.toFixed(2), view, n: items.length, path: path && path.length, sel: selected && selected.def.type, near: near && (near.cat ? near.cat.name : 'fixture') }), player, setView, buildUnit, select, items: () => items, cam: (y, p, d) => { camYaw = y; camPitch = p; if (d) camDist = d; }, act: doAction, startPlace, endPlace, openPanel, get fixtures() { return fixtures; }, avatar, secondary, waters, UP, TVU, tvM, ray: rayClear, useCam };
+  window.HBT_DEBUG = { swapSlot: (k, t) => swapSlot(k, t), toast: m => toast(m), get PANO() { return PANO; }, setChair: (it, k) => { const dd = Object.assign({}, it.def, { chair: k }); removeItem(it); return addItem(dd); }, BK, PR, ACC, still: n => { accReset(); ACC.force = true; for (let i = 0; i < n; i++) render(); ACC.force = false; accReset(); }, TR, TOURS, tourStart, tourStop, probes: () => { renderer.shadowMap.needsUpdate = true; probeBake(); }, probeAt, get probeN() { return probes.length; }, render: () => render(), resize: () => resize(), bakeSync, orbitOff: () => setView("first"), get bakeShell() { return bakeShell; }, get unitG() { return unitG; }, get unit() { return unit; }, select: it => select(it), restyle: (it, k) => restyle(it, k), finish: (it, o) => { Object.assign(it.def, o); finApply(it); save(); }, get hq() { return hq; }, set hq(v) { hq = !!v; perf.n = perf.t = 0; perf.lock = true; }, setQ, q: () => ({ mode: qMode, pr: renderer.getPixelRatio(), hq: hq && !!walkHQ, msaa, smp: msaa ? smpN() : 0, lock: !!perf.lock }), setDaylight, three: { scene, sun, topL, hemi, renderer, camera, get ssao() { return ssao; }, get composer() { return composer; } }, openDock, closeDock, thumb, showMenu, tall: () => tall,walkTo, findPath, primary, state: () => ({ yaw: +camYaw.toFixed(3), pitch: +livePitch.toFixed(3), dist: +liveDist.toFixed(2), view, n: items.length, path: path && path.length, sel: selected && selected.def.type, near: near && (near.cat ? near.cat.name : 'fixture') }), player, setView, buildUnit, select, items: () => items, cam: (y, p, d) => { camYaw = y; camPitch = p; if (d) camDist = d; }, act: doAction, startPlace, endPlace, openPanel, get fixtures() { return fixtures; }, avatar, secondary, waters, UP, TVU, tvM, ray: rayClear, useCam };
   requestAnimationFrame(frame);
 });
