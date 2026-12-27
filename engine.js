@@ -1953,7 +1953,7 @@ void main() {
     g.beginPath(); g.moveTo(px + Math.cos(a) * 8 * MINI.dpr, pz + Math.sin(a) * 8 * MINI.dpr); g.lineTo(px + Math.cos(a + 2.5) * 4.6 * MINI.dpr, pz + Math.sin(a + 2.5) * 4.6 * MINI.dpr); g.lineTo(px + Math.cos(a - 2.5) * 4.6 * MINI.dpr, pz + Math.sin(a - 2.5) * 4.6 * MINI.dpr); g.closePath(); g.fillStyle = '#e0892f'; g.fill();
     let best = '', bd = 1e9; const zn = (unit.zones || []).find(r => player.x >= r[1] && player.x <= r[3] && player.z >= r[2] && player.z <= r[4]); // 先按房间范围判断，没有划范围的户型再退回“离哪个房间名最近”
     if (zn) best = zn[0]; else (unit.rooms || []).forEach(r => { const d = Math.hypot(r[1] - player.x, r[2] - player.z); if (d < bd) { bd = d; best = r[0]; } });
-    if (best !== MINI.room) { MINI.room = best; $('miniL').textContent = unit.label + ' · ' + best; }
+    const lab = unit.label + ' · ' + best; if (lab !== MINI.room) { MINI.room = lab; $('miniL').textContent = lab; }
   }
   window.addEventListener('hbt-lang', () => { if (!unit || !labelG) return; const vis = labelG.children.length ? labelG.children[0].visible : true; labelG.children.slice().forEach(c => labelG.remove(c)); unit.rooms.forEach(r => { const s = label(HBT_T(r[0])); s.position.set(r[1], 1.7, r[2]); s.visible = vis; labelG.add(s); }); if (panelMode === 'list') showList(); });
   { const setMini = on => { $('mini').classList.toggle('off', !on); if ($('btnMap')) $('btnMap').setAttribute('aria-pressed', on ? 'true' : 'false'); try { localStorage.setItem('hbt-mini', on ? '1' : '0'); } catch (err) { } };

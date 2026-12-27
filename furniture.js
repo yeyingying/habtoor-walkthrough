@@ -1692,8 +1692,8 @@
     'rug-bed-18': { name: '灰米地毯 3.0 × 2.0', cat: '单椅与配件', w: 3.0, d: 2.0, flat: 1, size: '3000 × 2000 mm', desc: '卧室地毯，素色细织纹。', build: function () { return rug(3.0, 2.0, 0xc6baa8, false, 'plain'); } },
     'rug-large': { name: '灰米地毯 3.6 × 3.0', cat: '单椅与配件', w: 3.6, d: 3.0, flat: 1, size: '3600 × 3000 mm', desc: '大户型客厅、卧室地毯，素色细织纹。', build: function () { return rug(3.6, 3.0, 0xc6baa8, false, 'plain'); } },
     'rug-round': { name: '圆形地毯 Ø2.0', cat: '单椅与配件', w: 2.0, d: 2.0, flat: 1, size: 'Ø2000 mm', desc: '书房圆毯，素色细织纹。', build: function () { return rug(2.0, 2.0, 0xd2c5ae, true, 'plain'); } },
-    'tv-54': { name: '壁挂电视', cat: '固定', w: 1.2, d: 0.05, wall: 1, fixed: 1, size: '效果图标注 54 英寸', desc: '壁挂电视，可以开关。', ref: '18-tv1', build: function () { return tv(54); } },
-    'tv-75': { name: '壁挂电视', cat: '固定', w: 1.66, d: 0.05, wall: 1, fixed: 1, size: '约 75 英寸', desc: '壁挂电视，可以开关。', ref: '23s1-tv', build: function () { return tv(75); } },
+    'tv-54': { name: '壁挂电视', cat: '固定', w: 1.46, d: 0.05, wall: 1, fixed: 1, size: '65 英寸', desc: '壁挂电视，可以开关。', ref: '18-tv1', build: function () { return tv(65); } },
+    'tv-75': { name: '壁挂电视', cat: '固定', w: 1.46, d: 0.05, wall: 1, fixed: 1, size: '65 英寸', desc: '壁挂电视，可以开关。', ref: '23s1-tv', build: function () { return tv(65); } },
     'art-water': { name: '水景油画', cat: '固定', w: 1.8, d: 0.05, wall: 1, fixed: 1, size: '约 1800 × 900 mm', desc: '沙发背景墙挂画（示意色块，不是原画）。', build: function () { return art('water', 1.8, 0.9, 1.75); } },
     'art-landscape': { name: '风景挂画', cat: '固定', w: 1.2, d: 0.05, wall: 1, fixed: 1, size: '约 1200 × 900 mm', desc: '床头挂画（示意）。', build: function () { return art('landscape', 1.2, 0.9, 1.85, true); } },
     'art-sand': { name: '米色抽象挂画', cat: '固定', w: 1.8, d: 0.05, wall: 1, fixed: 1, size: '约 1800 × 900 mm', desc: '方案二沙发背景墙挂画（示意）。', ref: '18s2-sofa', build: function () { return art('sand', 1.8, 0.9, 1.75); } },
@@ -1759,7 +1759,7 @@
   M.fendi = function () { return std('fendi', { map: imgTex('tex/top-fendi.webp'), roughness: 0.14 }); };
   M.luxBlack = function () { return std('luxBlack', { map: imgTex('tex/top-luxBlack.webp'), roughness: 0.12 }); };
   M.luxBrown = function () { return std('luxBrown', { map: imgTex('tex/top-luxBrown.webp'), roughness: 0.12 }); };
-  // ---------- 业主面料册（新嘉辉布艺、龙强纺织）：除了已有的圈绒、棉麻、绒布、科技皮，再补四类 ----------
+  // ---------- 面料册：除了已有的圈绒、棉麻、绒布、科技皮，再补四类 ----------
   function hexCss(c) { return '#' + ('00000' + c.toString(16)).slice(-6); }
   function slubTex() { // 竹节麻：细平纹，横向夹着一段段粗细不匀的竹节纱
     return tex('slub', function () { return canvas(256, function (g, s) { var r = rng(52), i, v, x, y, L; g.fillStyle = '#ebe8e2'; g.fillRect(0, 0, s, s);
