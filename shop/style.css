@@ -32,7 +32,7 @@ select,input[type=text],input[type=email],input[type=tel],textarea{width:100%;mi
 /* 平面图 */
 .plan{direction:ltr}.fl{fill:#f0ebe2}.bl{fill:#dfe5e4}.bd{fill:#f6f0e6}.cl{fill:#ddd1bf}.kt{fill:#e2d8ca;stroke:#bcae9a;stroke-width:.02}.wc{fill:#fff;stroke:#bcae9a;stroke-width:.03}.wl{fill:#2a2622}.gl{fill:none;stroke:#5c9ab8;stroke-width:.09}.ra{fill:none;stroke:#93a5ab;stroke-width:.05}.en{fill:none;stroke:var(--blue);stroke-width:.14}
 .f1{fill:#d6c1a2;stroke:#8c7355;stroke-width:.03}.f2{fill:#efe4d2;stroke:#8c7355;stroke-width:.025}.f3{fill:#b98f63;stroke:#6f5135;stroke-width:.03}.f5{fill:#222}.rg{fill:#e9dfcf;stroke:#cdbfa9;stroke-width:.03}.pl2{fill:#6f8560}circle.pl{fill:#93a783}
-#lp .pc{cursor:pointer}#lp .pc:hover .f1,#lp .pc:hover .f3,#lp .pc.on .f1,#lp .pc.on .f3{fill:var(--blue);stroke:#1c4a5f}#lp .pc[data-k=rug],#lp .pc[data-k=plant]{pointer-events:none}
+#lp .pc{cursor:pointer}#lp .pc:hover .f1,#lp .pc:hover .f3,#lp .pc.on .f1,#lp .pc.on .f3{fill:var(--blue);stroke:#1c4a5f}#lp .pc[data-k=plant]{pointer-events:none}
 /* 户型页 */
 .unit{display:grid;grid-template-columns:minmax(0,1.62fr) minmax(380px,1fr)}.vw{position:sticky;top:var(--h);height:calc(100vh - var(--h));height:calc(100dvh - var(--h));display:flex;flex-direction:column;padding:18px 0 16px var(--gut);gap:12px}[dir=rtl] .vw{padding:18px var(--gut) 16px 0}
 .tabs{display:flex;gap:4px;position:absolute;z-index:5;top:14px;inset-inline-start:14px;background:rgba(255,255,255,.92);border-radius:999px;padding:4px}.tabs button{height:36px;padding-inline:16px;border-radius:999px;font-size:14.5px}
